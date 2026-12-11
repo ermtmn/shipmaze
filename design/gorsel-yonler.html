@@ -1,0 +1,830 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ShipMaze — görsel yön seçimi</title>
+<meta name="claude:search" content="Bir tekne seyir oyunu için üç görsel yönün canlı karşılaştırması: üstten gerçekçi, eğik kameralı gerçekçi 3D ve canlı stilize 3D. Aynı ada ve koy sahnesinde tekne dolaşır; kullanıcı pirinç makine telgrafının kolunu sürükleyerek hızı değiştirir. Oyun sanat yönü taslağı, mobil HUD ve telgraf denemesi.">
+<style>
+  :root { --bg:#071a24; --ink:#e9f6f8; --muted:#9fb8c0; --accent:#2fd0c8; --brass:#d8b45a; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--ink); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { min-height:100vh; }
+  header { padding:14px 16px 8px; display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; justify-content:space-between; max-width:1100px; margin:0 auto; }
+  header h1 { margin:0; font-size:18px; letter-spacing:.02em; }
+  header h1 small { display:block; color:var(--muted); font-weight:500; font-size:12px; margin-top:2px; }
+  .tabs { display:flex; gap:6px; }
+  .tab { appearance:none; border:1px solid #2a4a56; background:#0d2834; color:var(--ink); border-radius:10px; padding:9px 12px; font:600 14px system-ui; cursor:pointer; }
+  .tab[aria-selected="true"] { background:var(--accent); color:#04222b; border-color:transparent; }
+  main { display:flex; gap:24px; justify-content:center; align-items:flex-start; padding:8px 16px 32px; max-width:1100px; margin:0 auto; flex-wrap:wrap; }
+  .stage { position:relative; width:min(390px, 100vw - 32px); aspect-ratio: 390 / 800; max-height: calc(100vh - 90px); border-radius:28px; overflow:hidden; background:#000; box-shadow: 0 0 0 8px #10232c, 0 20px 60px rgb(0 0 0 / .6); touch-action:none; user-select:none; -webkit-user-select:none; }
+  .stage canvas.gl { position:absolute; inset:0; width:100%; height:100%; display:block; }
+  .info { flex:1 1 320px; max-width:460px; }
+  .info h2 { margin:6px 0 4px; font-size:22px; }
+  .info .tag { display:inline-block; font-size:12px; padding:3px 8px; border-radius:20px; background:#13313d; color:var(--muted); margin:0 6px 6px 0; }
+  .info p { line-height:1.5; color:#cfe2e6; }
+  .info ul { padding-left:18px; line-height:1.5; color:#cfe2e6; }
+  .info li { margin:3px 0; }
+  .info .pro::marker { content:"+  "; color:#5fe0a8; font-weight:700; }
+  .info .con::marker { content:"−  "; color:#ff8a8a; font-weight:700; }
+  .note { margin-top:14px; padding:10px 12px; border-left:3px solid var(--brass); background:#0d2430; border-radius:6px; font-size:14px; color:#dfe9eb; }
+  .loading { position:absolute; inset:0; display:grid; place-items:center; color:var(--muted); font-size:14px; z-index:1; }
+  .err { color:#ff8a8a; padding:20px; text-align:center; }
+
+  /* ---------------- HUD (ortak yerleşim) ---------------- */
+  .hud { position:absolute; inset:0; pointer-events:none; z-index:2; font-variant-numeric: tabular-nums; }
+  .hud > * { pointer-events:auto; }
+  .hud .top { position:absolute; left:10px; right:10px; top:10px; display:grid; grid-template-columns: 1fr auto; gap:8px; }
+  .hud .mission { padding:8px 10px; min-width:0; }
+  .hud .mission b { display:block; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .hud .mission span { font-size:12px; opacity:.85; }
+  .hud .tape { grid-column: 1 / -1; height:30px; position:relative; overflow:hidden; }
+  .hud .tape .ticks { position:absolute; top:0; bottom:0; left:50%; white-space:nowrap; }
+  .hud .tape .ticks i { position:absolute; top:4px; width:1px; height:8px; background:currentColor; opacity:.6; }
+  .hud .tape .ticks i.big { height:12px; opacity:.9; }
+  .hud .tape .ticks em { position:absolute; top:13px; transform:translateX(-50%); font-style:normal; font-size:11px; font-weight:700; }
+  .hud .tape .lub { position:absolute; left:50%; top:0; bottom:0; width:2px; margin-left:-1px; }
+  .hud .tape .hdg { position:absolute; left:50%; transform:translateX(-50%); bottom:-1px; font-size:10px; font-weight:800; padding:0 4px; border-radius:4px; }
+  .hud .mini { position:absolute; right:10px; top:94px; width:84px; height:84px; border-radius:50%; overflow:hidden; }
+  .hud .mini canvas { width:100%; height:100%; display:block; }
+  .hud .bottom { position:absolute; left:8px; right:8px; bottom:10px; display:grid; grid-template-columns: 1fr 172px; gap:6px; align-items:end; }
+  .hud .instr { padding:8px 10px; display:flex; flex-direction:column; align-items:center; gap:2px; }
+  .hud .rudder svg { width:150px; height:76px; display:block; }
+  .hud .speed { font-size:30px; font-weight:800; line-height:1; }
+  .hud .speed small { font-size:12px; font-weight:600; opacity:.8; margin-left:2px; }
+  .hud .order { font-size:11px; letter-spacing:.12em; opacity:.85; font-weight:700; }
+  .tele { width:172px; height:172px; touch-action:none; cursor:grab; }
+  .tele svg { width:100%; height:100%; display:block; overflow:visible; }
+  .toast { position:absolute; left:50%; top:46%; transform:translate(-50%,-50%); padding:8px 12px; border-radius:10px; font-size:13px; font-weight:700; opacity:0; transition:opacity .25s; pointer-events:none; white-space:nowrap; }
+  .toast.show { opacity:1; }
+
+  /* Gerçekçi köprüüstü dış görünümü (A, B) */
+  .hud.real { color:#f2ead6; }
+  .hud.real .panel { background: linear-gradient(180deg, rgb(10 22 28 / .82), rgb(6 14 18 / .78)); border:1px solid rgb(216 180 90 / .45); border-radius:10px; box-shadow: inset 0 1px 0 rgb(255 255 255 / .06), 0 4px 14px rgb(0 0 0 / .35); backdrop-filter: blur(4px); }
+  .hud.real .tape { color:#f2ead6; }
+  .hud.real .tape .lub { background:#ffb347; }
+  .hud.real .tape .hdg { background:#ffb347; color:#1a1206; }
+  .hud.real .mini { border:3px solid #c9a24a; box-shadow: 0 0 0 2px #3b2c0d, 0 6px 16px rgb(0 0 0 / .5); }
+  .hud.real .speed { color:#ffcf6b; text-shadow:0 0 10px rgb(255 180 60 / .35); font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  .hud.real .toast { background:rgb(10 22 28 / .9); border:1px solid #c9a24a; color:#f2ead6; }
+
+  /* Canlı / stilize dış görünüm (C) */
+  .hud.toon { color:#fff; font-family: "Trebuchet MS", system-ui, sans-serif; }
+  .hud.toon .panel { background: linear-gradient(180deg, #2f6fd6, #1d4fae); border:3px solid #0f1f3d; border-radius:16px; box-shadow: 0 4px 0 #0f1f3d, inset 0 2px 0 rgb(255 255 255 / .35); }
+  .hud.toon .mission b { font-weight:900; font-size:16px; text-shadow: 0 2px 0 #0f1f3d; }
+  .hud.toon .tape { color:#fff; }
+  .hud.toon .tape em { text-shadow:0 1px 0 #0f1f3d; }
+  .hud.toon .tape .lub { background:#ffd23f; width:4px; margin-left:-2px; }
+  .hud.toon .tape .hdg { background:#ffd23f; color:#0f1f3d; }
+  .hud.toon .mini { border:4px solid #0f1f3d; box-shadow: 0 4px 0 #0f1f3d; }
+  .hud.toon .speed { color:#ffd23f; font-weight:900; -webkit-text-stroke: 1.5px #0f1f3d; text-shadow: 0 3px 0 #0f1f3d; font-size:34px; }
+  .hud.toon .order { text-shadow:0 1px 0 #0f1f3d; }
+  .hud.toon .toast { background:#ffd23f; color:#0f1f3d; border:3px solid #0f1f3d; box-shadow:0 3px 0 #0f1f3d; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Captain's Challenge: ShipMaze<small>Görsel yön seçimi · Makine telgrafının kolunu sürükle ya da bir kademeye dokun</small></h1>
+  <nav class="tabs" role="tablist">
+    <button class="tab" role="tab" data-preset="A" aria-selected="true">A · Üstten gerçekçi</button>
+    <button class="tab" role="tab" data-preset="B">B · 3D gerçekçi</button>
+    <button class="tab" role="tab" data-preset="C">C · 3D canlı</button>
+  </nav>
+</header>
+<main>
+  <div class="stage" id="stage">
+    <div class="loading" id="loading">Sahne hazırlanıyor…</div>
+  </div>
+  <section class="info" id="info"></section>
+</main>
+
+<script type="module">
+const INFO = {
+  A: {
+    title: 'A · Üstten gerçekçi',
+    tags: ['Kuş bakışı (90°)', 'Şartnamedeki karar ile uyumlu', 'Gerçekçi ışık ve su'],
+    text: 'Haritanın tamamı kuzey yukarıda, tam tepeden görünür. Üstten bakış korunur ama her şey gerçek 3D sahneden render edilir: derinliğe göre renklenen su, sığlıkta kum ve ışık deseni, kıyıya vuran köpük, tepelerin gölgesi, ağaçlar, iskele ve deniz feneri.',
+    pros: ['Labirent ve manevra için en okunaklı görünüm: kıyıya mesafe, sığlık, dar kanal net', 'Şartnamedeki “üstten görünümlü 2D” kararıyla birebir uyumlu', 'Mini harita ve gerçek harita aynı yönde, oyuncu kaybolmaz'],
+    cons: ['3D derinlik hissi B ve C kadar güçlü değil', 'Gemiler yalnızca tepeden görünür'],
+  },
+  B: {
+    title: 'B · 3D gerçekçi (GRAVEWHEELS tarzı eğik kamera)',
+    tags: ['Eğik kamera (~50°)', 'Gerçekçi, hafif sinematik', 'Gölgeler ve sis'],
+    text: 'GRAVEWHEELS’teki gibi yukarıdan eğik bakan kamera: kuzey hep yukarıda, kamera tekneyi izler. Tepeler, ağaçlar, fener ve tekne gerçek 3D. Su yüzeyi gökyüzünü yansıtır, uzak kıyılar sise karışır, güneş ışığı yüzeyde parlar.',
+    pros: ['En “gerçek oyun” hissi; mağaza ekran görüntülerinde en çarpıcı', 'Büyük gemiler (tanker, konteyner) yüksekliği ve hacmiyle hissedilir', 'Gece fenerleri, sis ve fırtına (Faz 4) bu görünümde en etkileyici olur'],
+    cons: ['Şartnamedeki “2D” kararını değiştirir (onayına bağlı)', 'Kameranın arkası/önü farklı ölçekte: dar kanalda mesafe tahmini A’dan zor', 'Telefon performansı için daha fazla optimizasyon gerekir'],
+  },
+  C: {
+    title: 'C · 3D canlı (stilize, mobil oyun tarzı)',
+    tags: ['Eğik kamera (~50°)', 'Doygun renkler, çizgi film gölgelendirme', 'Kalın hatlı arayüz'],
+    text: 'B ile aynı sahne ve kamera; ama Brawl Stars tarzı: canlı renkler, kademeli (toon) gölgeleme, yuvarlak ağaçlar, net köpük çizgileri, kalın hatlı ve oyuncaksı arayüz. Gerçekçilikten çok okunaklılık ve eğlence.',
+    pros: ['Geniş yaş grubuna hitap eder, ekran küçükken bile çok okunaklı', 'Stilize grafik daha az detay ister: daha hızlı üretim, düşük cihazda akıcı', 'Ücretsiz/reklamlı mobil oyun pazarında tanıdık görünüm'],
+    cons: ['“Gerçekçi hissiyat” isteğinden uzaklaşır', 'COLREG eğitimi ciddiyeti ile çizgi film tarzı arasında ton çatışması olabilir', 'Şartnamedeki “yarı gerçekçi” kararını değiştirir'],
+  },
+};
+
+const stage = document.getElementById('stage');
+const info = document.getElementById('info');
+const loading = document.getElementById('loading');
+
+function renderInfo(p) {
+  const d = INFO[p];
+  info.innerHTML = `<h2>${d.title}</h2><div>${d.tags.map(t => `<span class="tag">${t}</span>`).join('')}</div>
+    <p>${d.text}</p><ul>${d.pros.map(x => `<li class="pro">${x}</li>`).join('')}${d.cons.map(x => `<li class="con">${x}</li>`).join('')}</ul>
+    <div class="note">Makine telgrafı her üç yönde de aynı çalışır: kolu sürükle ya da kademeye dokun, zil çalar, kol kademeye oturur. İçteki kısa ibre makinenin gerçek cevabıdır (tekne hızlanırken gecikmeli gelir). Sol taraftaki geri yol (ASTERN) kademeleri ileriki faz için ayrıldı.</div>`;
+}
+
+// =====================================================================
+// Dünya üretimi (her üç yön aynı haritayı kullanır)
+// =====================================================================
+const SC = 0.625;       // gösterim haritası ölçeği: kanallar dar, kara hep ekranda
+const WORLD = 480 * SC; // m
+const GRID = 360;       // yükseklik ızgarası
+function hash(x, y) { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; }
+function vnoise(x, y) {
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+function fbm(x, y, o = 5) { let s = 0, a = .5, f = 1; for (let i = 0; i < o; i++) { s += a * vnoise(x * f, y * f); f *= 2.03; a *= .5; } return s / (1 - Math.pow(.5, o)); }
+const dist = (x, y, cx, cy) => Math.hypot(x - cx, y - cy);
+
+function landSignal(x, z) {
+  // Batı anakarası, ortasında koy
+  let main = 118 + 70 * (fbm(3.1, z * 0.0055) - 0.5) + 22 * Math.sin(z * 0.011 + 1) - x;
+  main = Math.min(main, dist(x, z, 82, 300) - 58 + 18 * (fbm(x * .02, z * .02) - .5));
+  // Ada (polar gürültü, dikişsiz)
+  const a = Math.atan2(z - 205, x - 330);
+  const isl = 82 + 46 * (fbm(Math.cos(a) * 1.6 + 7, Math.sin(a) * 1.6 + 7) - .5) - dist(x, z, 330, 205);
+  const islet = 16 + 10 * (fbm(x * .05 + 20, z * .05) - .5) - dist(x, z, 262, 392);
+  const r1 = 5.5 - dist(x, z, 214, 262), r2 = 4.5 - dist(x, z, 398, 352), r3 = 3.5 - dist(x, z, 405, 362);
+  return Math.max(main, isl, islet, r1, r2, r3);
+}
+function heightAt(x, z) {
+  x /= SC; z /= SC;
+  const s = landSignal(x, z);
+  const detail = fbm(x * .025 + 5, z * .025 + 9);
+  let h;
+  if (s > 0) {
+    h = 0.7 + s * 0.16 + (detail - .45) * 10 * Math.min(1, s / 18);
+    h = Math.min(h, 26);
+  } else {
+    h = Math.max(-13, s * 0.13 - 0.35) + (detail - .5) * 1.2;
+  }
+  // Sığlık (kum banko)
+  const sh = -0.45 - Math.pow(dist(x * 0.8, z * 1.25, 196 * 0.8, 138 * 1.25) / 34, 2) * 6;
+  return Math.max(h, sh);
+}
+const H = new Float32Array(GRID * GRID);
+for (let j = 0; j < GRID; j++) for (let i = 0; i < GRID; i++) H[j * GRID + i] = heightAt((i + .5) / GRID * WORLD, (j + .5) / GRID * WORLD);
+function sampleH(x, z) {
+  const fx = Math.max(0, Math.min(GRID - 1.001, x / WORLD * GRID - .5)), fz = Math.max(0, Math.min(GRID - 1.001, z / WORLD * GRID - .5));
+  const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
+  const a = H[j * GRID + i], b = H[j * GRID + i + 1], c = H[(j + 1) * GRID + i], d = H[(j + 1) * GRID + i + 1];
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+// İskele: anakaranın z=420 hizasındaki kıyısından doğuya
+const PIER_Z = 420 * SC;
+let pierX = 40; for (let x = 40; x < 200; x += .25) { if (heightAt(x, PIER_Z) < 0) { pierX = x - 5; break; } }
+// Fener: adanın kuzeybatı burnu
+let light = { x: 300 * SC, z: 150 * SC, h: 3 };
+{ const cx = 330 * SC, cz = 205 * SC; let best = -1; for (let k = 0; k < 400; k++) { const a = -2.4 + k / 400 * 1.2; for (let r = 25; r < 90; r += .5) { const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; if (heightAt(x, z) < 1.2) { const hh = heightAt(cx + Math.cos(a) * (r - 6), cz + Math.sin(a) * (r - 6)); if (hh > best) { best = hh; light = { x: cx + Math.cos(a) * (r - 6), z: cz + Math.sin(a) * (r - 6), h: hh }; } break; } } } }
+
+// Tekne rotası (adanın çevresinde kapalı tur)
+const ROUTE = [[150, 450], [132, 370], [146, 300], [188, 242], [220, 202], [230, 150], [290, 98], [360, 82], [425, 120], [444, 200], [428, 275], [380, 318], [322, 322], [296, 352], [300, 425], [240, 468], [185, 478]].map(([x, z]) => [x * SC, z * SC]);
+const BUOYS = [ { x: 300, z: 112, t: 'port' }, { x: 205, z: 226, t: 'stbd' }, { x: 392, z: 336, t: 'card' }, { x: 222, z: 250, t: 'danger' }, { x: 160, z: 395, t: 'stbd' } ].map((b) => ({ ...b, x: b.x * SC, z: b.z * SC }));
+
+// =====================================================================
+// Makine telgrafı (SVG, sürüklenebilir kol)
+// =====================================================================
+const ORDERS = [
+  { key: 'stop', label: 'STOP', a: 0, ratio: 0 },
+  { key: 'dead_slow', label: 'DEAD SLOW', a: 25, ratio: .15 },
+  { key: 'slow', label: 'SLOW', a: 50, ratio: .35 },
+  { key: 'half', label: 'HALF', a: 75, ratio: .6 },
+  { key: 'full', label: 'FULL', a: 100, ratio: 1 },
+];
+const ASTERN = [ { label: 'DEAD SLOW', a: -25 }, { label: 'SLOW', a: -50 }, { label: 'HALF', a: -75 }, { label: 'FULL', a: -100 } ];
+
+let audioCtx = null;
+function bell() {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const t0 = audioCtx.currentTime;
+    for (const [delay, f] of [[0, 1480], [0.16, 1480]]) {
+      for (const [mult, g] of [[1, .22], [2.76, .08], [5.4, .03]]) {
+        const o = audioCtx.createOscillator(), v = audioCtx.createGain();
+        o.frequency.value = f * mult; o.type = 'sine';
+        v.gain.setValueAtTime(0, t0 + delay); v.gain.linearRampToValueAtTime(g, t0 + delay + .005); v.gain.exponentialRampToValueAtTime(.0001, t0 + delay + .9);
+        o.connect(v).connect(audioCtx.destination); o.start(t0 + delay); o.stop(t0 + delay + 1);
+      }
+    }
+  } catch { /* ses yoksa sessiz devam */ }
+}
+
+function polar(r, deg, cx = 100, cy = 104) { const a = (deg - 90) * Math.PI / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; }
+function arcPath(r1, r2, a1, a2) {
+  const [x1, y1] = polar(r2, a1), [x2, y2] = polar(r2, a2), [x3, y3] = polar(r1, a2), [x4, y4] = polar(r1, a1);
+  const large = Math.abs(a2 - a1) > 180 ? 1 : 0;
+  return `M${x1},${y1} A${r2},${r2} 0 ${large} 1 ${x2},${y2} L${x3},${y3} A${r1},${r1} 0 ${large} 0 ${x4},${y4}Z`;
+}
+
+function buildTelegraph(host, skin, onChange) {
+  const toon = skin === 'toon';
+  const R = 80;
+  const sectors = [...ASTERN.slice().reverse(), ...ORDERS];
+  const S = (a) => a; // açı
+  let defs = `<defs>
+    <radialGradient id="brass-${skin}" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#fff3c4"/><stop offset=".35" stop-color="#e2be62"/><stop offset=".75" stop-color="#a77a26"/><stop offset="1" stop-color="#5e4210"/></radialGradient>
+    <linearGradient id="brassbar-${skin}" x1="0" x2="1"><stop offset="0" stop-color="#6e4f15"/><stop offset=".45" stop-color="#f4dc92"/><stop offset=".6" stop-color="#d1a64a"/><stop offset="1" stop-color="#6e4f15"/></linearGradient>
+    <radialGradient id="face-${skin}" cx="50%" cy="40%" r="70%"><stop offset="0" stop-color="#26292b"/><stop offset="1" stop-color="#0b0c0d"/></radialGradient>
+    <radialGradient id="glass-${skin}" cx="30%" cy="20%" r="60%"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <filter id="sh-${skin}" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-opacity=".55"/></filter>
+  </defs>`;
+  const ring = toon
+    ? `<circle cx="100" cy="104" r="${R + 14}" fill="#ffc93c" stroke="#0f1f3d" stroke-width="5"/><circle cx="100" cy="104" r="${R + 14}" fill="none" stroke="#fff3b0" stroke-width="3" stroke-dasharray="60 400" transform="rotate(200 100 104)"/>`
+    : `<circle cx="100" cy="104" r="${R + 15}" fill="url(#brass-${skin})" filter="url(#sh-${skin})"/><circle cx="100" cy="104" r="${R + 8}" fill="none" stroke="#5e4210" stroke-width="1.5"/>` +
+      Array.from({ length: 12 }, (_, i) => { const [x, y] = polar(R + 11.5, i * 30); return `<circle cx="${x}" cy="${y}" r="2" fill="#7a5a1c"/><circle cx="${x - .5}" cy="${y - .5}" r="1" fill="#fff2c0"/>`; }).join('');
+  const face = toon ? `<circle cx="100" cy="104" r="${R}" fill="#1d3557" stroke="#0f1f3d" stroke-width="4"/>` : `<circle cx="100" cy="104" r="${R}" fill="url(#face-${skin})"/>`;
+  let sec = '';
+  const half = 12.5;
+  sectors.forEach((o) => {
+    const astern = o.a < 0;
+    const isStop = o.a === 0;
+    let fill, txt;
+    if (toon) {
+      const greens = { 25: '#2a9d8f', 50: '#43aa8b', 75: '#5cc46b', 100: '#8bd450' };
+      fill = astern ? '#33415c' : isStop ? '#e63946' : greens[o.a];
+      txt = astern ? '#7d8aa3' : '#fff';
+    } else {
+      fill = astern ? '#141516' : isStop ? '#3a0f0f' : '#1a1c1d';
+      txt = astern ? '#5b5a55' : isStop ? '#ff6b5b' : '#f1e6c8';
+    }
+    sec += `<path d="${arcPath(R * .42, R - 2, S(o.a - half), S(o.a + half))}" fill="${fill}" stroke="${toon ? '#0f1f3d' : '#7a5a1c'}" stroke-width="${toon ? 2.5 : 1}" data-a="${o.a}"/>`;
+    const words = o.label.split(' ');
+    const fs = astern ? 6.5 : words.length > 1 ? 8 : 11;
+    const font = toon ? 'Trebuchet MS, system-ui' : 'Georgia, serif';
+    const rot = isStop ? 0 : astern ? o.a + 90 : o.a - 90; // radyal: sağda dışa, solda içe doğru okunur
+    words.forEach((w, wi) => {
+      const off = words.length > 1 ? (wi === 0 ? -5 : 5) * (astern ? -1 : 1) : 0;
+      const [tx, ty] = polar(isStop ? R * .8 : R * .66, o.a + off);
+      sec += `<text x="${tx}" y="${ty}" fill="${txt}" font-size="${fs}" font-weight="${toon ? 900 : 700}" font-family="${font}" text-anchor="middle" dominant-baseline="middle" transform="rotate(${rot} ${tx} ${ty})" letter-spacing=".6">${w}</text>`;
+    });
+  });
+  // AHEAD / ASTERN başlıkları
+  const label = (txt, a, color) => { const [x, y] = polar(R * .3, a); return `<text x="${x}" y="${y}" fill="${color}" font-size="7" font-weight="800" text-anchor="middle" dominant-baseline="middle" letter-spacing="1" font-family="${toon ? 'Trebuchet MS' : 'Georgia, serif'}" transform="rotate(${a} ${x} ${y})">${txt}</text>`; };
+  sec += label('AHEAD', 66, toon ? '#ffd23f' : '#c9a24a') + label('ASTERN', -66, toon ? '#7d8aa3' : '#5b5a55');
+  // alt yazı
+  const caption = toon ? '' : `<path id="cap-${skin}" d="M40,130 A62,62 0 0 0 160,130" fill="none"/><text font-size="6.5" fill="#c9a24a" letter-spacing="2" font-family="Georgia, serif"><textPath href="#cap-${skin}" startOffset="50%" text-anchor="middle">MAKİNE TELGRAFI · SHIPMAZE</textPath></text>`;
+  // cevap ibresi
+  const reply = `<g id="reply-${skin}"><line x1="100" y1="104" x2="100" y2="${104 - R * .38}" stroke="${toon ? '#ffd23f' : '#e9d9a6'}" stroke-width="${toon ? 4 : 2.5}" stroke-linecap="round"/></g>`;
+  // kol
+  const lever = toon
+    ? `<g id="lever-${skin}"><rect x="94" y="${104 - R - 22}" width="12" height="${R + 22}" rx="6" fill="#ffc93c" stroke="#0f1f3d" stroke-width="3.5"/><rect x="86" y="${104 - R - 30}" width="28" height="20" rx="9" fill="#e63946" stroke="#0f1f3d" stroke-width="3.5"/><rect x="90" y="${104 - R - 27}" width="10" height="5" rx="2.5" fill="#fff" opacity=".6"/></g>`
+    : `<g id="lever-${skin}" filter="url(#sh-${skin})"><path d="M95,104 L96.5,${104 - R - 6} L103.5,${104 - R - 6} L105,104Z" fill="url(#brassbar-${skin})" stroke="#4a330b" stroke-width=".8"/><rect x="88" y="${104 - R - 24}" width="24" height="20" rx="4" fill="url(#brassbar-${skin})" stroke="#4a330b" stroke-width="1"/><rect x="85" y="${104 - R - 28}" width="30" height="7" rx="3.5" fill="#2b1d12" stroke="#120a05" stroke-width=".8"/><rect x="88" y="${104 - R - 27}" width="18" height="2" rx="1" fill="#6b4a32"/></g>`;
+  const hub = toon
+    ? `<circle cx="100" cy="104" r="13" fill="#ffc93c" stroke="#0f1f3d" stroke-width="4"/>`
+    : `<circle cx="100" cy="104" r="13" fill="url(#brass-${skin})" stroke="#4a330b"/><circle cx="100" cy="104" r="4" fill="#4a330b"/>`;
+  const glass = toon ? '' : `<circle cx="100" cy="104" r="${R}" fill="url(#glass-${skin})" pointer-events="none"/>`;
+  host.innerHTML = `<svg viewBox="0 0 200 200" role="slider" aria-label="Makine telgrafı" aria-valuemin="0" aria-valuemax="4">${defs}${ring}${face}${sec}${caption}${reply}${glass}${lever}${hub}</svg>`;
+  const svg = host.querySelector('svg');
+  const leverEl = svg.querySelector(`#lever-${skin}`);
+  const replyEl = svg.querySelector(`#reply-${skin}`);
+
+  let idx = 0, shown = 0, dragging = false;
+  function angleFromEvent(e) {
+    const r = svg.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width * 200 - 100, y = (e.clientY - r.top) / r.height * 200 - 104;
+    return Math.atan2(x, -y) * 180 / Math.PI;
+  }
+  function choose(a, fromDrag) {
+    if (a < -14) { onChange(null, 'astern'); a = 0; }
+    let best = 0; for (let i = 0; i < ORDERS.length; i++) if (Math.abs(ORDERS[i].a - a) < Math.abs(ORDERS[best].a - a)) best = i;
+    if (best !== idx) { idx = best; bell(); navigator.vibrate?.(12); onChange(ORDERS[idx]); svg.setAttribute('aria-valuenow', String(idx)); }
+    if (fromDrag) shown = Math.max(-20, Math.min(110, a));
+  }
+  svg.addEventListener('pointerdown', (e) => { e.preventDefault(); dragging = true; svg.setPointerCapture(e.pointerId); host.style.cursor = 'grabbing'; choose(angleFromEvent(e), true); });
+  svg.addEventListener('pointermove', (e) => { if (dragging) choose(angleFromEvent(e), true); });
+  const end = () => { dragging = false; host.style.cursor = ''; };
+  svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
+  return {
+    update(dt, replyRatio) {
+      const target = ORDERS[idx].a;
+      if (!dragging) shown += (target - shown) * Math.min(1, dt * 14);
+      leverEl.setAttribute('transform', `rotate(${shown.toFixed(2)} 100 104)`);
+      // cevap: ratio → açı (kademeler arasında doğrusal)
+      let ra = 0;
+      for (let i = 1; i < ORDERS.length; i++) { const p = ORDERS[i - 1], q = ORDERS[i]; if (replyRatio <= q.ratio) { ra = p.a + (q.a - p.a) * (replyRatio - p.ratio) / (q.ratio - p.ratio); break; } ra = q.a; }
+      replyEl.setAttribute('transform', `rotate(${Math.max(0, ra).toFixed(2)} 100 104)`);
+    },
+    get order() { return ORDERS[idx]; },
+    set(i) { idx = i; shown = ORDERS[i].a; },
+  };
+}
+
+// Dümen açısı göstergesi (gerçek gemi köprüüstü tarzı)
+function rudderSVG(skin) {
+  const toon = skin === 'toon';
+  const cx = 75, cy = 70, r = 60;
+  const p = (deg, rr) => { const a = (deg - 90) * Math.PI / 180; return [cx + rr * Math.cos(a), cy + rr * Math.sin(a)]; };
+  const arc = (a1, a2, rr, col, w) => { const [x1, y1] = p(a1, rr), [x2, y2] = p(a2, rr); return `<path d="M${x1},${y1} A${rr},${rr} 0 0 1 ${x2},${y2}" fill="none" stroke="${col}" stroke-width="${w}" ${toon ? 'stroke-linecap="round"' : ''}/>`; };
+  let ticks = '';
+  for (let d = -35; d <= 35; d += 5) { const [x1, y1] = p(d * 2, r - 2), [x2, y2] = p(d * 2, r - (d % 10 === 0 ? 11 : 7)); ticks += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${toon ? '#fff' : '#f2ead6'}" stroke-width="${d % 10 === 0 ? 1.6 : 1}" opacity=".8"/>`; }
+  const lab = (d, t) => { const [x, y] = p(d * 2, r - 19); return `<text x="${x}" y="${y}" font-size="8" fill="${toon ? '#fff' : '#f2ead6'}" text-anchor="middle" dominant-baseline="middle" font-weight="700">${t}</text>`; };
+  return `<svg viewBox="0 0 150 76">
+    ${arc(-70, -2, r, toon ? '#ff5d73' : '#d6455a', toon ? 7 : 5)}${arc(2, 70, r, toon ? '#5cdb95' : '#2fae6e', toon ? 7 : 5)}
+    ${ticks}${lab(-30, '30')}${lab(-10, '10')}${lab(10, '10')}${lab(30, '30')}
+    <text x="12" y="74" font-size="8" font-weight="800" fill="${toon ? '#ff8fa0' : '#e86c7c'}">İSKELE</text>
+    <text x="138" y="74" font-size="8" font-weight="800" text-anchor="end" fill="${toon ? '#8ff0b5' : '#5fd39a'}">SANCAK</text>
+    <g class="needle"><line x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy - r + 4}" stroke="${toon ? '#ffd23f' : '#ffb347'}" stroke-width="${toon ? 5 : 3}" stroke-linecap="round"/></g>
+    <circle cx="${cx}" cy="${cy}" r="${toon ? 7 : 5}" fill="${toon ? '#ffd23f' : '#c9a24a'}" stroke="${toon ? '#0f1f3d' : '#4a330b'}" stroke-width="${toon ? 3 : 1}"/>
+  </svg>`;
+}
+
+function buildHUD(preset) {
+  const skin = preset === 'C' ? 'toon' : 'brass';
+  const hud = document.createElement('div');
+  hud.className = `hud ${skin === 'toon' ? 'toon' : 'real'}`;
+  let ticks = '';
+  for (let d = -360; d <= 720; d += 5) {
+    const x = d * 3;
+    const big = d % 15 === 0;
+    ticks += `<i class="${big ? 'big' : ''}" style="left:${x}px"></i>`;
+    if (d % 30 === 0) { const n = ((d % 360) + 360) % 360; const nm = { 0: 'K', 90: 'D', 180: 'G', 270: 'B' }[n] ?? String(n); ticks += `<em style="left:${x}px">${nm}</em>`; }
+  }
+  hud.innerHTML = `
+    <div class="top">
+      <div class="panel mission"><b>Adalar Arası Geçiş</b><span>Kalan: <span class="dist">—</span> · Rüzgâr 6 m/s KB</span></div>
+      <div class="panel tape"><div class="ticks">${ticks}</div><div class="lub"></div><div class="hdg">000°</div></div>
+    </div>
+    <div class="mini"><canvas width="168" height="168"></canvas></div>
+    <div class="toast"></div>
+    <div class="bottom">
+      <div class="panel instr"><div class="rudder">${rudderSVG(skin)}</div><div class="speed">0.0<small>kn</small></div><div class="order">STOP</div></div>
+      <div class="tele"></div>
+    </div>`;
+  // pusula şeridi: top grid'de tape tam satır
+  const top = hud.querySelector('.top');
+  top.style.gridTemplateColumns = '1fr';
+  return { hud, skin };
+}
+
+function drawMinimap(canvas, preset) {
+  const g = canvas.getContext('2d');
+  const n = canvas.width;
+  const img = g.createImageData(n, n);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const h = sampleH((i + .5) / n * WORLD, (j + .5) / n * WORLD);
+    let c;
+    if (preset === 'C') c = h > 0 ? (h < 1 ? [255, 226, 150] : [104, 200, 80]) : h > -2 ? [90, 230, 220] : [40, 150, 230];
+    else c = h > 0 ? (h < 1 ? [214, 196, 150] : [86, 112, 66]) : h > -2 ? [70, 160, 160] : [18, 66, 92];
+    const k = (j * n + i) * 4; img.data[k] = c[0]; img.data[k + 1] = c[1]; img.data[k + 2] = c[2]; img.data[k + 3] = 255;
+  }
+  canvas._base = img;
+}
+
+// =====================================================================
+// 3D sahne (Three.js) — üç ön ayar
+// =====================================================================
+const WATER_GLSL = /* glsl */`
+uniform sampler2D uH; uniform float uWorld; uniform float uTime; uniform vec3 uSun; uniform vec3 uDeep; uniform vec3 uShallow; uniform vec3 uSky;
+uniform vec3 uSand; uniform float uToon; uniform vec3 uFogColor; uniform float uFogNear; uniform float uFogFar; uniform float uFog;
+varying vec3 vW;
+float hh(vec2 p){ vec2 i=floor(p); vec2 f=fract(p); f=f*f*(3.-2.*f);
+  float a=fract(sin(dot(i,vec2(127.1,311.7)))*43758.5453), b=fract(sin(dot(i+vec2(1,0),vec2(127.1,311.7)))*43758.5453),
+        c=fract(sin(dot(i+vec2(0,1),vec2(127.1,311.7)))*43758.5453), d=fract(sin(dot(i+vec2(1,1),vec2(127.1,311.7)))*43758.5453);
+  return mix(mix(a,b,f.x),mix(c,d,f.x),f.y); }
+float fbm2(vec2 p){ float s=0., a=.5; for(int i=0;i<4;i++){ s+=a*hh(p); p=p*2.03+vec2(1.7,9.2); a*=.5;} return s/.9375; }
+float Hm(vec2 w){ return texture2D(uH, w/uWorld).r; }
+void main(){
+  vec2 w = vW.xz;
+  float h = Hm(w) + (hh(w*0.35)-.5)*0.35;
+  if (h > 0.6) discard;
+  float depth = max(0., -h);
+  // dalga normali (iki kayan gürültü katmanı)
+  vec2 q = w*0.11; float t=uTime;
+  float e = 0.35;
+  float n0 = fbm2(q + vec2(t*.05, t*.02)) + .6*fbm2(q*2.3 - vec2(t*.04, -t*.06));
+  float nx = fbm2(q+vec2(e,0) + vec2(t*.05, t*.02)) + .6*fbm2((q+vec2(e,0))*2.3 - vec2(t*.04, -t*.06));
+  float nz = fbm2(q+vec2(0,e) + vec2(t*.05, t*.02)) + .6*fbm2((q+vec2(0,e))*2.3 - vec2(t*.04, -t*.06));
+  float amp = mix(1.6, 0.6, exp(-depth*.25));
+  vec3 N = normalize(vec3(-(nx-n0)/e*amp*.12, 1., -(nz-n0)/e*amp*.12));
+  vec3 V = normalize(cameraPosition - vW);
+  vec3 L = normalize(uSun);
+  // derinliğe göre renk + dipten gelen kum + ışık deseni
+  float k = 1. - exp(-depth*0.23);
+  vec3 col = mix(uShallow, uDeep, k);
+  float pch = fbm2(w*0.012 + vec2(3.1, t*0.004));
+  col *= 0.82 + 0.36*pch;
+  float see = exp(-depth*0.85);
+  float c1 = fbm2(w*0.32 + vec2(t*.35, t*.2)), c2 = fbm2(w*0.32*1.27 - vec2(t*.28, -t*.31));
+  float caust = pow(1. - abs(c1 - c2), 10.);
+  vec3 bed = uSand * (0.75 + 0.5*hh(w*0.6)) + caust*0.55;
+  col = mix(col, bed, see*0.78);
+  // gökyüzü yansıması ve güneş parıltısı
+  float fres = 0.03 + 0.97*pow(1. - max(dot(N, V), 0.), 5.);
+  col = mix(col, uSky, fres*0.38);
+  float spec = pow(max(dot(reflect(-L, N), V), 0.), 160.);
+  col += vec3(1.,.95,.85) * min(spec * 1.2, 0.5) * (uToon > .5 ? 0. : 1.);
+  col *= 0.88 + 0.2*n0;
+  // kıyı köpüğü
+  float foam = smoothstep(0.6, 0.0, depth) * (0.5 + 0.5*fbm2(w*0.35 + vec2(t*.4)));
+  float band = sin(depth*5.5 - t*2.1 + fbm2(w*0.08)*5.);
+  foam += smoothstep(0.86, 1.0, band) * smoothstep(1.3, 0.2, depth) * (0.3 + 0.7*fbm2(w*0.2 - t*.2));
+  if (uToon > .5) {
+    foam = step(0.5, foam);
+    float bandK = depth < 0.9 ? 0. : depth < 2.5 ? 0.33 : depth < 6. ? 0.66 : 1.;
+    col = mix(uShallow*1.1, uDeep, bandK);
+    col = mix(col, uSky, 0.12);
+    float wl = sin(w.x*0.09 + fbm2(w*0.03 + vec2(t*.05))*7. + t*0.8) * sin(w.y*0.07 - t*0.5);
+    col = mix(col, col*1.18 + 0.05, step(0.92, wl) * step(2.5, depth));
+  }
+  col = mix(col, vec3(0.95, 0.98, 1.0), clamp(foam, 0., 1.)*0.85);
+  if (uFog > .5) { float d = length(cameraPosition - vW); col = mix(col, uFogColor, smoothstep(uFogNear, uFogFar, d)); }
+  gl_FragColor = vec4(col, 1.);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+
+const PRESETS = {
+  A: { cam: 'ortho', toon: false, sky: '#8fb9cc', fog: false, sun: [0.55, 1.0, -0.35], sunColor: '#fff1d6', sunI: 2.6, hemi: .9,
+       deep: '#0a3550', shallow: '#2fb3b0', sand: '#d9c69a', grass: ['#5f7f45', '#476b35'], forest: '#2f4f26', rock: '#7a7468', beach: '#e0cf9f' },
+  B: { cam: 'persp', toon: false, sky: '#b7ccd4', fog: true, sun: [0.35, 0.42, -0.84], sunColor: '#ffe2b0', sunI: 3.0, hemi: .75,
+       deep: '#0b3048', shallow: '#2aa7a6', sand: '#d4bf8f', grass: ['#5a7a42', '#41612f'], forest: '#28451f', rock: '#7d776b', beach: '#dccb9b' },
+  C: { cam: 'persp', toon: true, sky: '#7fd3ff', fog: true, sun: [0.5, 1.0, -0.3], sunColor: '#ffffff', sunI: 2.6, hemi: 1.1,
+       deep: '#1e6fd9', shallow: '#3fe0d6', sand: '#ffe39a', grass: ['#7ed957', '#5cc244'], forest: '#3aa845', rock: '#9aa3b5', beach: '#ffe7a3' },
+};
+
+let THREE = null;
+let app = null;
+
+async function loadThree() {
+  if (THREE) return THREE;
+  THREE = await import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js');
+  return THREE;
+}
+
+function buildScene(T, preset, renderer) {
+  const P = PRESETS[preset];
+  const lin = (hex) => new T.Color(hex);
+  const scene = new T.Scene();
+  scene.background = lin(P.sky);
+  if (P.fog) scene.fog = new T.Fog(lin(P.sky), P.toon ? 170 : 130, P.toon ? 380 : 320);
+
+  // Işıklar
+  const hemi = new T.HemisphereLight(lin(P.sky), lin(P.toon ? '#3a6b2a' : '#2a3a2a'), P.hemi);
+  scene.add(hemi);
+  const sun = new T.DirectionalLight(lin(P.sunColor), P.sunI);
+  sun.position.set(...P.sun).multiplyScalar(120);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  const sc = sun.shadow.camera; sc.left = -120; sc.right = 120; sc.top = 120; sc.bottom = -120; sc.near = 1; sc.far = 400;
+  sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.4;
+  scene.add(sun); scene.add(sun.target);
+
+  // Yükseklik dokusu (half-float, doğrusal filtre)
+  const half = new Uint16Array(GRID * GRID);
+  for (let i = 0; i < H.length; i++) half[i] = T.DataUtils.toHalfFloat(H[i]);
+  const htex = new T.DataTexture(half, GRID, GRID, T.RedFormat, T.HalfFloatType);
+  htex.magFilter = T.LinearFilter; htex.minFilter = T.LinearFilter; htex.wrapS = htex.wrapT = T.ClampToEdgeWrapping; htex.needsUpdate = true;
+
+  // Arazi
+  const SEG = 420;
+  const EXT = WORLD * 1.5; // harita sınırının ötesi de dolu görünsün
+  const geo = new T.PlaneGeometry(EXT, EXT, SEG, SEG);
+  geo.rotateX(-Math.PI / 2);
+  geo.translate(WORLD / 2, 0, WORLD / 2);
+  const pos = geo.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+  const cSand = lin(P.beach), cG1 = lin(P.grass[0]), cG2 = lin(P.grass[1]), cF = lin(P.forest), cR = lin(P.rock), cBed = lin(P.sand), tmp = new T.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), z = pos.getZ(i);
+    let h = sampleH(x, z);
+    const gx = sampleH(x + 2, z) - sampleH(x - 2, z), gz = sampleH(x, z + 2) - sampleH(x, z - 2);
+    const slope = Math.hypot(gx, gz) / 4;
+    if (h < 0) h = Math.max(h, -6); // su altı görünmez; derinliği su shader'ı çizer
+    pos.setY(i, h);
+    const n = fbm(x / SC * .03, z / SC * .03, 3), n2 = vnoise(x * .3, z * .3);
+    const ss = (a, b, v) => { const k = Math.max(0, Math.min(1, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
+    // çim tonu → orman lekeleri
+    tmp.copy(cG1).lerp(cG2, n).lerp(cF, ss(0.5, 0.62, n) * (P.toon ? .5 : .75));
+    // kaya: dik yamaç ve tepe
+    tmp.lerp(cR, Math.max(ss(P.toon ? 0.9 : 0.6, P.toon ? 1.2 : 1.0, slope), ss(17, 21, h)));
+    // kumsal
+    tmp.lerp(cSand, 1 - ss(0.6, 1.7, h));
+    if (h < 0) tmp.copy(cBed);
+    tmp.multiplyScalar(0.9 + n2 * (P.toon ? .08 : .2));
+    colors.set([tmp.r, tmp.g, tmp.b], i * 3);
+  }
+  geo.setAttribute('color', new T.BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  let terrainMat;
+  if (P.toon) {
+    const grad = new T.DataTexture(new Uint8Array([90, 160, 255]), 3, 1, T.RedFormat); grad.minFilter = grad.magFilter = T.NearestFilter; grad.needsUpdate = true;
+    terrainMat = new T.MeshToonMaterial({ vertexColors: true, gradientMap: grad });
+  } else terrainMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
+  const terrain = new T.Mesh(geo, terrainMat);
+  terrain.receiveShadow = true; terrain.castShadow = true;
+  scene.add(terrain);
+
+  // Su
+  const waterMat = new T.ShaderMaterial({
+    uniforms: {
+      uH: { value: htex }, uWorld: { value: WORLD }, uTime: { value: 0 }, uSun: { value: new T.Vector3(...P.sun) },
+      uDeep: { value: lin(P.deep) }, uShallow: { value: lin(P.shallow) }, uSky: { value: lin(P.sky) }, uSand: { value: lin(P.sand) },
+      uToon: { value: P.toon ? 1 : 0 }, uFogColor: { value: lin(P.sky) }, uFogNear: { value: P.toon ? 170 : 130 }, uFogFar: { value: P.toon ? 380 : 320 }, uFog: { value: P.fog ? 1 : 0 },
+    },
+    vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
+    fragmentShader: WATER_GLSL,
+  });
+  const water = new T.Mesh(new T.PlaneGeometry(WORLD * 3, WORLD * 3, 1, 1).rotateX(-Math.PI / 2).translate(WORLD / 2, 0, WORLD / 2), waterMat);
+  scene.add(water);
+
+  const std = (c, o = {}) => P.toon ? new T.MeshToonMaterial({ color: lin(c), ...o }) : new T.MeshStandardMaterial({ color: lin(c), roughness: .7, ...o });
+
+  // Ağaçlar (instanced)
+  const trees = [];
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let k = 0; k < 6000 && trees.length < 520; k++) {
+    const x = rnd() * WORLD, z = rnd() * WORLD, h = sampleH(x, z);
+    if (h < 2.2 || h > 20) continue;
+    const gx = sampleH(x + 2, z) - sampleH(x - 2, z), gz = sampleH(x, z + 2) - sampleH(x, z - 2);
+    if (Math.hypot(gx, gz) / 4 > 0.7) continue;
+    if (fbm(x / SC * .03, z / SC * .03, 3) < 0.48) continue;
+    if (Math.hypot(x - light.x, z - light.z) < 14) continue;
+    trees.push([x, h, z, 0.75 + rnd() * 0.6, rnd() * 6.28]);
+  }
+  const crownGeo = P.toon ? new T.IcosahedronGeometry(2.6, 0) : new T.IcosahedronGeometry(2.7, 1).scale(1, 1.25, 1);
+  const trunkGeo = new T.CylinderGeometry(0.28, 0.4, 2.2, 5);
+  const crowns = new T.InstancedMesh(crownGeo, std(P.toon ? '#1f8f3a' : '#2f5a2a', { flatShading: !!P.toon, roughness: 1 }), trees.length);
+  const trunks = new T.InstancedMesh(trunkGeo, std('#5a3d22'), trees.length);
+  const m4 = new T.Matrix4(), q4 = new T.Quaternion(), s4 = new T.Vector3(), p4 = new T.Vector3();
+  trees.forEach(([x, h, z, s, r], i) => {
+    q4.setFromAxisAngle(new T.Vector3(0, 1, 0), r);
+    s4.set(s, s * (P.toon ? 1 : 0.9 + (r % 1) * .3), s);
+    p4.set(x, h + (P.toon ? 3.6 : 4.6) * s, z); m4.compose(p4, q4, s4); crowns.setMatrixAt(i, m4);
+    const tint = new T.Color(P.toon ? '#1f8f3a' : '#2f5a2a').multiplyScalar(0.8 + (r % 1) * 0.45);
+    crowns.setColorAt(i, tint);
+    p4.set(x, h + 1.0 * s, z); s4.set(s, s, s); m4.compose(p4, q4, s4); trunks.setMatrixAt(i, m4);
+  });
+  crowns.castShadow = true; trunks.castShadow = true;
+  scene.add(crowns, trunks);
+
+  // Kayalar
+  const rockMat = std(P.rock, { flatShading: true, roughness: .95 });
+  for (const [x0, z0, s] of [[214, 262, 3.2], [209, 258, 1.8], [218, 266, 2.2], [398, 352, 2.8], [405, 362, 2.2], [401, 357, 1.6], [262, 392, 4.2], [270, 399, 3], [255, 386, 2.6]]) {
+    const x = x0 * SC, z = z0 * SC;
+    const g = new T.DodecahedronGeometry(s, P.toon ? 0 : 1);
+    const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * (0.8 + hash(i, x) * .4), p.getY(i) * (0.55 + hash(i, z) * .3), p.getZ(i) * (0.8 + hash(x, i) * .4));
+    g.computeVertexNormals();
+    const m = new T.Mesh(g, rockMat); m.position.set(x, Math.max(0.2, sampleH(x, z) * .3) + s * .25, z); m.rotation.y = x; m.castShadow = m.receiveShadow = true; scene.add(m);
+  }
+
+  // İskele
+  const pier = new T.Group();
+  const deck = new T.Mesh(new T.BoxGeometry(34, 0.6, 4.2), std(P.toon ? '#c98b4f' : '#8a6a4a', { roughness: .9 }));
+  deck.position.set(pierX + 17, 1.3, PIER_Z); deck.castShadow = deck.receiveShadow = true; pier.add(deck);
+  for (let k = 0; k <= 6; k++) for (const dz of [-1.8, 1.8]) { const post = new T.Mesh(new T.CylinderGeometry(.25, .25, 4, 6), std('#4a3826')); post.position.set(pierX + 3 + k * 5, -0.3, PIER_Z + dz); post.castShadow = true; pier.add(post); }
+  scene.add(pier);
+
+  // Deniz feneri
+  const lh = new T.Group();
+  for (let k = 0; k < 6; k++) { const seg = new T.Mesh(new T.CylinderGeometry(2.0 - k * .14, 2.1 - k * .14, 2.2, 16), std(k % 2 ? '#d62828' : '#f4f1ea')); seg.position.y = 1.1 + k * 2.2; seg.castShadow = true; lh.add(seg); }
+  const lamp = new T.Mesh(new T.CylinderGeometry(1.1, 1.1, 1.6, 12), new T.MeshStandardMaterial({ color: 0xfff3b0, emissive: 0xffd36b, emissiveIntensity: 1.2 })); lamp.position.y = 14.4; lh.add(lamp);
+  const cap = new T.Mesh(new T.ConeGeometry(1.5, 1.4, 12), std('#1f2a33')); cap.position.y = 15.9; lh.add(cap);
+  lh.position.set(light.x, light.h, light.z); scene.add(lh);
+
+  // Şamandıralar
+  const buoys = BUOYS.map((b) => {
+    const g = new T.Group();
+    const col = b.t === 'port' ? '#d62828' : b.t === 'stbd' ? '#2a9d8f' : b.t === 'card' ? '#ffd60a' : '#111';
+    const body = new T.Mesh(new T.CylinderGeometry(0.9, 1.1, 2.0, 12), std(col)); body.position.y = 0.6; g.add(body);
+    let top;
+    if (b.t === 'port') top = new T.Mesh(new T.BoxGeometry(0.9, 0.9, 0.9), std(col));
+    else if (b.t === 'stbd') top = new T.Mesh(new T.ConeGeometry(0.6, 1.1, 10), std(col));
+    else top = new T.Mesh(new T.SphereGeometry(0.45, 10, 8), std(b.t === 'danger' ? '#111' : '#111'));
+    top.position.y = 2.3; g.add(top);
+    if (b.t === 'danger' || b.t === 'card') { const band = new T.Mesh(new T.CylinderGeometry(1.0, 1.0, 0.6, 12), std(b.t === 'danger' ? '#d62828' : '#111')); band.position.y = 0.7; g.add(band); }
+    g.position.set(b.x, 0, b.z); g.traverse((o) => { o.castShadow = true; }); g.scale.setScalar(1.3); scene.add(g);
+    return g;
+  });
+
+  // Tekne (8 m motorlu tekne)
+  const boat = new T.Group();
+  const hullShape = new T.Shape();
+  hullShape.moveTo(0, 4); hullShape.bezierCurveTo(1.25, 2.3, 1.45, 0.6, 1.45, -1.2); hullShape.lineTo(1.35, -4); hullShape.lineTo(-1.35, -4); hullShape.lineTo(-1.45, -1.2); hullShape.bezierCurveTo(-1.45, 0.6, -1.25, 2.3, 0, 4);
+  const hullGeo = new T.ExtrudeGeometry(hullShape, { depth: 1.1, bevelEnabled: true, bevelThickness: .25, bevelSize: .2, bevelSegments: 2, curveSegments: 14 });
+  hullGeo.rotateX(-Math.PI / 2); // shape y → -z (burun -z)
+  const hull = new T.Mesh(hullGeo, std('#f7f8fa', { roughness: .35 })); hull.position.y = -0.35; boat.add(hull);
+  const stripe = new T.Mesh(hullGeo.clone().scale(1.02, .18, 1.02), std(P.toon ? '#ff6b35' : '#14324a')); stripe.position.y = -0.05; boat.add(stripe);
+  const deckShape = new T.Shape(); deckShape.moveTo(0, 3.1); deckShape.bezierCurveTo(1.0, 1.9, 1.15, 0.5, 1.15, -1); deckShape.lineTo(1.05, -3.6); deckShape.lineTo(-1.05, -3.6); deckShape.lineTo(-1.15, -1); deckShape.bezierCurveTo(-1.15, .5, -1.0, 1.9, 0, 3.1);
+  const deckGeo = new T.ShapeGeometry(deckShape, 12); deckGeo.rotateX(-Math.PI / 2);
+  const deckM = new T.Mesh(deckGeo, std(P.toon ? '#ffd8a8' : '#b89a6e', { roughness: .8 })); deckM.position.y = 1.02; boat.add(deckM);
+  const consoleM = new T.Mesh(new T.BoxGeometry(1.5, 1.0, 1.2), std(P.toon ? '#ffffff' : '#e8ecef')); consoleM.position.set(0, 1.5, -0.2); boat.add(consoleM);
+  const glass = new T.Mesh(new T.BoxGeometry(1.55, 0.55, 0.08), new T.MeshStandardMaterial({ color: 0x223a48, roughness: .1, metalness: .3 })); glass.position.set(0, 2.15, 0.36); glass.rotation.x = -0.5; boat.add(glass);
+  const bimini = new T.Mesh(new T.BoxGeometry(1.9, 0.08, 1.8), std(P.toon ? '#2f6fd6' : '#dfe4e6')); bimini.position.set(0, 2.85, -0.7); boat.add(bimini);
+  for (const sx of [-0.9, 0.9]) { const pole = new T.Mesh(new T.CylinderGeometry(.04, .04, 1.8), std('#cfd6db')); pole.position.set(sx, 1.95, -1.5); boat.add(pole); }
+  const engine = new T.Mesh(new T.BoxGeometry(0.7, 1.1, 0.7), std(P.toon ? '#222' : '#2b2f33')); engine.position.set(0, 0.9, -4.1); boat.add(engine);
+  const navR = new T.Mesh(new T.SphereGeometry(.12, 8, 6), new T.MeshBasicMaterial({ color: 0xff3344 })); navR.position.set(-1.25, 1.15, 1.6); boat.add(navR);
+  const navG = new T.Mesh(new T.SphereGeometry(.12, 8, 6), new T.MeshBasicMaterial({ color: 0x33ff88 })); navG.position.set(1.25, 1.15, 1.6); boat.add(navG);
+  boat.traverse((o) => { o.castShadow = true; });
+  // burun -z → three'de heading 0 = kuzey = -z : doğru
+  boat.rotation.order = 'YXZ';
+  scene.add(boat);
+
+  // Dümen suyu köpüğü
+  const WAKE = 220;
+  const wakeGeo = new T.CircleGeometry(1, 16).rotateX(-Math.PI / 2);
+  // yumuşak kenarlı köpük diski; saydamlık örnek başına (instanceColor.r)
+  const wakeMat = new T.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    vertexShader: `varying float vA; varying vec2 vUv; varying vec2 vW;
+      void main(){ vA = instanceColor.r; vUv = uv; vec4 w = modelMatrix * instanceMatrix * vec4(position,1.); vW = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `varying float vA; varying vec2 vUv; varying vec2 vW;
+      float h(vec2 p){ return fract(sin(dot(floor(p),vec2(127.1,311.7)))*43758.5453); }
+      void main(){ float r = length(vUv-.5)*2.; float n = h(vW*2.3)*.5 + h(vW*5.1)*.5;
+        float a = vA * (1.-smoothstep(.35, 1., r)) * (.55 + .45*n);
+        gl_FragColor = vec4(vec3(.97,.99,1.), a); }`,
+  });
+  const wake = new T.InstancedMesh(wakeGeo, wakeMat, WAKE);
+  wake.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  const wakeData = Array.from({ length: WAKE }, () => ({ x: 0, z: 0, vx: 0, vz: 0, age: 99, s: 1 }));
+  for (let i = 0; i < WAKE; i++) wake.setColorAt(i, new T.Color(0, 0, 0));
+  wake.frustumCulled = false;
+  scene.add(wake);
+  let wakeHead = 0;
+
+  // Kamera
+  const aspect = stage.clientWidth / stage.clientHeight;
+  let camera;
+  if (P.cam === 'ortho') {
+    const viewW = 110; const viewH = viewW / aspect;
+    camera = new T.OrthographicCamera(-viewW / 2, viewW / 2, viewH / 2, -viewH / 2, 1, 600);
+    camera.up.set(0, 0, -1);
+  } else {
+    camera = new T.PerspectiveCamera(46, aspect, 1, 900);
+  }
+
+  // Rota
+  const curve = new T.CatmullRomCurve3(ROUTE.map(([x, z]) => new T.Vector3(x, 0, z)), true, 'centripetal');
+  const length = curve.getLength();
+
+  return { scene, camera, sun, boat, waterMat, buoys, wake, wakeData, curve, length, P,
+    wakeHeadRef: { v: wakeHead }, preset, lamp };
+}
+
+function resizeApp() {
+  if (!app) return;
+  const w = stage.clientWidth, h = stage.clientHeight;
+  app.renderer.setSize(w, h, false);
+  const cam = app.world.camera;
+  if (cam.isOrthographicCamera) { const viewW = 110, viewH = viewW / (w / h); cam.left = -viewW / 2; cam.right = viewW / 2; cam.top = viewH / 2; cam.bottom = -viewH / 2; }
+  else cam.aspect = w / h;
+  cam.updateProjectionMatrix();
+}
+
+async function start(preset) {
+  renderInfo(preset);
+  document.querySelectorAll('.tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.preset === preset)));
+  loading.style.display = 'grid';
+  let T;
+  try { T = await loadThree(); } catch (e) { loading.innerHTML = `<div class="err">3D kütüphanesi yüklenemedi (${e.message}). İnternet bağlantısını kontrol et.</div>`; return; }
+  if (app) { cancelAnimationFrame(app.raf); app.hud.remove(); app.renderer.dispose(); app.renderer.domElement.remove(); }
+  const renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
+  renderer.outputColorSpace = T.SRGBColorSpace;
+  renderer.toneMapping = preset === 'C' ? T.NoToneMapping : T.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = preset === 'A' ? 1.05 : 1.0;
+  renderer.domElement.className = 'gl';
+  stage.appendChild(renderer.domElement);
+  const world = buildScene(T, preset, renderer);
+  const { hud, skin } = buildHUD(preset);
+  stage.appendChild(hud);
+  const mini = hud.querySelector('.mini canvas'); drawMinimap(mini, preset);
+  const toast = hud.querySelector('.toast');
+  let toastT = 0;
+  const showToast = (msg) => { toast.textContent = msg; toast.classList.add('show'); toastT = 1.6; };
+  const sim = { s: 0, v: 0, heading: 0, rudder: 0, lastHeading: null, t: 0, wakeTimer: 0, order: ORDERS[0] };
+  const tele = buildTelegraph(hud.querySelector('.tele'), skin, (o, why) => {
+    if (why === 'astern') { showToast('Geri yol (ASTERN) sonraki fazda'); return; }
+    sim.order = o; hud.querySelector('.order').textContent = o.label;
+  });
+  // vitrin için tekneyi kayalık–sığlık–ada arasındaki kanaldan başlat
+  { const qs = new URLSearchParams(location.search); const sx = Number(qs.get("sx") || 135), sz = Number(qs.get("sz") || 133);
+    let best = 1e9; const q = new T.Vector3(); for (let i = 0; i < 600; i++) { world.curve.getPointAt(i / 600, q); const d = Math.hypot(q.x - sx, q.z - sz); if (d < best) { best = d; sim.s = i / 600 * world.length; } } }
+  // açılışta yarım yol ile başla ki tekne hareket etsin
+  tele.set(3); sim.order = ORDERS[3]; hud.querySelector('.order').textContent = 'HALF'; sim.v = 4;
+  app = { renderer, world, hud, raf: 0, T };
+  resizeApp();
+  loading.style.display = 'none';
+
+  const needle = hud.querySelector('.rudder .needle');
+  const tapeTicks = hud.querySelector('.tape .ticks');
+  const hdgEl = hud.querySelector('.tape .hdg');
+  const speedEl = hud.querySelector('.speed');
+  const distEl = hud.querySelector('.dist');
+  const mctx = mini.getContext('2d');
+  const MAX = 11;
+  let last = performance.now();
+  const p = new T.Vector3(), tan = new T.Vector3();
+
+  const frame = (now) => {
+    app.raf = requestAnimationFrame(frame);
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
+    step(dt);
+    renderer.render(world.scene, world.camera);
+  };
+  function step(dt) {
+    sim.t += dt;
+    const target = MAX * sim.order.ratio;
+    const acc = sim.v < target ? 1.6 : 1.4;
+    sim.v += Math.max(-acc * dt, Math.min(acc * dt, target - sim.v));
+    sim.s = ((sim.s + sim.v * dt) % world.length + world.length) % world.length;
+    const u = sim.s / world.length;
+    world.curve.getPointAt(u, p); world.curve.getTangentAt(u, tan);
+    const heading = Math.atan2(tan.x, -tan.z); // 0 = kuzey (-z)
+    if (sim.lastHeading !== null && dt > 0) {
+      let dh = heading - sim.lastHeading; if (dh > Math.PI) dh -= 2 * Math.PI; if (dh < -Math.PI) dh += 2 * Math.PI;
+      const rate = dh / dt; // rad/s
+      const want = Math.max(-35, Math.min(35, rate / Math.max(0.5, sim.v) * 8 * 57.3 / 4));
+      sim.rudder += (want - sim.rudder) * Math.min(1, dt * 3);
+    }
+    sim.lastHeading = heading;
+    const b = world.boat;
+    b.position.set(p.x, 0.25 + Math.sin(sim.t * 1.7) * 0.06, p.z);
+    b.rotation.y = -heading;
+    b.rotation.z = -sim.rudder / 35 * 0.12 * (sim.v / MAX); // dönüşte yatma
+    b.rotation.x = 0.03 * (sim.v / MAX) + Math.sin(sim.t * 1.3) * 0.015; // baş kalkışı
+    // köpük
+    sim.wakeTimer += dt;
+    const fw = { x: Math.sin(heading), z: -Math.cos(heading) }, rt = { x: Math.cos(heading), z: Math.sin(heading) };
+    if (sim.v > 0.3 && sim.wakeTimer > 0.09) {
+      sim.wakeTimer = 0;
+      for (const side of [-1, 0, 1]) {
+        const d = world.wakeData[world.wakeHeadRef.v = (world.wakeHeadRef.v + 1) % world.wakeData.length];
+        const sx = side === 0 ? 0 : side * 1.2;
+        d.x = p.x - fw.x * (side === 0 ? 4.2 : 1.5) + rt.x * sx; d.z = p.z - fw.z * (side === 0 ? 4.2 : 1.5) + rt.z * sx;
+        d.vx = rt.x * side * 0.9 * (sim.v / MAX); d.vz = rt.z * side * 0.9 * (sim.v / MAX);
+        d.age = 0; d.s = side === 0 ? 1.1 : 0.6; d.k = (0.35 + 0.65 * sim.v / MAX);
+      }
+    }
+    const m4 = new T.Matrix4(), col = new T.Color();
+    world.wakeData.forEach((d, i) => {
+      d.age += dt; d.x += d.vx * dt; d.z += d.vz * dt;
+      const life = 3.2;
+      const k = d.age < life ? 1 - d.age / life : 0;
+      const s = (d.s + d.age * 0.7) * (k > 0 ? 1 : 0.0001);
+      m4.makeScale(s, 1, s); m4.setPosition(d.x, 0.06, d.z);
+      world.wake.setMatrixAt(i, m4);
+      const a = k * k * (world.P.toon ? 0.5 : 0.32) * (d.k ?? 0);
+      world.wake.setColorAt(i, col.setRGB(a, a, a));
+    });
+    world.wake.instanceMatrix.needsUpdate = true; world.wake.instanceColor.needsUpdate = true;
+    // şamandıralar
+    world.buoys.forEach((g, i) => { g.position.y = Math.sin(sim.t * 1.4 + i) * 0.15; g.rotation.z = Math.sin(sim.t * 1.1 + i * 2) * 0.08; });
+    world.lamp.material.emissiveIntensity = 0.8 + 0.6 * Math.max(0, Math.sin(sim.t * 2));
+    world.waterMat.uniforms.uTime.value = sim.t;
+    // kamera
+    const cam = world.camera;
+    if (cam.isOrthographicCamera) {
+      cam.position.set(p.x + fw.x * 6, 200, p.z + fw.z * 6 + 14);
+      cam.lookAt(p.x + fw.x * 6, 0, p.z + fw.z * 6 + 14);
+    } else {
+      const tx = p.x + fw.x * 6, tz = p.z + fw.z * 6;
+      cam.position.set(tx, 66, tz + 66);
+      cam.lookAt(tx, 0, tz - 2);
+    }
+    world.sun.position.set(p.x + world.P.sun[0] * 120, world.P.sun[1] * 120, p.z + world.P.sun[2] * 120);
+    world.sun.target.position.set(p.x, 0, p.z); world.sun.target.updateMatrixWorld();
+    // HUD
+    const hdeg = ((heading * 180 / Math.PI) % 360 + 360) % 360;
+    tapeTicks.style.transform = `translateX(${-hdeg * 3}px)`;
+    hdgEl.textContent = `${String(Math.round(hdeg) % 360).padStart(3, '0')}°`;
+    needle.setAttribute('transform', `rotate(${(sim.rudder * 2).toFixed(1)} 75 70)`);
+    speedEl.innerHTML = `${(sim.v / 0.514444).toFixed(1)}<small>kn</small>`;
+    distEl.textContent = `${Math.round((world.length - sim.s))} m`;
+    tele.update(dt, sim.v / MAX);
+    if (mini._base) {
+      mctx.putImageData(mini._base, 0, 0);
+      const k = mini.width / WORLD;
+      mctx.fillStyle = '#ffd166'; mctx.beginPath(); mctx.arc(360 * SC * k, 82 * SC * k, 5, 0, 7); mctx.fill();
+      mctx.save(); mctx.translate(p.x * k, p.z * k); mctx.rotate(heading); mctx.fillStyle = '#fff'; mctx.strokeStyle = '#000'; mctx.lineWidth = 1.5;
+      mctx.beginPath(); mctx.moveTo(0, -7); mctx.lineTo(5, 6); mctx.lineTo(-5, 6); mctx.closePath(); mctx.fill(); mctx.stroke(); mctx.restore();
+    }
+    if (toastT > 0) { toastT -= dt; if (toastT <= 0) toast.classList.remove('show'); }
+  }
+  app.step = step;
+  app.raf = requestAnimationFrame(frame);
+}
+
+window.addEventListener('resize', resizeApp);
+document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => start(t.dataset.preset)));
+const initial = new URLSearchParams(location.search).get('p');
+start(['A', 'B', 'C'].includes(initial) ? initial : 'A');
+// Test/ekran görüntüsü için: zamanı elle ilerletme kancası
+window.__advance = (sec, steps = 1) => { if (!app) return false; cancelAnimationFrame(app.raf); for (let i = 0; i < steps; i++) app.step(sec / steps); app.renderer.render(app.world.scene, app.world.camera); return true; };
+</script>
+</body>
+</html>
