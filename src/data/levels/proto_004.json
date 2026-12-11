@@ -1,0 +1,23 @@
+{
+  "id": "proto_004",
+  "order": 4,
+  "title": { "tr": "Yağmurda Dönüş", "en": "Homebound in the Rain" },
+  "mapId": "map_strait",
+  "shipIds": ["fishing"],
+  "spawn": { "x": 350, "y": 70, "headingDeg": 180, "engineOrder": "stop" },
+  "goal": { "type": "reach_zone", "zone": { "x": 350, "y": 1040, "radius": 34 } },
+  "weatherTimeline": [
+    { "atSec": 0, "type": "clear", "intensity": 0.2, "direction": 300, "windSpeed": 5, "transitionDuration": 0, "visibilityMeters": 6000, "waveState": "slight" },
+    { "atSec": 30, "type": "rain", "intensity": 0.6, "direction": 320, "windSpeed": 9, "transitionDuration": 20, "visibilityMeters": 900, "waveState": "moderate" },
+    { "atSec": 110, "type": "fog", "intensity": 0.7, "direction": 330, "windSpeed": 4, "transitionDuration": 25, "visibilityMeters": 350, "waveState": "slight" }
+  ],
+  "currents": [],
+  "trafficScenario": null,
+  "timeTarget": { "parSec": 300, "goldSec": 240, "failAfterSec": null },
+  "scoringProfile": { "includesColreg": false },
+  "tutorialHints": [
+    { "atSec": 0, "textKey": "hint.fishing_boat" },
+    { "atSec": 32, "textKey": "hint.rain" },
+    { "atSec": 112, "textKey": "hint.fog" }
+  ]
+}

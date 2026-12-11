@@ -3,6 +3,7 @@
 Proje: **Captain's Challenge: ShipMaze** (bundle id önerisi `com.azaleasan.shipmaze`). Ürün sahibi: Erman Taman. İletişim dili: Türkçe.
 
 - Tek gerçek gereksinim kaynağı `docs/spec/sartname-v1.0.md`. §2'deki ürün kararları sessizce değiştirilmez; belirsizlikte sor.
+- Görsel yön (D-01, ürün sahibi onaylı): 3D gerçekçi, eğik kamera, kuzey yukarı; Three.js. Telgraf sürüklenebilir pirinç kadran.
 - Sanal joystick veya sanal dümen ekleme. Dümen yalnızca eğimle; klavye yalnızca geliştirici modunda (`?dev=1`).
 - Katmanlar: `core/ships/world/rules` → `ui/audio/services` import edemez (ESLint kuralı var).
 - Fizik sabit 1/60 s adımla çalışır; sonuçlar FPS'ten bağımsız olmalı.

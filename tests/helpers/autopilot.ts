@@ -13,7 +13,7 @@ import { checkReachability } from '../../src/world/reachability';
 export function autopilotRun(level: LevelConfig, mapCfg: MapConfig, ship: ShipConfig, opts: { cruise?: EngineOrder; clearance?: number; maxSec?: number } = {}) {
   const world = new WorldMap(mapCfg);
   // Mümkün olan en geniş emniyet payıyla rota ara (dar koylarda pay küçülür)
-  const route = [opts.clearance ?? 14, 8, 4]
+  const route = [opts.clearance ?? Math.max(14, ship.dimensions.beam * 1.5), 14, 8, 4]
     .map((c) => checkReachability(level, world, ship, c))
     .find((r) => r.reachable);
   if (!route) throw new Error(`${level.id}: otopilot için güvenli rota bulunamadı`);
@@ -28,7 +28,7 @@ export function autopilotRun(level: LevelConfig, mapCfg: MapConfig, ship: ShipCo
     const at = (k: number) => ({ x: path[k]![0], y: path[k]![1] });
     for (let k = near; k < Math.min(path.length, near + 40); k++) if (dist(p, at(k)) < dist(p, at(near))) near = k;
     const toGoalNow = dist(p, level.goal.zone);
-    const look = toGoalNow < 60 ? 14 : 30;
+    const look = toGoalNow < Math.max(60, 4 * ship.dimensions.length) ? Math.max(14, ship.dimensions.length) : Math.max(30, 2.5 * ship.dimensions.length);
     let idx = near;
     while (idx < path.length - 1 && dist(p, at(idx)) < look) idx++;
     const tgt = at(idx);
@@ -40,8 +40,11 @@ export function autopilotRun(level: LevelConfig, mapCfg: MapConfig, ship: ShipCo
     const toGoal = dist(p, level.goal.zone);
     let order: EngineOrder = opts.cruise ?? 'half';
     if (Math.abs(err) > 60) order = 'slow';
-    if (level.goal.maxSpeedOnArrival !== undefined && toGoal < level.goal.zone.radius + 60) order = 'slow';
-    if (level.goal.maxSpeedOnArrival !== undefined && toGoal < level.goal.zone.radius + 25) order = 'dead_slow';
+    // yavaşlama mesafeleri gemi boyu ve durma mesafesiyle ölçeklenir
+    const L = ship.dimensions.length;
+    const stopDist = (ship.movement.maxSpeed * 0.6) ** 2 / (2 * ship.movement.deceleration);
+    if (level.goal.maxSpeedOnArrival !== undefined && toGoal < level.goal.zone.radius + Math.max(60, stopDist * 1.1 + 2 * L)) order = 'slow';
+    if (level.goal.maxSpeedOnArrival !== undefined && toGoal < level.goal.zone.radius + Math.max(25, 3 * L)) order = 'dead_slow';
     m.step({ order, rudderTargetDeg: clamp(err * 1.5 - m.state.r * 0.8, -35, 35) }, FIXED_DT);
   }
   return m;

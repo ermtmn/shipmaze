@@ -39,6 +39,12 @@ const tr = {
   'hud.too_fast': 'Çok hızlı! Yanaşmak için yavaşla.',
   'hud.wrong_heading': 'Yön yanlış — burnu iskele yönüne çevir.',
   'hud.sensor_lost': 'Eğim verisi kesildi',
+  'hud.flood': 'SU',
+  'hud.flooding': 'SU ALIYORUZ! Gemi batmadan hedefe ulaş.',
+  'hud.rudder_jammed': 'DÜMEN SIKIŞTI — makineyle idare et',
+  'hud.engine_failed': 'MAKİNE ARIZASI — gemi süzülüyor',
+  'hud.shallow_warning': 'Sığ su / engel yakın!',
+  'hud.astern_later': 'Geri yol (ASTERN) sonraki fazda',
 
   'order.stop': 'STOP',
   'order.dead_slow': 'D.SLOW',
@@ -63,8 +69,44 @@ const tr = {
   'result.next': 'Sonraki bölüm',
   'result.levels': 'Bölümler',
   'result.fail.grounding': 'Karaya oturdun: su derinliği teknenin su çekiminden az. Sığlıklardan ve kıyıdan uzak dur.',
-  'result.fail.critical_damage': 'Gövde kritik hasar aldı. Engellere yüksek hızla çarpma.',
+  'result.fail.sinking': 'Gemi su alarak battı. Ağır çarpışmalardan sonra su alma başlar; hasarlı gemiyle hızlıca hedefe ulaş.',
+  'result.score': 'Puan',
+  'result.stars': 'Yıldız',
+  'result.breakdown': 'Puan dökümü',
+  'result.events': 'Olaylar',
+  'result.new_ship': 'Yeni gemi açıldı',
+  'result.best': 'En iyi',
+  'score.safety': 'Güvenli seyir',
+  'score.colreg': 'COLREG uyumu',
+  'score.damage': 'Hasar durumu',
+  'score.maneuver': 'Manevra kalitesi',
+  'score.time': 'Süre',
+  'score.fuel': 'Yakıt',
+  'scoreinfo.safety': '{collisions} çarpışma · {risk} sn tehlikeli yakınlık',
+  'scoreinfo.damage': 'gövde %{hull} · su %{flood}',
+  'scoreinfo.maneuver': 'dümen hareketi {work}°/m',
+  'scoreinfo.time': '{t} sn (hedef {par}, altın {gold})',
+  'scoreinfo.fuel': 'yakıt %{used}',
+  'scoreinfo.colreg': '',
+  'ev.collision': 'Çarpışma',
+  'ev.grounding': 'Karaya oturma',
+  'ev.system_failure': 'Arıza',
+  'ev.damage': 'Su alma başladı',
+  'ev.with.rock': 'kaya', 'ev.with.pier': 'iskele', 'ev.with.buoy': 'şamandıra', 'ev.with.land': 'kara',
+  'zone.bow': 'baş', 'zone.stern': 'kıç', 'zone.port': 'iskele', 'zone.starboard': 'sancak',
+  'sys.rudder': 'dümen sıkıştı', 'sys.engine': 'makine durdu',
+  'levels.locked': 'Önceki bölümü bitir',
+  'settings.title': 'Ayarlar',
+  'settings.music': 'Müzik',
+  'settings.sfx': 'Efektler',
+  'settings.ambient': 'Ortam',
+  'settings.assistant': 'Uyarılar',
+  'settings.vibration': 'Titreşim',
+  'settings.done': 'Kaydet',
+  'app.settings': 'Ayarlar',
+  'app.webgl': 'Bu cihaz 3D grafik (WebGL) çalıştıramıyor. Güncel Safari veya Chrome ile dene.',
   'result.fail.timeout': 'Süre doldu.',
+  'pause.settings': 'Ayarlar',
 
   'weather.clear': 'Açık',
   'weather.rain': 'Yağmurlu',
@@ -73,7 +115,7 @@ const tr = {
   'weather.rough_sea': 'Dalgalı deniz',
   'weather.storm': 'Fırtına',
 
-  'hint.engine_lever': 'Alttaki makine telgrafından SLOW’a dokun: tekne yavaşça hızlanır.',
+  'hint.engine_lever': 'Sağ alttaki makine telgrafının kolunu SLOW’a çek (ya da kademeye dokun): tekne yavaşça hızlanır.',
   'hint.tilt_to_steer': 'Telefonu sağa eğ → sancağa (sağa) döner. Sola eğ → iskeleye (sola).',
   'hint.avoid_rock': 'Ortadaki kayaya dikkat. Dümen tepkisi gecikmeli: erken dön.',
   'hint.buoys': 'Çıkışta yeşil şamandıra solunda, kırmızı sağında kalsın. Sağdaki sığlık tekneyi oturtur.',
@@ -82,11 +124,19 @@ const tr = {
   'hint.stopping_distance': 'Tekne hemen durmaz. Tam yoldan stop: yaklaşık 40 m.',
   'hint.current': 'Doğuya akıntı var: tekne yanlamasına sürüklenir. Mendirek ağzına batı tarafından yaklaş.',
   'hint.harbor_entrance': 'Kırmızı şamandıra solunda, yeşil sağında kalacak şekilde limana gir.',
-  'hint.dock_slow': 'İskeleye D.SLOW ile, burnun kuzeye bakarken yanaş.',
+  'hint.dock_slow': 'İskeleye DEAD SLOW ile, burnun kuzeye bakarken yanaş.',
+  'hint.fishing_boat': 'Balıkçı teknesi daha ağır: geç hızlanır, geç durur. Su çekimi 1,8 m — sığlıklara dikkat.',
+  'hint.rain': 'Yağmur başladı: görüş azaldı, rüzgâr arttı. Mini haritadan yolunu takip et.',
+  'hint.fog': 'Sis! Görüş 350 m. Hızı düşür, kıyıya mesafeyi koru.',
+  'hint.ferry_inertia': 'Feribot 70 m ve çok ağır: tam yoldan durması 300 m sürer. Dümen tepkisi yavaş — erken karar ver.',
+  'hint.shoal_draft': 'Kanaldaki sığlık 2,2 m; feribotun su çekimi 3,4 m. Doğu tarafından geç.',
+  'hint.ferry_slowdown': 'Mendireği geçmeden yavaşlamaya başla: iskeleye DEAD SLOW ile, kuzeye bakarak yanaş.',
 } as const;
 
 export type I18nKey = keyof typeof tr;
 
-export function t(key: I18nKey | string): string {
-  return (tr as Record<string, string>)[key] ?? key;
+export function t(key: I18nKey | string, values?: Record<string, number | string>): string {
+  let s = (tr as Record<string, string>)[key] ?? key;
+  if (values) for (const [k, v] of Object.entries(values)) s = s.replace(`{${k}}`, String(v));
+  return s;
 }

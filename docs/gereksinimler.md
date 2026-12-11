@@ -8,33 +8,33 @@ Durum: ✅ tamamlandı (test geçti) · 🟡 kısmen · ⬜ başlamadı.
 |---|---|---|---|---|---|---|
 | REQ-001 | Dikey (portrait) ekran zorunlu; yatayda oyun gizlenir | §1, §6 | P0 | 0-1 | Manuel: telefonu yan çevir | 🟡 (CSS uyarısı + orientation.lock denemesi; cihazda doğrulanacak) |
 | REQ-002 | Dümen yalnızca telefon eğimiyle; sanal joystick/dümen yok | §1, §2, §26 | P0 | 1 | T02, manuel | ✅ (ekranda dümen kontrolü yok; yalnızca gösterge) |
-| REQ-003 | Ekranda makine telgrafı: Stop, Dead Slow, Slow, Half, Full | §5 | P0 | 1 | physics.test.ts + tarayıcı testi | ✅ |
+| REQ-003 | Ekranda makine telgrafı: Stop, Dead Slow, Slow, Half, Full | §5 | P0 | 1-2 | Tarayıcı testi (sürükle/dokun) | ✅ (pirinç telgraf, cevap ibresi, zil; D-01) |
 | REQ-004 | Eğim izni (iOS), HTTPS, nötr kalibrasyon, filtre, dead zone, açı sınırı | §5 | P0 | 1 | tilt.test.ts, T01, T02 | 🟡 (kod + birim testi ✅; gerçek iPhone/Android testi bekliyor) |
 | REQ-005 | Sensör yoksa açık hata; klavye yalnızca geliştirici modunda | §5 | P0 | 1 | T01, tarayıcı testi | ✅ (reddedilme/desteksiz/https-dışı mesajları; klavye yalnız ?dev=1) |
 | REQ-006 | Sağa eğim = sancak (+), sola = iskele (−); ters kontrol testi | §5 | P0 | 1 | T02 | 🟡 (birim + emüle sensör ✅; gerçek cihaz bekliyor) |
 | REQ-007 | Sabit 1/60 s simülasyon adımı, FPS'ten bağımsız | §5 | P0 | 1 | T03 (physics.test.ts) | ✅ |
 | REQ-008 | Yarı gerçekçi fizik: atalet, hıza bağlı dümen, durma mesafesi, rüzgâr/akıntı | §2, §5 | P0 | 1 | T04, physics.test.ts | ✅ (motorlu tekne; diğer gemiler Faz 2/4) |
-| REQ-009 | Hibrit kamera: küçük haritada tam görünüm, büyükte takip + mini harita | §1, §6 | P0 | 1-2 | camera.test.ts + tarayıcı | ✅ (yakınlaştırma REQ-010) |
-| REQ-010 | İki parmak yakınlaştırma yalnızca harita incelemede | §6 | P1 | 2 | Manuel | ⬜ |
-| REQ-011 | HUD: görev, mesafe, pusula, hava, hasar (üst); telgraf + hız (alt) | §6 | P0 | 1-2 | Tarayıcı | ✅ |
+| REQ-009 | Hibrit kamera: küçük haritada tam görünüm, büyükte takip + mini harita | §1, §6 | P0 | 1-2 | scene3d.test.ts + tarayıcı | ✅ (3D eğik kamera, D-01) |
+| REQ-010 | İki parmak yakınlaştırma yalnızca harita incelemede | §6 | P1 | 2 | scene3d.test.ts (sınırlar) | 🟡 (kod ✅; gerçek dokunmatik cihaz testi bekliyor) |
+| REQ-011 | HUD: görev, mesafe, pusula, hava, hasar (üst); telgraf + hız (alt) | §6 | P0 | 1-2 | Tarayıcı | ✅ (pusula şeridi, dümen açısı göstergesi, gövde/su/sistem paneli) |
 | REQ-012 | 320 px ve notch/home bar güvenli alan desteği | §6 | P0 | 0-1 | Tarayıcı 320×568 | 🟡 (320 px ✅; notch'lu cihaz bekliyor) |
 | REQ-013 | Erişilebilirlik: renk körlüğü şekilleri, titreşim kapatma, büyük yazı, sesli uyarı metni, kalibrasyon tekrarı | §6 | P1 | 2, 7 | Manuel | 🟡 (ayar alanları kayıtta) |
-| REQ-014 | 6 gemi tipi, parametreleri veri dosyasında | §2, §4 | P0 | 1, 2, 4 | Şema testi | 🟡 (1/6: motorlu tekne) |
+| REQ-014 | 6 gemi tipi, parametreleri veri dosyasında | §2, §4 | P0 | 1, 2, 4 | Şema + damage.test.ts (T04) | 🟡 (3/6: motorlu tekne, balıkçı, feribot) |
 | REQ-015 | Gerçekçi coğrafya: ada, liman, kanal, kaya, sığlık, şamandıra | §1, §7 | P0 | 1, 5 | content.test.ts | 🟡 (3 prototip harita; 100 bölüm Faz 5) |
 | REQ-016 | Karaya oturma: derinlik < draft + güvenlik payı | §10 | P0 | 1-2 | T05 (mission.test.ts) | ✅ (hız-açı ayrıntısı Faz 2) |
-| REQ-017 | Bölgesel hasar (baş/kıç/iskele/sancak), su alma, batma | §10 | P0 | 2 | mission.test.ts | 🟡 (bölgesel çarpışma hasarı ✅; su alma/batma Faz 2) |
-| REQ-018 | Makine ve dümen arızası | §10 | P0 | 2 | T06 | ⬜ |
-| REQ-019 | Dinamik hava: açık, yağmur, sis, rüzgâr, dalga, fırtına; bölüm içinde değişebilir | §9 | P0 | 2, 4 | mission.test.ts | 🟡 (zaman çizelgesi + rüzgâr/akıntı fiziği ✅; görsel/görüş etkisi Faz 2) |
+| REQ-017 | Bölgesel hasar (baş/kıç/iskele/sancak), su alma, batma | §10 | P0 | 2 | damage.test.ts | ✅ |
+| REQ-018 | Makine ve dümen arızası | §10 | P0 | 2 | T06 (damage.test.ts) | ✅ |
+| REQ-019 | Dinamik hava: açık, yağmur, sis, rüzgâr, dalga, fırtına; bölüm içinde değişebilir | §9 | P0 | 2, 4 | mission.test.ts + tarayıcı | 🟡 (zaman çizelgesi, rüzgâr/akıntı, yağmur, sis, dalga görseli ✅; fırtına senaryosu Faz 4) |
 | REQ-020 | COLREG kademeli müfredat, CPA/TCPA risk, açıklanabilir puan | §11 | P0 | 4 | T07 | ⬜ |
 | REQ-021 | Kaptan asistanı: Kapalı/Temel/Tam; dümene müdahale etmez | §11 | P0 | 4 | Birim | 🟡 (ayar alanı kayıtta) |
-| REQ-022 | 100 puan / 1-3 yıldız; COLREG'siz görevde normalizasyon | §12 | P0 | 2 | Birim | 🟡 (scoringProfile şeması) |
+| REQ-022 | 100 puan / 1-3 yıldız; COLREG'siz görevde normalizasyon | §12 | P0 | 2 | damage.test.ts (puanlama) | ✅ |
 | REQ-023 | 100 elle tasarlanmış kariyer bölümü, müfredata uygun | §2, §8 | P0 | 5 | T11 | ⬜ |
 | REQ-024 | Sonsuz mod: seed tabanlı, çözülebilirlik doğrulaması | §7, §14 | P0 | 5 | T11 | ⬜ |
 | REQ-025 | Günlük görev: tarih+sürüm seed, çevrimiçi doğrulama | §7, §14 | P0 | 5-6 | Birim | ⬜ |
 | REQ-026 | Her seviyede en az bir ulaşılabilir rota; çözümsüz harita yayınlanmaz | §7 | P0 | 1, 5 | content.test.ts + otopilot | ✅ (BFS doğrulayıcı + gerçek fizikle otopilot bitirme testi) |
-| REQ-027 | Ekonomi: para, yükseltme, kilit; pay-to-win yok | §2, §13 | P0 | 5 | Şema testi | 🟡 (çarpan sınırı 1.15 şemada) |
+| REQ-027 | Ekonomi: para, yükseltme, kilit; pay-to-win yok | §2, §13 | P0 | 5 | Şema testi | 🟡 (bölüm kilidi + gemi açılması ✅; para/yükseltme Faz 5) |
 | REQ-028 | XP ve 7 rütbe; seyir defteri, rozet, sertifika | §13 | P0 | 5 | Birim | 🟡 (xp/achievements kayıtta) |
-| REQ-029 | Offline kariyer ve sonsuz mod | §2, §14 | P0 | 2, 5 | T08 | 🟡 (yerel kayıt hazır) |
+| REQ-029 | Offline kariyer ve sonsuz mod | §2, §14 | P0 | 2, 5 | T08 | 🟡 (yerel kayıt: tamamlanan, yıldız, en iyi puan, gemiler ✅) |
 | REQ-030 | Yerel kayıt: şema sürümü, migration, bozuk kayıt yedeği | §14, §18 | P0 | 0 | save.test.ts | ✅ |
 | REQ-031 | Senkron: işlem kimliği, zaman damgası, sürüm, idempotent ödül, çakışma politikası | §14 | P0 | 6 | T09 | 🟡 (SyncEvent şeması) |
 | REQ-032 | Bulut kayıt ve cihaz değişimi | §2 | P0 | 6 | T12 | ⬜ |
@@ -43,10 +43,10 @@ Durum: ✅ tamamlandı (test geçti) · 🟡 kısmen · ⬜ başlamadı.
 | REQ-035 | Ödüllü reklam: isteğe bağlı, doğrulanmış callback sonrası tek ödül | §15 | P0 | 6 | T09 | ⬜ |
 | REQ-036 | Reklam kaldırma satın alımı + geri yükleme | §15 | P0 | 6 | Manuel | ⬜ |
 | REQ-037 | Gizlilik: GDPR/KVKK, izinler, hesap/veri silme, gizli anahtar istemcide yok | §15 | P0 | 6-7 | Manuel + inceleme | ⬜ |
-| REQ-038 | Dinamik müzik, gemi/çevre sesleri, yönlü stereo, ayrı ses düzeyleri | §16 | P0 | 2 | Manuel | 🟡 (4 ayrı ses düzeyi kayıtta) |
-| REQ-039 | Ses kapalıyken kritik uyarıların görsel karşılığı | §16 | P0 | 2 | T14 | ⬜ |
-| REQ-040 | Görsel: yarı gerçekçi 2D, turkuaz/koyu mavi deniz, gece ışıkları | §2, §16 | P0 | 1-4 | Tarayıcı | 🟡 (gündüz ✅; gece Faz 4) |
-| REQ-041 | Varlık adlandırma ve lisans envanteri | §16 | P1 | 2+ | İnceleme | 🟡 (kural assets/README) |
+| REQ-038 | Dinamik müzik, gemi/motor/çevre sesleri, yönlü stereo, ayrı ses düzeyleri | §16 | P0 | 2 | Tarayıcı | 🟡 (WebAudio: motor, dalga, yağmur, zil, çarpma, alarm, sakin/tehlike/başarı müziği, 4 ayrı düzey ✅; yönlü stereo Faz 4) |
+| REQ-039 | Ses kapalıyken kritik uyarıların görsel karşılığı | §16 | P0 | 2 | Tarayıcı (T14) | ✅ (su alma, dümen/makine arızası, sığ su, hız uyarıları görsel) |
+| REQ-040 | Görsel: gerçekçi 3D, eğik kamera, turkuaz/koyu mavi deniz, gece ışıkları | §2 (D-01), §16 | P0 | 1-4 | Tarayıcı | 🟡 (gündüz, yağmur, sis ✅; gece Faz 4) |
+| REQ-041 | Varlık adlandırma ve lisans envanteri | §16 | P1 | 2+ | İnceleme | ✅ (tüm görsel ve sesler kodla üretiliyor; dış varlık yok — docs/varlik-lisanslari.md) |
 | REQ-042 | Katmanlı mimari; reklam/ağ kodu simülasyona bağlanmaz | §17 | P0 | 0 | ESLint kuralı | ✅ |
 | REQ-043 | Veri şemaları (Ship, Level, Save, EventLog) + JSON Schema doğrulaması | §18 | P0 | 0 | schemas.test.ts | ✅ |
 | REQ-044 | CI: lint, tip, test, build her push'ta | §19 Faz 0, §23 | P0 | 0 | GitHub Actions | ✅ (yerelde doğrulandı) |
@@ -64,9 +64,9 @@ Durum: ✅ tamamlandı (test geçti) · 🟡 kısmen · ⬜ başlamadı.
 | T01 iOS izin reddi | REQ-004, 005 | 1 | Tarayıcıda reddetme yolu ✅ (çökme yok, açıklama var); gerçek iPhone bekliyor |
 | T02 Android kalibrasyon | REQ-004, 006 | 1 | Birim ✅ + emüle sensör ✅ + gerçek cihaz bekliyor |
 | T03 30/60/120 FPS | REQ-007 | 1 | ✅ physics.test.ts |
-| T04 Büyük gemi durma mesafesi | REQ-008, 014 | 1-2 | ✅ sentetik ağır gemiyle; gerçek tanker verisi Faz 2/4 |
+| T04 Büyük gemi durma mesafesi | REQ-008, 014 | 2 | ✅ feribot > balıkçı > motorlu tekne (gerçek veri) |
 | T05 Sığlıkta karaya oturma | REQ-016 | 1 | ✅ mission.test.ts |
-| T06 Dümen hasarı | REQ-018 | 2 | Birim |
+| T06 Dümen hasarı | REQ-018 | 2 | ✅ damage.test.ts |
 | T07 COLREG kesişme | REQ-020 | 4 | Birim/senaryo |
 | T08 Offline oynanış | REQ-029 | 2 | E2E |
 | T09 Offline→online eşitleme | REQ-031, 035 | 6 | Entegrasyon |
@@ -74,4 +74,4 @@ Durum: ✅ tamamlandı (test geçti) · 🟡 kısmen · ⬜ başlamadı.
 | T11 100 harita doğrulama | REQ-023, 024, 026 | 5 | `npm run validate` |
 | T12 Cihaz değişimi | REQ-032 | 6 | Manuel |
 | T13 Düşük bellek / uzun oturum | REQ-047 | 7 | Manuel cihaz |
-| T14 Sesler kapalı | REQ-039 | 2 | Manuel |
+| T14 Sesler kapalı | REQ-039 | 2 | Görsel uyarılar ✅; cihazda sessiz modda doğrulanacak |

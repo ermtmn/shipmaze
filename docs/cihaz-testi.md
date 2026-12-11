@@ -16,8 +16,14 @@ Sonuçları her madde için ✅ / ❌ ve kısa not olarak buraya işle.
 | T02d | Oyunda yön | Bölüm 1, HALF, sağa eğ | Tekne **sağa** (saat yönü) döner | | |
 | K1 | Dikey ekran | Oyun sırasında telefonu yan çevir | "Lütfen telefonu dik tutun" uyarısı | | |
 | K2 | Güvenli alan | Çentikli/Dynamic Island'lı telefonda bak | Üst ve alt göstergeler kesilmiyor | | |
-| K3 | Telgraf | Her makine kademesine dokun | Anında tepki, yanlış dokunuş yok | | |
-| K4 | Bölüm 1 | Koydan çık | Bitirilebilir, süre ~40–60 sn | | |
+| K3 | Telgraf | Kolu sürükle ve kademelere dokun | Kol kademeye oturur, zil çalar, ibre gecikmeli gelir | | |
+| K3b | Geri yol | Telgrafın sol (ASTERN) tarafına dokun | "Sonraki fazda" mesajı, kol STOP'ta kalır | | |
+| K11 | Yakınlaştırma | Oyun sırasında iki parmakla sıkıştır/aç | Kamera yaklaşır/uzaklaşır; dümen ve telgraf etkilenmez | | |
+| K12 | Ses | Ayarlar'dan müzik/efekt/ortam/uyarı düzeyleri | Her biri ayrı değişir; sessiz modda uyarılar ekranda | | |
+| K13 | Hava | Bölüm 4: yağmur (30 sn), sis (110 sn) | Yağmur çizgileri, görüş azalır, dalga artar | | |
+| K14 | Feribot | Bölüm 5 | Ağır atalet hissi; iskeleye DEAD SLOW ile yanaşılır | | |
+| K15 | Performans | Bölüm 2 ve 5'te 1 dk oyna | Akıcı mı? Telefon ısınıyor mu? (FPS ölçümü T13) | | |
+| K4 | Bölüm 1 | Koydan çık | Koy tek ekranda görünür, bitirilebilir, sonuçta puan ve yıldız | | |
 | K5 | Bölüm 2 | Kayalık geçidi geç | Kamera tekneyi izler, mini harita doğru | | |
 | K6 | Bölüm 3 | Akıntıya karşı limana gir, yanaş | Akıntı hissedilir, D.SLOW ile yanaşılır | | |
 | K7 | Duraklatma | Oyun sırasında uygulamadan çık / geri dön | Oyun duraklamış olarak bekler | | |

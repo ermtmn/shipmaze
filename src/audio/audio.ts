@@ -1,0 +1,255 @@
+/**
+ * Ses (şartname §16): motor (gemiye göre perde), dalga ortamı, telgraf zili, çarpma, su alma alarmı,
+ * sakin/tehlike/başarı dinamik müziği. Ayrı düzeyler: müzik, efekt, ortam, asistan.
+ * Tamamen WebAudio ile üretilir — lisanslı dosya yok (varlık envanteri boş kalır).
+ * Ses kapalıyken kritik uyarıların görsel karşılığı HUD'dadır (T14).
+ */
+
+export interface Volumes {
+  music: number;
+  sfx: number;
+  ambient: number;
+  assistant: number;
+}
+
+export class GameAudio {
+  private ctx: AudioContext | null = null;
+  private master: GainNode | null = null;
+  private bus: Record<keyof Volumes, GainNode> | null = null;
+  private engineOsc: OscillatorNode[] = [];
+  private engineGain: GainNode | null = null;
+  private engineFilter: BiquadFilterNode | null = null;
+  private waves: GainNode | null = null;
+  private rain: GainNode | null = null;
+  private musicGain: GainNode | null = null;
+  private dangerGain: GainNode | null = null;
+  private alarmUntil = 0;
+  private nextAlarm = 0;
+  private baseFreq = 40;
+  volumes: Volumes;
+
+  constructor(volumes: Volumes) {
+    this.volumes = { ...volumes };
+  }
+
+  /** Bir kullanıcı dokunuşu içinden çağrılmalı (tarayıcı otomatik oynatma kuralı). */
+  unlock(): void {
+    if (this.ctx) {
+      void this.ctx.resume();
+      return;
+    }
+    try {
+      const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      this.ctx = new AC();
+    } catch {
+      return;
+    }
+    const c = this.ctx;
+    this.master = c.createGain();
+    this.master.connect(c.destination);
+    const mk = () => { const g = c.createGain(); g.connect(this.master!); return g; };
+    this.bus = { music: mk(), sfx: mk(), ambient: mk(), assistant: mk() };
+    this.applyVolumes();
+  }
+
+  setVolumes(v: Volumes): void {
+    this.volumes = { ...v };
+    this.applyVolumes();
+  }
+
+  private applyVolumes(): void {
+    if (!this.bus || !this.ctx) return;
+    for (const k of Object.keys(this.bus) as (keyof Volumes)[]) this.bus[k].gain.setTargetAtTime(this.volumes[k], this.ctx.currentTime, 0.05);
+  }
+
+  private noiseBuffer(sec: number): AudioBuffer {
+    const c = this.ctx!;
+    const b = c.createBuffer(1, Math.round(c.sampleRate * sec), c.sampleRate);
+    const d = b.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < d.length; i++) {
+      const white = Math.random() * 2 - 1;
+      last = (last + 0.02 * white) / 1.02; // kahverengi gürültü
+      d[i] = last * 3.5;
+    }
+    return b;
+  }
+
+  /** Bölüm başlarken: motor (gemi boyuna göre perde), dalga, yağmur ve müzik katmanları. */
+  startLevel(shipLength: number): void {
+    if (!this.ctx || !this.bus) return;
+    this.stopLevel();
+    const c = this.ctx;
+    this.baseFreq = Math.max(18, 62 - Math.log2(shipLength) * 8);
+    this.engineFilter = c.createBiquadFilter();
+    this.engineFilter.type = 'lowpass';
+    this.engineFilter.frequency.value = 200;
+    this.engineGain = c.createGain();
+    this.engineGain.gain.value = 0;
+    this.engineFilter.connect(this.engineGain).connect(this.bus.sfx);
+    for (const [type, mult] of [['sawtooth', 1], ['square', 0.5], ['sine', 2]] as [OscillatorType, number][]) {
+      const o = c.createOscillator();
+      o.type = type;
+      o.frequency.value = this.baseFreq * mult;
+      const g = c.createGain();
+      g.gain.value = type === 'sine' ? 0.3 : 0.18;
+      o.connect(g).connect(this.engineFilter);
+      o.start();
+      this.engineOsc.push(o);
+    }
+    const loop = (gainNode: GainNode, freq: number, q: number) => {
+      const src = c.createBufferSource();
+      src.buffer = this.noiseBuffer(4);
+      src.loop = true;
+      const f = c.createBiquadFilter();
+      f.type = 'bandpass';
+      f.frequency.value = freq;
+      f.Q.value = q;
+      src.connect(f).connect(gainNode);
+      src.start();
+    };
+    this.waves = c.createGain();
+    this.waves.gain.value = 0.35;
+    this.waves.connect(this.bus.ambient);
+    loop(this.waves, 500, 0.4);
+    this.rain = c.createGain();
+    this.rain.gain.value = 0;
+    this.rain.connect(this.bus.ambient);
+    loop(this.rain, 3500, 0.6);
+    // Müzik: sakin pad (Re minör/Fa majör) + tehlike nabzı
+    this.musicGain = c.createGain();
+    this.musicGain.gain.value = 0.12;
+    this.musicGain.connect(this.bus.music);
+    for (const f of [146.8, 220, 261.6, 349.2]) {
+      const o = c.createOscillator();
+      o.type = 'sine';
+      o.frequency.value = f;
+      const lfo = c.createOscillator();
+      lfo.frequency.value = 0.05 + Math.random() * 0.05;
+      const lg = c.createGain();
+      lg.gain.value = 0.5;
+      const g = c.createGain();
+      g.gain.value = 0.5;
+      lfo.connect(lg).connect(g.gain);
+      o.connect(g).connect(this.musicGain);
+      o.start();
+      lfo.start();
+      this.engineOsc.push(o, lfo);
+    }
+    this.dangerGain = c.createGain();
+    this.dangerGain.gain.value = 0;
+    this.dangerGain.connect(this.bus.music);
+    const pulse = c.createOscillator();
+    pulse.type = 'triangle';
+    pulse.frequency.value = 73.4;
+    const am = c.createOscillator();
+    am.frequency.value = 2.2;
+    const amg = c.createGain();
+    amg.gain.value = 0.5;
+    const pg = c.createGain();
+    pg.gain.value = 0.5;
+    am.connect(amg).connect(pg.gain);
+    pulse.connect(pg).connect(this.dangerGain);
+    pulse.start();
+    am.start();
+    this.engineOsc.push(pulse, am);
+  }
+
+  stopLevel(): void {
+    for (const o of this.engineOsc) {
+      try { o.stop(); } catch { /* zaten durmuş */ }
+    }
+    this.engineOsc = [];
+    for (const g of [this.engineGain, this.waves, this.rain, this.musicGain, this.dangerGain]) g?.disconnect();
+    this.engineGain = this.waves = this.rain = this.musicGain = this.dangerGain = null;
+  }
+
+  /** Her karede: makine devri (0..1), hız oranı, risk (0..1), yağmur (0..1), dalga katsayısı, zaman. */
+  update(rpm: number, speedN: number, risk: number, rain: number, wave: number, t: number): void {
+    if (!this.ctx || !this.engineGain || !this.engineFilter) return;
+    const now = this.ctx.currentTime;
+    const f = this.baseFreq * (0.7 + 0.9 * rpm);
+    this.engineOsc.slice(0, 3).forEach((o, i) => o.frequency.setTargetAtTime(f * [1, 0.5, 2][i]!, now, 0.3));
+    this.engineGain.gain.setTargetAtTime(0.08 + 0.32 * rpm, now, 0.2);
+    this.engineFilter.frequency.setTargetAtTime(180 + 900 * rpm + 300 * speedN, now, 0.2);
+    this.waves?.gain.setTargetAtTime(0.25 + 0.25 * wave * 0.5 + 0.2 * speedN, now, 0.5);
+    this.rain?.gain.setTargetAtTime(rain * 0.5, now, 0.8);
+    this.musicGain?.gain.setTargetAtTime(0.12 * (1 - risk * 0.6), now, 1);
+    this.dangerGain?.gain.setTargetAtTime(risk * 0.25, now, 0.6);
+    if (t < this.alarmUntil && now >= this.nextAlarm) {
+      this.nextAlarm = now + 0.9;
+      this.beep(880, 0.18, 'assistant');
+      setTimeout(() => this.beep(660, 0.18, 'assistant'), 220);
+    }
+  }
+
+  /** Su alma alarmı t saniyesine kadar çalar. */
+  alarm(untilT: number): void {
+    this.alarmUntil = untilT;
+  }
+
+  private beep(freq: number, dur: number, bus: keyof Volumes): void {
+    if (!this.ctx || !this.bus) return;
+    const c = this.ctx, t0 = c.currentTime;
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = 'square';
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.15, t0 + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g).connect(this.bus[bus]);
+    o.start(t0);
+    o.stop(t0 + dur + 0.05);
+  }
+
+  /** Telgraf zili: iki vuruş (gerçek telgraf cevabı gibi). */
+  bell(): void {
+    if (!this.ctx || !this.bus) return;
+    const c = this.ctx, t0 = c.currentTime;
+    for (const delay of [0, 0.16]) {
+      for (const [mult, gain] of [[1, 0.22], [2.76, 0.08], [5.4, 0.03]] as const) {
+        const o = c.createOscillator(), g = c.createGain();
+        o.frequency.value = 1480 * mult;
+        g.gain.setValueAtTime(0, t0 + delay);
+        g.gain.linearRampToValueAtTime(gain, t0 + delay + 0.005);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + delay + 0.9);
+        o.connect(g).connect(this.bus.sfx);
+        o.start(t0 + delay);
+        o.stop(t0 + delay + 1);
+      }
+    }
+  }
+
+  /** Çarpma / karaya oturma gürültüsü; şiddet 0..1. */
+  impact(strength: number): void {
+    if (!this.ctx || !this.bus) return;
+    const c = this.ctx, t0 = c.currentTime;
+    const src = c.createBufferSource();
+    src.buffer = this.noiseBuffer(0.8);
+    const f = c.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = 300 + 600 * strength;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.9 * Math.min(1, 0.3 + strength), t0);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.7);
+    src.connect(f).connect(g).connect(this.bus.sfx);
+    src.start(t0);
+  }
+
+  /** Başarı müziği: kısa yükselen arpej. */
+  success(): void {
+    if (!this.ctx || !this.bus) return;
+    const c = this.ctx, t0 = c.currentTime;
+    [293.7, 370, 440, 587.3].forEach((f, i) => {
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = 'triangle';
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t0 + i * 0.14);
+      g.gain.exponentialRampToValueAtTime(0.2, t0 + i * 0.14 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.14 + 0.8);
+      o.connect(g).connect(this.bus!.music);
+      o.start(t0 + i * 0.14);
+      o.stop(t0 + i * 0.14 + 0.9);
+    });
+  }
+}

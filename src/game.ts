@@ -1,13 +1,13 @@
+import type { GameAudio } from './audio/audio';
 import { FixedStepper } from './core/loop';
 import { ENGINE_ORDERS, type EngineOrder, type LevelConfig, type MapConfig, type PlayerSettings, type ShipConfig } from './data/types';
 import type { DevKeyboard } from './input/devKeyboard';
 import type { TiltSensor } from './input/sensor';
 import { rudderTargetFromTilt, TiltFilter } from './input/tilt';
 import { Mission } from './rules/mission';
-import { Camera } from './ui/camera';
 import { Hud } from './ui/hud';
 import { t } from './ui/i18n';
-import { Renderer } from './ui/renderer';
+import { Scene3D } from './ui/scene3d';
 import { WorldMap } from './world/map';
 
 export interface GameOptions {
@@ -17,20 +17,21 @@ export interface GameOptions {
   map: MapConfig;
   settings: PlayerSettings;
   sensor: TiltSensor;
+  audio: GameAudio;
   /** Yalnızca ?dev=1 ise verilir. */
   dev: DevKeyboard | null;
   onEnd: (m: Mission) => void;
   onPause: () => void;
+  onToast: (msg: string) => void;
 }
 
-/** Bir bölüm oturumu: sabit adımlı döngü, giriş, çizim ve HUD'u birbirine bağlar. */
+/** Bir bölüm oturumu: sabit adımlı fizik + giriş + 3D sahne + HUD + ses. */
 export class GameSession {
   readonly mission: Mission;
   private o: GameOptions;
   private canvas = document.createElement('canvas');
-  private renderer: Renderer;
+  private scene: Scene3D;
   private hud: Hud;
-  private camera = new Camera();
   private stepper = new FixedStepper();
   private filter = new TiltFilter();
   private order: EngineOrder;
@@ -41,40 +42,78 @@ export class GameSession {
   private ended = false;
   private endTimer = 0;
   private wakeLock: { release: () => Promise<void> } | null = null;
-  private lastVibrateAt = -Infinity;
+  private lastImpactHandled = -Infinity;
+  private floodAlarmOn = false;
+  private pinch: Map<number, { x: number; y: number }> = new Map();
+  private pinchStart = 0;
+  private zoomStart = 1;
 
   constructor(o: GameOptions) {
     this.o = o;
     this.mission = new Mission(o.level, o.ship, new WorldMap(o.map), crypto.randomUUID?.() ?? String(Date.now()));
     this.order = o.level.spawn.engineOrder;
     this.canvas.className = 'game-canvas';
-    this.renderer = new Renderer(this.canvas);
-    this.renderer.setMap(o.map);
-    this.hud = new Hud({ onOrder: (ord) => (this.order = ord), onPause: () => o.onPause() });
+    this.hud = new Hud({
+      onOrder: (ord) => {
+        this.order = ord;
+        o.audio.bell();
+        navigator.vibrate?.(12);
+      },
+      onAstern: () => o.onToast(t('hud.astern_later')),
+      onPause: () => o.onPause(),
+    });
     o.root.replaceChildren(this.canvas, this.hud.root);
+    this.scene = new Scene3D({ canvas: this.canvas, map: o.map, world: this.mission.world, level: o.level, ship: o.ship });
     if (o.dev) {
       o.dev.tilt = 0;
       o.dev.onOrder = (d) => {
-        if (typeof d === 'string') this.order = d;
-        else {
-          const i = ENGINE_ORDERS.indexOf(this.order) + d;
-          this.order = ENGINE_ORDERS[Math.max(0, Math.min(ENGINE_ORDERS.length - 1, i))]!;
+        const next = typeof d === 'string' ? d : ENGINE_ORDERS[Math.max(0, Math.min(ENGINE_ORDERS.length - 1, ENGINE_ORDERS.indexOf(this.order) + d))]!;
+        if (next !== this.order) {
+          this.order = next;
+          this.hud.telegraph.setOrder(next, false);
+          o.audio.bell();
         }
       };
     }
+    this.canvas.addEventListener('pointerdown', this.onPointerDown);
+    this.canvas.addEventListener('pointermove', this.onPointerMove);
+    this.canvas.addEventListener('pointerup', this.onPointerUp);
+    this.canvas.addEventListener('pointercancel', this.onPointerUp);
     window.addEventListener('resize', this.onResize);
     document.addEventListener('visibilitychange', this.onVisibility);
-    this.onResize();
-    this.hud.setup(this.mission, this.camera);
-    this.requestWakeLock();
+    this.scene.configureFor(this.mission, window.innerWidth, window.innerHeight);
+    this.hud.setup(this.mission, this.scene.rig);
+    o.audio.startLevel(o.ship.dimensions.length);
+    void this.requestWakeLock();
   }
 
+  // İki parmakla yakınlaştırma: yalnızca sahne üzerinde, HUD ve eğim kontrolünü etkilemez (§6).
+  private onPointerDown = (e: PointerEvent) => {
+    this.pinch.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (this.pinch.size === 2) {
+      const [a, b] = [...this.pinch.values()];
+      this.pinchStart = Math.hypot(a!.x - b!.x, a!.y - b!.y);
+      this.zoomStart = this.scene.rig.zoom;
+    }
+  };
+  private onPointerMove = (e: PointerEvent) => {
+    if (!this.pinch.has(e.pointerId)) return;
+    this.pinch.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (this.pinch.size === 2 && this.pinchStart > 0) {
+      const [a, b] = [...this.pinch.values()];
+      const d = Math.hypot(a!.x - b!.x, a!.y - b!.y);
+      this.scene.rig.setZoom(this.zoomStart * (this.pinchStart / Math.max(10, d)));
+    }
+  };
+  private onPointerUp = (e: PointerEvent) => {
+    this.pinch.delete(e.pointerId);
+    if (this.pinch.size < 2) this.pinchStart = 0;
+  };
+
   private onResize = () => {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    this.renderer.resize(w, h);
-    const ins = this.hud.insets();
-    this.camera.configure(this.o.map.size.w, this.o.map.size.h, this.o.ship.dimensions.length, { width: w, height: h, insetTop: ins.top, insetBottom: ins.bottom }, this.mission.state.pos);
+    const zoom = this.scene.rig.zoom;
+    this.scene.configureFor(this.mission, window.innerWidth, window.innerHeight);
+    this.scene.rig.setZoom(zoom);
   };
 
   private onVisibility = () => {
@@ -114,37 +153,60 @@ export class GameSession {
     const filtered = this.filter.update(raw, dt);
     this.rudderTarget = rudderTargetFromTilt(filtered, this.o.settings.tilt, this.o.ship.rudder.limitDeg);
     this.mission.step({ order: this.order, rudderTargetDeg: this.rudderTarget }, dt);
-    this.renderer.updateEffects(this.mission.state, this.o.ship, dt);
-    this.camera.update(this.mission.state.pos, this.mission.state.headingDeg, this.mission.state.u, dt);
     const m = this.mission;
-    if (m.lastImpactAt === m.time && m.time - this.lastVibrateAt > 0.5 && this.o.settings.vibration) {
-      this.lastVibrateAt = m.time;
-      navigator.vibrate?.(m.status === 'running' ? 120 : 300);
+    if (m.lastImpactAt > this.lastImpactHandled && m.lastImpactAt <= m.time) {
+      this.lastImpactHandled = m.lastImpactAt;
+      this.o.audio.impact(Math.min(1, Math.abs(m.prevState.u) / 5));
+      if (this.o.settings.vibration) navigator.vibrate?.(m.status === 'running' ? 120 : 300);
     }
   };
 
+  /** Test ve ekran görüntüsü için: simülasyonu elle ilerlet (gerçek zamanlı döngüyü durdurur). */
+  advance(seconds: number): void {
+    cancelAnimationFrame(this.raf);
+    const n = Math.round(seconds * 60);
+    for (let i = 0; i < n && this.mission.status === 'running'; i++) {
+      this.step(1 / 60);
+      this.scene.update(1 / 60, this.mission, 1);
+    }
+    this.scene.render();
+    this.hud.update(1 / 60, this.mission, this.rudderTarget, this.order, null);
+  }
+
+  /** Test için: makine kademesini telgraf üzerinden ayarla. */
+  setOrder(o: EngineOrder): void {
+    this.order = o;
+    this.hud.telegraph.setOrder(o, false);
+  }
+
   private frame = (now: number) => {
     this.raf = requestAnimationFrame(this.frame);
-    const dt = Math.min(0.25, (now - this.last) / 1000);
+    const dt = Math.max(0, Math.min(0.25, (now - this.last) / 1000));
     this.last = now;
+    const m = this.mission;
     let alpha = 1;
     if (!this.paused) {
-      if (this.mission.status === 'running') {
-        alpha = this.stepper.advance(dt, this.step);
-      } else if (!this.ended) {
-        // sonuç ekranından önce kısa bir an sahne görünsün
-        this.renderer.updateEffects(this.mission.state, this.o.ship, dt);
+      if (m.status === 'running') alpha = this.stepper.advance(dt, this.step);
+      else if (!this.ended) {
         this.endTimer += dt;
-        if (this.endTimer > 1.1) {
+        if (this.endTimer > 1.2) {
           this.ended = true;
-          this.o.onEnd(this.mission);
+          if (m.status === 'success') this.o.audio.success();
+          this.o.audio.alarm(0);
+          this.o.onEnd(m);
         }
       }
+      this.scene.update(dt, m, m.status === 'running' ? alpha : 1);
     }
-    const m = this.mission;
-    this.renderer.render(this.camera, m.level, this.o.ship, m.state, m.prevState, m.status === 'running' ? alpha : 1);
+    this.scene.render();
     const sensorLost = !this.o.dev && this.o.sensor.isStale() ? t('hud.sensor_lost') : null;
-    this.hud.update(m, this.camera, this.rudderTarget, this.order, sensorLost);
+    this.hud.update(dt, m, this.rudderTarget, this.order, sensorLost);
+    // ses
+    if (m.state.flood > 0 && !this.floodAlarmOn) this.floodAlarmOn = true;
+    this.o.audio.alarm(this.floodAlarmOn && m.status === 'running' ? m.time + 1 : 0);
+    const rpm = m.state.engineHP > 0 ? m.ship.movement.engineOrderRatios[this.order] : 0;
+    const k = m.weather.keyframe;
+    this.o.audio.update(this.paused ? 0 : rpm, Math.abs(m.state.u) / m.ship.movement.maxSpeed, m.risk, k.type === 'rain' || k.type === 'storm' ? k.intensity : 0, { calm: 0.5, slight: 1, moderate: 1.5, rough: 2, very_rough: 2.5 }[k.waveState], m.time);
   };
 
   destroy(): void {
@@ -152,7 +214,9 @@ export class GameSession {
     window.removeEventListener('resize', this.onResize);
     document.removeEventListener('visibilitychange', this.onVisibility);
     if (this.o.dev) this.o.dev.onOrder = null;
-    this.wakeLock?.release().catch(() => undefined);
+    this.o.audio.stopLevel();
+    void this.wakeLock?.release().catch(() => undefined);
+    this.scene.dispose();
     this.o.root.replaceChildren();
   }
 }

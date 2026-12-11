@@ -8,7 +8,9 @@ Hedef platform iOS ve Android'dir. Bu depo önce **tarayıcı prototipini** içe
 
 - Şartname: [docs/spec/sartname-v1.0.md](docs/spec/sartname-v1.0.md)
 - Gereksinim matrisi: [docs/gereksinimler.md](docs/gereksinimler.md)
-- Varsayımlar ve riskler: [docs/varsayimlar-ve-riskler.md](docs/varsayimlar-ve-riskler.md)
+- Varsayımlar, karar kaydı ve riskler: [docs/varsayimlar-ve-riskler.md](docs/varsayimlar-ve-riskler.md)
+- Görsel yön taslakları: [design/gorsel-yonler.html](design/gorsel-yonler.html) (seçilen: B)
+- Varlık/lisans envanteri: [docs/varlik-lisanslari.md](docs/varlik-lisanslari.md)
 - Canlı prototip (Pages açıldıktan sonra): https://ermtmn.github.io/shipmaze/
 
 ## Durum
@@ -16,9 +18,10 @@ Hedef platform iOS ve Android'dir. Bu depo önce **tarayıcı prototipini** içe
 | Faz | Kapsam | Durum |
 |---|---|---|
 | 0 | İskelet, veri şemaları, testler, CI | ✅ |
-| 1 | Tarayıcı oynanabilir prototip: eğimle dümen, makine telgrafı, fizik, 3 harita/görev, hibrit kamera | ✅ kod + testler · ⏳ gerçek cihaz testi ([docs/cihaz-testi.md](docs/cihaz-testi.md)) |
-| 2 | Dikey kesit: 3 gemi, hasar/su alma, hava görselleri, ses, puan/yıldız, kayıt | ⬜ sıradaki |
-| 3-7 | Mobil motor → denizcilik sistemleri → içerik → online → yayın | ⬜ |
+| 1 | Tarayıcı oynanabilir prototip: eğimle dümen, makine telgrafı, fizik, 3 harita/görev, hibrit kamera | ✅ |
+| 2 | Dikey kesit: 3D görünüm (karar D-01), pirinç telgraf, 3 gemi, su alma/batma/arıza, hava, ses, 100 puan/yıldız, kayıt, 5 bölüm | ✅ kod + testler · ⏳ gerçek cihaz testi ([docs/cihaz-testi.md](docs/cihaz-testi.md)) |
+| 3 | Mobil motor kararı ve paketleme | ⬜ sıradaki |
+| 4-7 | Denizcilik sistemleri (COLREG, 6 gemi, gece) → içerik → online → yayın | ⬜ |
 
 ## Kurulum
 
@@ -62,10 +65,11 @@ src/
   game.ts     bölüm oturumu: döngü + giriş + çizim + HUD
   core/       sabit zaman adımı (loop.ts), matematik, sürüm
   input/      eğim → dümen (tilt.ts), sensör izni (sensor.ts), geliştirici klavyesi
-  world/      harita derinlik/çarpışma (map.ts), geçilebilirlik doğrulayıcı (reachability.ts)
+  world/      harita derinlik/çarpışma (map.ts), geçilebilirlik (reachability.ts), 3D yükseklik alanı (terrain.ts)
   ships/      gemi fiziği ve gövde noktaları (physics.ts)
-  rules/      görev kuralları (mission.ts), hava/akıntı (weather.ts)
-  ui/         Canvas çizimi, hibrit kamera, HUD, metinler, stil
+  rules/      görev kuralları + hasar/su alma (mission.ts), puanlama (scoring.ts), hava/akıntı (weather.ts)
+  ui/         3D sahne (scene3d, ships3d), hibrit 3D kamera, HUD, pirinç telgraf, metinler, stil
+  audio/      WebAudio ile üretilen motor, ortam, zil ve müzik
   audio/      müzik ve efektler
   services/   bulut, sıralama, reklam, satın alma (simülasyondan ayrı)
   data/

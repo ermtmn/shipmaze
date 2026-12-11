@@ -1,138 +1,114 @@
 import { bearing, KNOT } from '../core/math';
-import { ENGINE_ORDERS, type EngineOrder, type HullZone, type MapConfig } from '../data/types';
+import type { EngineOrder, HullZone, MapConfig } from '../data/types';
 import type { Mission } from '../rules/mission';
-import type { Camera } from './camera';
+import type { CameraRig } from './camera3d';
 import { t } from './i18n';
+import { Telegraph } from './telegraph';
 
 /**
- * Oyun içi gösterge paneli (şartname §6):
- *  üst: görev, kalan mesafe, pusula/rota, hava, hasar; sağ üst: mini harita (büyük haritalarda)
- *  alt: dümen göstergesi (yalnızca gösterge — dümen eğimle kullanılır), hız, makine telgrafı
+ * Oyun içi köprüüstü göstergeleri (şartname §6; karar D-01):
+ *  üst: görev + kalan mesafe + hava, kayan pusula şeridi; sağ üst: yuvarlak mini harita (takip modunda)
+ *  sol: gövde hasarı (4 bölge), su alma, makine/dümen durumu
+ *  alt: dümen açısı göstergesi (yalnızca gösterge), hız, pirinç makine telgrafı
+ * Ses kapalıyken de tüm kritik uyarılar görseldir (T14).
  */
 
 export interface HudCallbacks {
   onOrder: (o: EngineOrder) => void;
+  onAstern: () => void;
   onPause: () => void;
 }
 
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, html?: string): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (html !== undefined) e.innerHTML = html;
-  return e;
-}
-
 const ZONES: HullZone[] = ['bow', 'port', 'starboard', 'stern'];
+const ORDER_LABEL: Record<EngineOrder, string> = { stop: 'STOP', dead_slow: 'DEAD SLOW', slow: 'SLOW', half: 'HALF', full: 'FULL' };
+
+function rudderSVG(): string {
+  const cx = 75, cy = 70, r = 60;
+  const p = (deg: number, rr: number) => { const a = ((deg - 90) * Math.PI) / 180; return [cx + rr * Math.cos(a), cy + rr * Math.sin(a)] as const; };
+  const arcP = (a1: number, a2: number, col: string) => { const [x1, y1] = p(a1, r), [x2, y2] = p(a2, r); return `<path d="M${x1},${y1} A${r},${r} 0 0 1 ${x2},${y2}" fill="none" stroke="${col}" stroke-width="5"/>`; };
+  let ticks = '';
+  for (let d = -35; d <= 35; d += 5) {
+    const [x1, y1] = p(d * 2, r - 2), [x2, y2] = p(d * 2, r - (d % 10 === 0 ? 11 : 7));
+    ticks += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#f2ead6" stroke-width="${d % 10 === 0 ? 1.6 : 1}" opacity=".8"/>`;
+  }
+  const lab = (d: number) => { const [x, y] = p(d * 2, r - 19); return `<text x="${x}" y="${y}" font-size="8" fill="#f2ead6" text-anchor="middle" dominant-baseline="middle" font-weight="700">${Math.abs(d)}</text>`; };
+  return `<svg viewBox="0 0 150 76" aria-hidden="true">${arcP(-70, -2, '#d6455a')}${arcP(2, 70, '#2fae6e')}${ticks}${lab(-30)}${lab(-10)}${lab(10)}${lab(30)}
+    <text x="12" y="74" font-size="8" font-weight="800" fill="#e86c7c">${t('hud.port')}</text>
+    <text x="138" y="74" font-size="8" font-weight="800" text-anchor="end" fill="#5fd39a">${t('hud.stbd')}</text>
+    <g class="r-target"><line x1="${cx}" y1="${cy - r + 2}" x2="${cx}" y2="${cy - r + 14}" stroke="#fff" stroke-width="2" opacity=".7"/></g>
+    <g class="r-needle"><line x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy - r + 4}" stroke="#ffb347" stroke-width="3" stroke-linecap="round"/></g>
+    <circle cx="${cx}" cy="${cy}" r="5" fill="#c9a24a" stroke="#4a330b"/></svg>`;
+}
 
 export class Hud {
   readonly root: HTMLDivElement;
-  private title = el('div', 'hud-title');
-  private dist = el('div', 'hud-dist');
-  private compassArrow = el('div', 'hud-compass-arrow');
-  private compassText = el('div', 'hud-compass-text');
-  private wind = el('div', 'hud-wind');
-  private hull = el('div', 'hud-hull');
-  private zoneEls = new Map<HullZone, HTMLElement>();
-  private minimap = el('canvas', 'hud-minimap');
-  private hint = el('div', 'hud-hint');
-  private warn = el('div', 'hud-warn');
-  private rudderTarget = el('div', 'rudder-target');
-  private rudderActual = el('div', 'rudder-actual');
-  private rudderText = el('div', 'rudder-text');
-  private speed = el('div', 'hud-speed');
-  private orderBtns = new Map<EngineOrder, HTMLButtonElement>();
-  private miniBase: HTMLCanvasElement | null = null;
+  readonly telegraph: Telegraph;
+  private q = <T extends Element>(sel: string) => this.root.querySelector(sel) as T;
+  private miniBase: ImageData | null = null;
   private miniScale = 1;
   private hintUntil = 0;
   private lastHintKey = '';
+  private minimap: HTMLCanvasElement;
 
   constructor(cb: HudCallbacks) {
-    this.root = el('div', 'hud');
-
-    const top = el('div', 'hud-top');
-    const pause = el('button', 'hud-btn hud-pause', '<span aria-hidden="true">❚❚</span>');
-    pause.setAttribute('aria-label', t('pause.title'));
-    pause.addEventListener('pointerdown', (e) => {
+    this.root = document.createElement('div');
+    this.root.className = 'hud';
+    let ticks = '';
+    for (let d = -360; d <= 720; d += 5) {
+      ticks += `<i class="${d % 15 === 0 ? 'big' : ''}" style="left:${d * 3}px"></i>`;
+      if (d % 30 === 0) {
+        const n = ((d % 360) + 360) % 360;
+        const nm = ({ 0: 'K', 90: 'D', 180: 'G', 270: 'B' } as Record<number, string>)[n] ?? String(n);
+        ticks += `<em style="left:${d * 3}px">${nm}</em>`;
+      }
+    }
+    this.root.innerHTML = `
+      <div class="top">
+        <button class="panel hud-pause" aria-label="${t('pause.title')}"><span aria-hidden="true">❚❚</span></button>
+        <div class="panel mission"><b class="m-title"></b><span class="m-sub"></span></div>
+        <div class="panel tape"><div class="ticks">${ticks}</div><div class="lub"></div><div class="hdg">000°</div><div class="goal-mark" title="Hedef"></div></div>
+      </div>
+      <div class="mini"><canvas width="168" height="168"></canvas></div>
+      <div class="panel status">
+        <div class="hull" aria-label="${t('result.hull')}">${ZONES.map((z) => `<i class="hz hz-${z}"></i>`).join('')}</div>
+        <div class="sys"><span class="flood-l">${t('hud.flood')}</span><div class="flood"><b></b></div><span class="sys-eng">⚙</span><span class="sys-rud">⎈</span></div>
+      </div>
+      <div class="hint"></div>
+      <div class="warn" role="alert"></div>
+      <div class="bottom">
+        <div class="panel instr"><div class="rudder">${rudderSVG()}</div><div class="speed">0.0<small>kn</small></div><div class="order">STOP</div></div>
+      </div>`;
+    this.telegraph = new Telegraph({ onOrder: cb.onOrder, onAstern: cb.onAstern });
+    this.q<HTMLElement>('.bottom').append(this.telegraph.el);
+    this.q<HTMLElement>('.hud-pause').addEventListener('pointerdown', (e) => {
       e.preventDefault();
       cb.onPause();
     });
-    const mission = el('div', 'hud-mission');
-    mission.append(this.title, this.dist);
-    const compass = el('div', 'hud-compass');
-    compass.append(this.compassArrow, this.compassText);
-    top.append(pause, mission, compass);
-
-    const row2 = el('div', 'hud-row2');
-    for (const z of ZONES) {
-      const zEl = el('div', `hull-zone hull-${z}`);
-      this.zoneEls.set(z, zEl);
-      this.hull.append(zEl);
-    }
-    this.hull.title = t('result.hull');
-    row2.append(this.wind, this.hull);
-
-    const bottom = el('div', 'hud-bottom');
-    const rudder = el('div', 'rudder');
-    const bar = el('div', 'rudder-bar');
-    bar.append(el('div', 'rudder-center'), this.rudderTarget, this.rudderActual);
-    rudder.append(el('span', 'rudder-port', t('hud.port')), bar, el('span', 'rudder-stbd', t('hud.stbd')));
-    const mid = el('div', 'hud-mid');
-    mid.append(rudder, this.rudderText, this.speed);
-    const tele = el('div', 'telegraph');
-    tele.setAttribute('role', 'radiogroup');
-    for (const o of ENGINE_ORDERS) {
-      const b = el('button', 'tele-btn', t(`order.${o}`));
-      b.dataset.order = o;
-      b.setAttribute('role', 'radio');
-      b.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        cb.onOrder(o);
-      });
-      this.orderBtns.set(o, b);
-      tele.append(b);
-    }
-    bottom.append(mid, tele);
-
-    this.root.append(top, row2, this.minimap, this.hint, this.warn, bottom);
+    this.minimap = this.q<HTMLCanvasElement>('.mini canvas');
   }
 
-  /** HUD'un kapladığı üst/alt yükseklikler (kamera bunları oyun alanından çıkarır). */
-  insets(): { top: number; bottom: number } {
-    const top = this.root.querySelector('.hud-row2') as HTMLElement;
-    const bottom = this.root.querySelector('.hud-bottom') as HTMLElement;
-    return {
-      top: top ? top.getBoundingClientRect().bottom : 90,
-      bottom: bottom ? window.innerHeight - bottom.getBoundingClientRect().top : 120,
-    };
-  }
-
-  setup(m: Mission, cam: Camera): void {
-    this.title.textContent = m.level.title.tr;
-    this.minimap.style.display = cam.mode === 'follow' ? 'block' : 'none';
-    if (cam.mode === 'follow') this.buildMinimap(m.world.config);
-    this.hint.classList.remove('show');
+  setup(m: Mission, rig: CameraRig): void {
+    this.q<HTMLElement>('.m-title').textContent = m.level.title.tr;
+    this.q<HTMLElement>('.mini').style.display = rig.mode === 'follow' ? 'block' : 'none';
+    this.buildMinimap(m.world.config);
+    this.telegraph.setOrder(m.level.spawn.engineOrder, false);
     this.lastHintKey = '';
   }
 
   private buildMinimap(cfg: MapConfig): void {
-    const maxW = 96;
-    const maxH = 132;
-    this.miniScale = Math.min(maxW / cfg.size.w, maxH / cfg.size.h);
-    const w = Math.round(cfg.size.w * this.miniScale);
-    const h = Math.round(cfg.size.h * this.miniScale);
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.minimap.width = w * dpr;
-    this.minimap.height = h * dpr;
-    this.minimap.style.width = `${w}px`;
-    this.minimap.style.height = `${h}px`;
-    const base = document.createElement('canvas');
-    base.width = w * dpr;
-    base.height = h * dpr;
-    const g = base.getContext('2d')!;
-    g.scale(dpr * this.miniScale, dpr * this.miniScale);
-    g.fillStyle = '#0e5a7e';
+    const n = this.minimap.width;
+    this.miniScale = n / Math.max(cfg.size.w, cfg.size.h);
+    const off = document.createElement('canvas');
+    off.width = off.height = n;
+    const g = off.getContext('2d')!;
+    g.fillStyle = '#12425c';
+    g.fillRect(0, 0, n, n);
+    g.save();
+    g.translate((n - cfg.size.w * this.miniScale) / 2, (n - cfg.size.h * this.miniScale) / 2);
+    g.scale(this.miniScale, this.miniScale);
+    g.fillStyle = '#16506d';
     g.fillRect(0, 0, cfg.size.w, cfg.size.h);
-    const fills: Record<string, string> = { land: '#7a9a57', rock: '#3a3f44', pier: '#c9c3b6', shoal: '#8fe3d3' };
+    const fills: Record<string, string> = { shoal: '#56b3ad', land: '#5d7b45', pier: '#c9c3b6', rock: '#55585c' };
     for (const kind of ['shoal', 'land', 'pier', 'rock']) {
       g.fillStyle = fills[kind]!;
       for (const a of cfg.areas.filter((x) => x.kind === kind)) {
@@ -142,86 +118,102 @@ export class Hud {
         g.fill();
       }
     }
-    this.miniBase = base;
+    g.restore();
+    this.miniBase = g.getImageData(0, 0, n, n);
   }
 
-  private drawMinimap(m: Mission, cam: Camera): void {
+  private drawMinimap(m: Mission): void {
     if (!this.miniBase) return;
     const g = this.minimap.getContext('2d')!;
-    const dpr = this.minimap.width / parseFloat(this.minimap.style.width);
-    const k = this.miniScale * dpr;
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.drawImage(this.miniBase, 0, 0);
-    // görünür alan
-    const vw = window.innerWidth / cam.ppm;
-    const vh = window.innerHeight / cam.ppm;
-    const sc = cam.screenCenter;
-    const left = cam.center.x - sc.x / cam.ppm;
-    const topY = cam.center.y - sc.y / cam.ppm;
-    g.strokeStyle = 'rgba(255,255,255,0.7)';
-    g.lineWidth = 1;
-    g.strokeRect(left * k, topY * k, vw * k, vh * k);
-    // hedef
+    const cfg = m.world.config;
+    const n = this.minimap.width, k = this.miniScale;
+    const ox = (n - cfg.size.w * k) / 2, oy = (n - cfg.size.h * k) / 2;
+    g.putImageData(this.miniBase, 0, 0);
     const z = m.level.goal.zone;
     g.fillStyle = '#ffd166';
     g.beginPath();
-    g.arc(z.x * k, z.y * k, Math.max(3 * dpr, z.radius * k), 0, Math.PI * 2);
+    g.arc(ox + z.x * k, oy + z.y * k, Math.max(4, z.radius * k), 0, Math.PI * 2);
     g.fill();
-    // gemi
+    g.save();
+    g.translate(ox + m.state.pos.x * k, oy + m.state.pos.y * k);
+    g.rotate((m.state.headingDeg * Math.PI) / 180);
     g.fillStyle = '#fff';
+    g.strokeStyle = '#000';
+    g.lineWidth = 1.5;
     g.beginPath();
-    g.arc(m.state.pos.x * k, m.state.pos.y * k, 2.6 * dpr, 0, Math.PI * 2);
+    g.moveTo(0, -8);
+    g.lineTo(5.5, 6);
+    g.lineTo(-5.5, 6);
+    g.closePath();
     g.fill();
+    g.stroke();
+    g.restore();
   }
 
   showHint(key: string, now: number): void {
     if (key === this.lastHintKey) return;
     this.lastHintKey = key;
-    this.hint.textContent = t(key);
-    this.hint.classList.add('show');
+    const h = this.q<HTMLElement>('.hint');
+    h.textContent = t(key);
+    h.classList.add('show');
     this.hintUntil = now + 6;
   }
 
-  update(m: Mission, cam: Camera, rudderTargetDeg: number, order: EngineOrder, extraWarning: string | null): void {
+  update(dt: number, m: Mission, rudderTargetDeg: number, order: EngineOrder, extraWarning: string | null): void {
     const s = m.state;
-    // Görev ipuçları (simülasyon zamanına göre)
     for (const h of m.level.tutorialHints) if (m.time >= h.atSec && m.time < h.atSec + 6) this.showHint(h.textKey, m.time);
-    if (m.time > this.hintUntil) this.hint.classList.remove('show');
-
-    this.dist.textContent = `${t('hud.dist')}: ${Math.round(m.distanceToGoal)} m`;
-    const brg = bearing(s.pos, m.level.goal.zone);
-    this.compassText.textContent = `${Math.round(s.headingDeg).toString().padStart(3, '0')}°`;
-    // ok, geminin burnuna göre hedefin yönünü gösterir
-    this.compassArrow.style.transform = `rotate(${brg - s.headingDeg}deg)`;
+    if (m.time > this.hintUntil) this.q<HTMLElement>('.hint').classList.remove('show');
 
     const w = m.weather;
-    this.wind.innerHTML = `<span class="wind-arrow" style="transform:rotate(${w.windFromDeg + 180}deg)">↑</span> ${w.windSpeed.toFixed(0)} m/s · ${t(`weather.${w.keyframe.type}`)}`;
+    this.q<HTMLElement>('.m-sub').textContent = `${t('hud.dist')}: ${Math.round(m.distanceToGoal)} m · ${t(`weather.${w.keyframe.type}`)} · ${w.windSpeed.toFixed(0)} m/s`;
+    const hdg = s.headingDeg;
+    this.q<HTMLElement>('.ticks').style.transform = `translateX(${-hdg * 3}px)`;
+    this.q<HTMLElement>('.hdg').textContent = `${String(Math.round(hdg) % 360).padStart(3, '0')}°`;
+    // hedef kerterizi şerit üzerinde
+    let rel = bearing(s.pos, m.level.goal.zone) - hdg;
+    rel = ((rel + 540) % 360) - 180;
+    const gm = this.q<HTMLElement>('.goal-mark');
+    gm.style.left = `calc(50% + ${Math.max(-60, Math.min(60, rel)) * 3}px)`;
+    gm.classList.toggle('edge', Math.abs(rel) > 60);
 
     for (const z of ZONES) {
       const ratio = s.hp[z] / m.ship.hpByZone[z];
-      const e = this.zoneEls.get(z)!;
-      e.dataset.state = ratio > 0.7 ? 'ok' : ratio > 0.35 ? 'warn' : 'bad';
+      this.q<HTMLElement>(`.hz-${z}`).dataset.state = ratio > 0.7 ? 'ok' : ratio > 0.35 ? 'warn' : 'bad';
     }
+    this.q<HTMLElement>('.flood b').style.width = `${Math.round(s.flood * 100)}%`;
+    this.q<HTMLElement>('.status').classList.toggle('flooding', s.flood > 0);
+    this.q<HTMLElement>('.sys-eng').dataset.state = s.engineHP <= 0 ? 'bad' : s.engineHP / m.ship.systems.engineHP < 0.5 ? 'warn' : 'ok';
+    this.q<HTMLElement>('.sys-rud').dataset.state = s.rudderJammed ? 'bad' : s.rudderHP / m.ship.systems.rudderHP < 0.5 ? 'warn' : 'ok';
 
-    const limit = m.ship.rudder.limitDeg;
-    const pct = (v: number) => `${50 + (v / limit) * 50}%`;
-    this.rudderTarget.style.left = pct(rudderTargetDeg);
-    this.rudderActual.style.left = pct(s.rudderDeg);
-    const rd = Math.round(s.rudderDeg);
-    this.rudderText.textContent = rd === 0 ? '0°' : `${Math.abs(rd)}° ${rd > 0 ? t('hud.stbd') : t('hud.port')}`;
-    this.speed.innerHTML = `${(Math.abs(s.u) / KNOT).toFixed(1)}<small> kn</small>`;
+    const lim = m.ship.rudder.limitDeg;
+    this.q<SVGGElement>('.r-needle').setAttribute('transform', `rotate(${((s.rudderDeg / lim) * 70).toFixed(1)} 75 70)`);
+    this.q<SVGGElement>('.r-target').setAttribute('transform', `rotate(${((rudderTargetDeg / lim) * 70).toFixed(1)} 75 70)`);
+    this.q<HTMLElement>('.speed').innerHTML = `${(Math.abs(s.u) / KNOT).toFixed(1)}<small>kn</small>`;
+    this.q<HTMLElement>('.order').textContent = ORDER_LABEL[order];
+    const rpm = s.engineHP > 0 ? Math.abs(s.u) / m.ship.movement.maxSpeed : 0;
+    this.telegraph.update(dt, rpm, m.ship.movement.engineOrderRatios);
 
-    for (const [o, b] of this.orderBtns) {
-      const on = o === order;
-      b.classList.toggle('active', on);
-      b.setAttribute('aria-checked', String(on));
-    }
-
+    // Görsel uyarılar (sesten bağımsız, T14) — öncelik sırası
     const gh = m.goalHint();
-    const warning = extraWarning ?? (gh === 'too_fast' ? t('hud.too_fast') : gh === 'wrong_heading' ? t('hud.wrong_heading') : null);
-    this.warn.textContent = warning ?? '';
-    this.warn.classList.toggle('show', !!warning);
+    const warning =
+      extraWarning ??
+      (s.flood > 0 ? t('hud.flooding') : null) ??
+      (s.rudderJammed ? t('hud.rudder_jammed') : null) ??
+      (s.engineHP <= 0 ? t('hud.engine_failed') : null) ??
+      (gh === 'too_fast' ? t('hud.too_fast') : gh === 'wrong_heading' ? t('hud.wrong_heading') : null) ??
+      (m.risk > 0.6 ? t('hud.shallow_warning') : null);
+    const we = this.q<HTMLElement>('.warn');
+    we.textContent = warning ?? '';
+    we.classList.toggle('show', !!warning);
+    we.classList.toggle('critical', s.flood > 0 || s.rudderJammed || s.engineHP <= 0);
+    this.root.classList.toggle('danger', m.risk > 0.6 || s.flood > 0);
 
-    if (cam.mode === 'follow') this.drawMinimap(m, cam);
+    this.drawMinimap(m);
+  }
+
+  /** Telgraf haricindeki HUD öğelerinin kapladığı alt yükseklik. */
+  bottomInset(): number {
+    const b = this.q<HTMLElement>('.bottom');
+    return b ? window.innerHeight - b.getBoundingClientRect().top : 190;
   }
 }

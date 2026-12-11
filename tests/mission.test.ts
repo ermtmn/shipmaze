@@ -13,6 +13,11 @@ import l3 from '../src/data/levels/proto_003.json';
 import cove from '../src/data/maps/map_cove.json';
 import strait from '../src/data/maps/map_strait.json';
 import harbor from '../src/data/maps/map_harbor.json';
+import ferryMap from '../src/data/maps/map_ferry_port.json';
+import l4 from '../src/data/levels/proto_004.json';
+import l5 from '../src/data/levels/proto_005.json';
+import fishingJson from '../src/data/ships/fishing.json';
+import ferryJson from '../src/data/ships/ferry.json';
 
 const boat = motorboatJson as ShipConfig;
 const lv1 = l1 as LevelConfig;
@@ -106,7 +111,7 @@ describe('Çarpışma', () => {
     expect(m.state.hp.bow).toBe(boat.hpByZone.bow);
   });
 
-  it('art arda sert çarpışmalar kritik hasarla bölümü bitirir', () => {
+  it('art arda sert çarpışmalar su aldırır ve tekne batar', () => {
     const lv: LevelConfig = { ...structuredClone(lv1), spawn: { x: 78, y: 175, headingDeg: 0, engineOrder: 'stop' } };
     const m = new Mission(lv, boat, new WorldMap(covemap));
     for (let k = 0; k < 10 && m.status === 'running'; k++) {
@@ -116,8 +121,10 @@ describe('Çarpışma', () => {
       m.state.u = 0;
       drive(m, 8, 'full');
     }
+    drive(m, 300, 'stop');
     expect(m.status).toBe('failed');
-    expect(m.failReason).toBe('critical_damage');
+    expect(m.failReason).toBe('sinking');
+    expect(m.events.some((e) => e.type === 'damage' && e.details.flooding === true)).toBe(true);
   });
 });
 
@@ -171,6 +178,20 @@ describe('Bitirilebilirlik — 3 prototip görev gerçek fizik ve kurallarla tam
     ['proto_002 Kayalık Geçit', lv2, strait as MapConfig],
     ['proto_003 Limana Yanaşma', lv3, harbor as MapConfig],
   ];
+  const extra: [string, LevelConfig, MapConfig, ShipConfig][] = [
+    ['proto_004 Yağmurda Dönüş (balıkçı)', l4 as LevelConfig, strait as MapConfig, fishingJson as ShipConfig],
+    ['proto_005 Feribotla İskeleye (feribot)', l5 as LevelConfig, ferryMap as MapConfig, ferryJson as ShipConfig],
+  ];
+  for (const [name, lv, map, ship] of extra) {
+    it(name, () => {
+      const m = autopilotRun(lv, map, ship, { maxSec: 1200 });
+      const fail = m.events.find((e) => e.type === 'level_failed');
+      expect(fail?.details, `başarısız: ${JSON.stringify(fail)} t=${m.time.toFixed(1)}`).toBeUndefined();
+      expect(m.status).toBe('success');
+      expect(m.collisions).toBe(0);
+      expect(m.time).toBeLessThan(lv.timeTarget.parSec * 1.2);
+    });
+  }
   for (const [name, lv, map] of cases) {
     it(name, () => {
       const m = autopilotRun(lv, map, boat);

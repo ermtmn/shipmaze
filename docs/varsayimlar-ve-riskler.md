@@ -2,13 +2,19 @@
 
 Şartname §25 gereği: ürün kararları değiştirilmedi. Aşağıdakiler **uygulama varsayımı / öneri** olarak etiketlidir ve test veya teknik keşifle kesinleşecektir.
 
+## Karar kaydı (ürün sahibi onaylı değişiklikler)
+
+| ID | Tarih | Karar | Önceki | Gerekçe |
+|---|---|---|---|---|
+| D-01 | 2026-12-11 | **Görsel yön B: 3D gerçekçi, eğik kamera (~45°), kuzey hep yukarıda, kamera gemiyi izler.** Telgraf: sürüklenebilir pirinç makine telgrafı. | Şartname §2 "yarı gerçekçi modern 2D, üstten" | Ürün sahibi üç canlı taslaktan (design/gorsel-yonler.html) B'yi seçti. Gerçekçi his korunur; derinlik, sığlık, fizik ve oyun kuralları aynen geçerli. Tarayıcı sürümü Three.js (WebGL) ile çizilir. |
+
 ## Varsayımlar
 
 | ID | Varsayım | Neden | Ne zaman kesinleşir |
 |---|---|---|---|
 | A-01 | İç hesaplar SI biriminde (m, m/s, s, derece); arayüzde hız knot | Fizik formülleri ve testler tek birimle sade kalır | Faz 1 |
 | A-02 | Dünya koordinatı: +x doğu, +y güney; heading 0° = kuzey, saat yönünde | Ekran koordinatıyla aynı, denizcilik heading'i ile uyumlu | Faz 1 |
-| A-03 | Tarayıcı prototipi: Vite + TypeScript + düz Canvas 2D (Phaser yok) | Fizik/kural kodu motor bağımsız kalır, Faz 3'te taşınması kolay | Faz 1 sonu |
+| A-03 | Tarayıcı prototipi: Vite + TypeScript; çizim Faz 1'de Canvas 2D, Faz 2'den itibaren Three.js 3D (D-01) | Fizik/kural kodu motor bağımsız kalır, Faz 3'te taşınması kolay | Faz 3 motor kararı |
 | A-04 | Prototip GitHub Pages'te yayınlanır (HTTPS) | Eğim sensörü yalnızca güvenli bağlamda açılır | Faz 1 |
 | A-05 | Uygulama kimliği `com.azaleasan.shipmaze` | Geliştiricinin diğer uygulamalarıyla aynı düzen | Faz 3 |
 | A-06 | Motorlu tekne değerleri (8 m, 0.7 m draft, 11 m/s ≈ 21 kn) başlangıç tahmini | Gerçek sertifika hedeflenmez (§4) | Faz 1-2 oynanış testi |
@@ -22,9 +28,15 @@
 | A-14 | Kaya ve iskele/mendirek dik kenarlı (yanı derin → sert çarpışma); kara kıyısı eğimli (önce karaya oturma) | Çarpışma ile karaya oturma oyuncu için ayırt edilebilir olsun | Faz 2 |
 | A-15 | Eğim = asin(sin γ · cos β) (yerçekimi vektöründen yan eğim), ham gamma yerine | Telefon dike yaklaştığında gamma kararsızlaşır; bu formül her tutuşta tutarlı | Gerçek cihaz testi (T02) |
 | A-16 | Varsayılan hassasiyet 1,5, ölü bölge 2°, filtre 0,08 s; kalibrasyon ekranında hassasiyet 0,8–2,5 ayarlanabilir | Başlangıç değeri; his testi gerekir | Cihaz testi |
-| A-17 | Hibrit kamera eşiği: harita sığdığında gemi ≥ 14 px ise tam görünüm, değilse takip (gemi 22 px) | 320 px ekranda bile gemi okunur kalsın | Cihaz testi |
+| A-17 | Hibrit kamera (3D): harita, gemi ekranda yeterince büyük kalacak şekilde sığıyorsa tam görünüm; değilse takip. İki parmakla yakınlaştırma 0,6×–1,8× | Şartname §1, §6; 320 px ekranda da okunur | Cihaz testi |
 | A-18 | Çarpışma hasarı = 6·v² (v > 0,4 m/s), karaya oturma = 4·v²; hiçbir bölge 0'a inince kritik hasar | Basit, deterministik, test edilebilir (§10) | Faz 2 hasar modeli |
-| A-19 | Prototip bölümlerinin hepsi açık (kilit yok) | Test kolaylığı; kariyer kilidi Faz 5 | Faz 5 |
+| A-19 | Bölümler sırayla açılır (önceki bitince); gemiler bölüm bitince açılır (balıkçı: 3. bölüm, feribot: 4. bölüm). Geliştirici modunda hepsi açık | Şartname §13-14 | Faz 5 ekonomi |
+| A-20 | Puan formülü: güvenli seyir (çarpışma −%30, tehlikeli yakınlık süresi), hasar (gövde × (1−su), arıza −%30), manevra (dümen hareketi/mesafe + yanaşma hızı/yönü), süre (altın/hedef), yakıt (∫oran^1,5). Yıldız 50/75/90; 3 yıldız için çarpışma, su alma ve arıza olmamalı | §12 açıklanabilir puan; eşikler testle ayarlanacak | Oynanış testi |
+| A-21 | Su alma: bölge hasarı %30'u geçince başlar; kırık bölge en hızlı su alır. Su, hızı (en çok −%50) düşürür ve su çekimini (en çok +%35) artırır; su %100 → batma | §10: zamanla artan su alma, batma eşiği | Faz 4 |
+| A-22 | Darbe şiddeti engel türüne göre: şamandıra ×0,3, iskele ×1, kaya ×1,2; gemi kütle sınıfına göre ×1/1,6/4/8. Kıç darbesinin %60'ı dümene, %40'ı makineye geçer; dümen sağlığı %25 altına inince sıkışır | Deterministik, test edilebilir hasar (§10) | Faz 4 |
+| A-23 | Balıkçı 14 m / 1,8 m su çekimi / 10 kn; feribot 70 m / 3,4 m / 14 kn (oynanış değerleri, gerçek gemi sertifikası değil) | §4 | Oynanış testi |
+| A-24 | Tam görünüm yalnızca ≤ 500 m haritalarda; takipte kamera mesafesi gemi boyunun 13 katı (en az 110 m) | Büyük gemide çevre görünür, küçük haritada her şey tek ekranda | Cihaz testi |
+| A-25 | Tüm sesler WebAudio ile üretilir; müzik: sakin pad + tehlikede nabız + başarı arpeji | Lisans riski yok; Faz 3'te gerçek ses kayıtları değerlendirilebilir | Faz 3 |
 
 ## Açık noktalar (uydurulmadı, ürün sahibine sorulacak)
 
@@ -41,4 +53,5 @@
 | COLREG yanlış yorum | Eğitim değeri zarar görür | Senaryo bazlı kural motoru, uzman incelemesi, "eğitim amaçlı" uyarısı | Faz 4 |
 | Offline hile ve çift ödül | Ekonomi bozulur | Sunucu doğrulama, eventId idempotency, skor sürümleme | Faz 6 |
 | Reklam oyuncu kaybı | Retention düşer | Seyir içinde reklam yasak, frekans sınırı, ölçüm | Faz 6 |
-| Tarayıcı → mobil motor geçişinde tekrar iş | Zaman kaybı | Paylaşılan JSON şemaları, motor bağımsız test vektörleri | Faz 3 |
+| Tarayıcı → mobil motor geçişinde tekrar iş | Zaman kaybı | Paylaşılan JSON şemaları, motor bağımsız test vektörleri. D-01 sonrası seçenek: Three.js sürümünü Capacitor ile paketlemek (Mac'siz iOS derlemesi için bulut derleme gerekir) | Faz 3 |
+| 3D çizimin telefon performansı | Isınma, düşük FPS, pil | Gölge çözünürlüğü, piksel oranı ≤ 2, ağaç sayısı sınırı; gerçek cihazda FPS ölçümü (T13) | Açık — ölçülmedi |

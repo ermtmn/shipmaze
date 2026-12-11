@@ -1,0 +1,94 @@
+import { clamp, headingVec, smoothFactor } from '../core/math';
+import type { Vec2 } from '../data/types';
+
+/**
+ * Hibrit 3D kamera (şartname §1, §6; karar D-01): eğik bakış (~45°), kuzey her zaman yukarı.
+ *  - Harita, gemi ekranda en az FULL_MIN_SHIP_PX boyunda kalacak şekilde sığıyorsa → tam görünüm.
+ *  - Sığmıyorsa → gemiyi yumuşak takip; mini harita açılır.
+ *  - İki parmakla yakınlaştırma: zoom 0.6×–1.8× (kontrolleri etkilemez).
+ */
+export const PITCH_DEG = 45;
+export const FOV_DEG = 46;
+export const FULL_MIN_SHIP_PX = 16;
+export const ZOOM_MIN = 0.6;
+/** Tam görünüm yalnızca bu boyuttan (m) küçük haritalarda — büyük haritada gemi okunur kalsın. */
+export const FULL_MAX_MAP = 500;
+export const ZOOM_MAX = 1.8;
+const FOLLOW_TAU = 0.5;
+const LOOK_AHEAD_SEC = 1.6;
+
+export interface View3D {
+  width: number;
+  height: number;
+}
+
+const tanHalf = () => Math.tan(((FOV_DEG / 2) * Math.PI) / 180);
+
+/** Yaklaşık: D uzaklıktaki L boyundaki geminin ekrandaki piksel boyu. */
+export function shipPixels(L: number, D: number, view: View3D): number {
+  return (L * view.height) / 2 / (D * tanHalf());
+}
+
+/** Takip mesafesi: gemi büyüdükçe kamera uzaklaşır, çevre görünür kalır. */
+export function followDistance(L: number): number {
+  return clamp(L * 13, 110, 1500);
+}
+
+/** Haritanın tamamını gösteren mesafe (portre ekranda genişlik belirleyicidir). */
+export function fitDistance(mapW: number, mapH: number, view: View3D): number {
+  const aspect = view.width / view.height;
+  const hTan = tanHalf() * aspect;
+  return Math.max(mapW / (2 * hTan) * 1.08, (mapH * 0.75) / (2 * tanHalf()));
+}
+
+export function chooseMode(mapW: number, mapH: number, L: number, view: View3D): { mode: 'full' | 'follow'; distance: number } {
+  const fit = fitDistance(mapW, mapH, view);
+  if (Math.max(mapW, mapH) <= FULL_MAX_MAP && shipPixels(L, fit, view) >= FULL_MIN_SHIP_PX) return { mode: 'full', distance: fit };
+  return { mode: 'follow', distance: followDistance(L) };
+}
+
+export class CameraRig {
+  mode: 'full' | 'follow' = 'follow';
+  baseDistance = 110;
+  zoom = 1;
+  target: Vec2 = { x: 0, y: 0 };
+  private mapW = 1;
+  private mapH = 1;
+
+  configure(mapW: number, mapH: number, L: number, view: View3D, ship: Vec2): void {
+    this.mapW = mapW;
+    this.mapH = mapH;
+    const c = chooseMode(mapW, mapH, L, view);
+    this.mode = c.mode;
+    this.baseDistance = c.distance;
+    this.target = this.mode === 'full' ? { x: mapW / 2, y: mapH / 2 } : { ...ship };
+  }
+
+  get distance(): number {
+    return this.baseDistance * this.zoom;
+  }
+
+  setZoom(z: number): void {
+    this.zoom = clamp(z, ZOOM_MIN, ZOOM_MAX);
+  }
+
+  update(ship: Vec2, headingDeg: number, speed: number, dt: number): void {
+    let goal: Vec2;
+    if (this.mode === 'full' && this.zoom >= 0.95) goal = { x: this.mapW / 2, y: this.mapH / 2 };
+    else {
+      const f = headingVec(headingDeg);
+      const ahead = Math.max(0, speed) * LOOK_AHEAD_SEC;
+      goal = { x: ship.x + f.x * ahead, y: ship.y + f.y * ahead };
+    }
+    const k = smoothFactor(dt, FOLLOW_TAU);
+    this.target.x += (goal.x - this.target.x) * k;
+    this.target.y += (goal.y - this.target.y) * k;
+  }
+
+  /** Kamera konumu: hedefin güneyinde ve yukarısında (kuzeye bakar). */
+  position(): { x: number; y: number; z: number } {
+    const p = (PITCH_DEG * Math.PI) / 180;
+    const D = this.distance;
+    return { x: this.target.x, y: D * Math.sin(p), z: this.target.y + D * Math.cos(p) };
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "id": "ferry",
+  "displayName": { "tr": "Feribot", "en": "Ferry" },
+  "dimensions": { "length": 70, "beam": 15 },
+  "draft": 3.4,
+  "massClass": "heavy",
+  "movement": {
+    "maxSpeed": 7.2,
+    "acceleration": 0.12,
+    "deceleration": 0.085,
+    "engineOrderRatios": { "stop": 0, "dead_slow": 0.14, "slow": 0.32, "half": 0.6, "full": 1 }
+  },
+  "rudder": { "limitDeg": 35, "rateDegSec": 5, "yawGain": 0.85, "yawDamping": 0.5 },
+  "resistance": { "windArea": 0.95, "currentFactor": 0.6 },
+  "hpByZone": { "bow": 900, "stern": 800, "port": 850, "starboard": 850 },
+  "floodRateByZone": { "bow": 0.6, "stern": 0.7, "port": 0.6, "starboard": 0.6 },
+  "systems": { "engineHP": 600, "rudderHP": 500 },
+  "cargoType": "passengers_vehicles",
+  "unlockRule": { "type": "level", "levelId": "proto_004" },
+  "upgrades": [
+    { "kind": "engine", "levels": [ { "cost": 1500, "multiplier": 1.03 }, { "cost": 3000, "multiplier": 1.06 } ] },
+    { "kind": "rudder", "levels": [ { "cost": 1200, "multiplier": 1.04 } ] },
+    { "kind": "hull", "levels": [ { "cost": 1800, "multiplier": 1.06 } ] },
+    { "kind": "maintenance", "levels": [ { "cost": 1000, "multiplier": 1.05 } ] }
+  ]
+}

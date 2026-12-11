@@ -34,6 +34,10 @@ export interface ShipState {
   hp: Record<HullZone, number>;
   engineHP: number;
   rudderHP: number;
+  /** Alınan su (0..1). 1 = batma. Hızı düşürür, su çekimini artırır. */
+  flood: number;
+  /** Dümen sıkıştı: gerçek açı artık değişmez (şartname §10, T06). */
+  rudderJammed: boolean;
 }
 
 export interface ShipControls {
@@ -62,6 +66,8 @@ export function createShipState(cfg: ShipConfig, pos: Vec2, headingDeg: number):
     hp: { ...cfg.hpByZone },
     engineHP: cfg.systems.engineHP,
     rudderHP: cfg.systems.rudderHP,
+    flood: 0,
+    rudderJammed: false,
   };
 }
 
@@ -69,9 +75,16 @@ export function cloneShipState(s: ShipState): ShipState {
   return { ...s, pos: { ...s.pos }, hp: { ...s.hp } };
 }
 
-/** Hasar oranına göre sistem verimi (0.3..1). Faz 2'de arıza modeliyle genişletilecek. */
+
+/** Hasar oranına göre sistem verimi: sağlamken 1, ağır hasarda 0.3; tamamen arızalıysa 0. */
 export function systemEfficiency(current: number, max: number): number {
+  if (current <= 0) return 0;
   return 0.3 + 0.7 * clamp(current / max, 0, 1);
+}
+
+/** Su alınca artan efektif su çekimi (m). */
+export function effectiveDraft(cfg: ShipConfig, s: ShipState): number {
+  return cfg.draft * (1 + 0.35 * s.flood);
 }
 
 export function engineTargetSpeed(cfg: ShipConfig, order: EngineOrder, engineEff = 1): number {
@@ -80,24 +93,25 @@ export function engineTargetSpeed(cfg: ShipConfig, order: EngineOrder, engineEff
 
 /** Bir sabit adım. `s` yerinde güncellenir (60 Hz'te çöp üretmemek için). */
 export function stepShip(s: ShipState, cfg: ShipConfig, c: ShipControls, env: Environment, dt: number): void {
-  const engineEff = systemEfficiency(s.engineHP, cfg.systems.engineHP);
-  const rudderEff = systemEfficiency(s.rudderHP, cfg.systems.rudderHP);
+  const engineEff = systemEfficiency(s.engineHP, cfg.systems.engineHP) * (1 - 0.5 * s.flood);
+  const rudderEff = Math.max(0.3, systemEfficiency(s.rudderHP, cfg.systems.rudderHP));
   const limit = cfg.rudder.limitDeg * rudderEff;
 
   // 1. Dümen
   const target = clamp(c.rudderTargetDeg, -limit, limit);
   const maxMove = cfg.rudder.rateDegSec * rudderEff * dt;
-  s.rudderDeg += clamp(target - s.rudderDeg, -maxMove, maxMove);
+  if (!s.rudderJammed) s.rudderDeg += clamp(target - s.rudderDeg, -maxMove, maxMove);
   const rudderN = s.rudderDeg / cfg.rudder.limitDeg; // -1..1
 
   // 2. İleri hız
   const engineSpeed = engineTargetSpeed(cfg, c.order, engineEff);
   const targetU = engineSpeed * (1 - RUDDER_DRAG * Math.abs(rudderN));
-  if (s.u < targetU) s.u = Math.min(targetU, s.u + cfg.movement.acceleration * engineEff * dt);
+  if (s.u < targetU) s.u = Math.min(targetU, s.u + cfg.movement.acceleration * Math.max(engineEff, 0.05) * dt);
   else s.u = Math.max(targetU, s.u - cfg.movement.deceleration * dt);
 
   // 3. Dönüş
   const flow = Math.max(Math.abs(s.u), PROP_WASH * engineSpeed);
+  // (dümen sıkışsa bile gerçek açısıyla gemiyi döndürmeye devam eder)
   const yawAccel = (cfg.rudder.yawGain * rudderN * flow * TURN_K) / cfg.dimensions.length - cfg.rudder.yawDamping * s.r;
   s.r += yawAccel * dt;
   s.headingDeg = wrap360(s.headingDeg + s.r * dt);

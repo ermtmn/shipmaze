@@ -1,0 +1,23 @@
+{
+  "id": "proto_005",
+  "order": 5,
+  "title": { "tr": "Feribotla İskeleye", "en": "Ferry to the Terminal" },
+  "mapId": "map_ferry_port",
+  "shipIds": ["ferry"],
+  "spawn": { "x": 700, "y": 1880, "headingDeg": 0, "engineOrder": "stop" },
+  "goal": { "type": "dock", "zone": { "x": 606, "y": 440, "radius": 32 }, "headingDeg": 0, "headingToleranceDeg": 25, "maxSpeedOnArrival": 1.2 },
+  "weatherTimeline": [
+    { "atSec": 0, "type": "strong_wind", "intensity": 0.4, "direction": 260, "windSpeed": 9, "transitionDuration": 0, "visibilityMeters": 8000, "waveState": "moderate" }
+  ],
+  "currents": [
+    { "direction": 75, "speed": 0.35, "area": { "x": 0, "y": 760, "w": 1400, "h": 1240 } }
+  ],
+  "trafficScenario": null,
+  "timeTarget": { "parSec": 480, "goldSec": 400, "failAfterSec": 1000 },
+  "scoringProfile": { "includesColreg": false },
+  "tutorialHints": [
+    { "atSec": 0, "textKey": "hint.ferry_inertia" },
+    { "atSec": 20, "textKey": "hint.shoal_draft" },
+    { "atSec": 120, "textKey": "hint.ferry_slowdown" }
+  ]
+}

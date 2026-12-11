@@ -1,0 +1,26 @@
+{
+  "id": "fishing",
+  "displayName": { "tr": "Balıkçı Teknesi", "en": "Fishing Boat" },
+  "dimensions": { "length": 14, "beam": 4.6 },
+  "draft": 1.8,
+  "massClass": "medium",
+  "movement": {
+    "maxSpeed": 5.2,
+    "acceleration": 0.35,
+    "deceleration": 0.27,
+    "engineOrderRatios": { "stop": 0, "dead_slow": 0.2, "slow": 0.4, "half": 0.65, "full": 1 }
+  },
+  "rudder": { "limitDeg": 35, "rateDegSec": 18, "yawGain": 1.0, "yawDamping": 1.0 },
+  "resistance": { "windArea": 0.6, "currentFactor": 0.8 },
+  "hpByZone": { "bow": 220, "stern": 180, "port": 200, "starboard": 200 },
+  "floodRateByZone": { "bow": 1.0, "stern": 1.1, "port": 0.9, "starboard": 0.9 },
+  "systems": { "engineHP": 160, "rudderHP": 120 },
+  "cargoType": "fish",
+  "unlockRule": { "type": "level", "levelId": "proto_003" },
+  "upgrades": [
+    { "kind": "engine", "levels": [ { "cost": 400, "multiplier": 1.03 }, { "cost": 900, "multiplier": 1.06 } ] },
+    { "kind": "rudder", "levels": [ { "cost": 350, "multiplier": 1.04 } ] },
+    { "kind": "hull", "levels": [ { "cost": 500, "multiplier": 1.06 } ] },
+    { "kind": "maintenance", "levels": [ { "cost": 300, "multiplier": 1.05 } ] }
+  ]
+}

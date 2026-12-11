@@ -17,6 +17,6 @@
     { "x": 282, "y": 270, "type": "isolated_danger" },
     { "x": 465, "y": 762, "type": "east" },
     { "x": 318, "y": 693, "type": "east" },
-    { "x": 350, "y": 140, "type": "safe_water" }
+    { "x": 398, "y": 150, "type": "safe_water" }
   ]
 }

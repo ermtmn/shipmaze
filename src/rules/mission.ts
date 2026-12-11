@@ -1,8 +1,9 @@
-import { angleDiff, dist } from '../core/math';
+import { angleDiff, clamp, dist } from '../core/math';
 import type { EngineOrder, EventLogEntry, EventType, HullZone, LevelConfig, ShipConfig, Vec2 } from '../data/types';
 import {
   cloneShipState,
   createShipState,
+  effectiveDraft,
   hullPoints,
   hullPointWorld,
   stepShip,
@@ -14,25 +15,52 @@ import { SAFETY_MARGIN } from '../world/reachability';
 import { currentAt, weatherAt, type WeatherNow } from './weather';
 
 /**
- * Bir bölümün kuralları: fizik adımı + çarpışma + karaya oturma + hedef + süre (şartname §3, §10).
- * Tamamen deterministik: aynı girdi dizisi → aynı sonuç (replay ve testler için).
- *
- * Faz 1 kapsamı: basit bölgesel hasar ve başarısızlık. Su alma, arıza, puan/yıldız Faz 2'de.
+ * Bir bölümün kuralları (şartname §3, §10): fizik adımı + çarpışma + karaya oturma + su alma/batma
+ * + makine/dümen arızası + hedef + süre. Tamamen deterministik (replay ve testler için).
  */
 
 /** Bu hızın (m/s) altındaki temaslar hasar vermez (yanaşma sürtünmesi). */
 export const IMPACT_DAMAGE_THRESHOLD = 0.4;
-/** Çarpışma hasarı = DAMAGE_K × hız². */
+/** Çarpışma hasarı = DAMAGE_K × hız² × kütle sınıfı katsayısı. */
 export const DAMAGE_K = 6;
 /** Karaya oturma hasarı = GROUND_DAMAGE_K × hız². */
 export const GROUND_DAMAGE_K = 4;
+/** Su alma: saniyede FLOOD_K × Σ(bölge su alma katsayısı × sızıntı). */
+export const FLOOD_K = 0.012;
+/** Bölge hasarı bu oranı aşınca su almaya başlar. */
+export const LEAK_START = 0.3;
+/** Dümen sağlığı bu oranın altına inerse dümen sıkışır. */
+export const RUDDER_JAM_BELOW = 0.25;
+/** Kıçtan gelen darbenin dümen ve makineye aktarılan payı. */
+const STERN_TO_RUDDER = 0.6;
+const STERN_TO_ENGINE = 0.4;
+/** Puanlama: bu kadar (m) fazladan su derinliği yoksa "riskli seyir" sayılır. */
+export const RISK_CLEARANCE = 1.0;
+
+const MASS_FACTOR: Record<ShipConfig['massClass'], number> = { light: 1, medium: 1.6, heavy: 4, very_heavy: 8 };
+/** Engel türüne göre darbe şiddeti: şamandıra hafif, kaya ve iskele sert. */
+const OBSTACLE_FACTOR: Record<string, number> = { buoy: 0.3, pier: 1, rock: 1.2, land: 1 };
 
 export type MissionStatus = 'running' | 'success' | 'failed';
-export type FailReason = 'grounding' | 'critical_damage' | 'timeout';
+export type FailReason = 'grounding' | 'sinking' | 'timeout';
 
 export interface MissionInput {
   rudderTargetDeg: number;
   order: EngineOrder;
+}
+
+/** Puanlama için biriken ölçümler. */
+export interface MissionMetrics {
+  /** Sığa veya engele tehlikeli yakın geçen süre (s). */
+  riskSeconds: number;
+  /** Dümen gerçek açısındaki toplam değişim (°). */
+  rudderWork: number;
+  /** Yakıt göstergesi: ∫ (makine oranı)^1.5 dt. */
+  fuel: number;
+  /** Varışta hız (m/s) ve yön hatası (°). */
+  arrivalSpeed: number | null;
+  arrivalHeadingError: number | null;
+  maxFlood: number;
 }
 
 export class Mission {
@@ -43,7 +71,6 @@ export class Mission {
   readonly hull: HullPoint[];
 
   state: ShipState;
-  /** Bir önceki adımın durumu — çizimde enterpolasyon için. */
   prevState: ShipState;
   time = 0;
   status: MissionStatus = 'running';
@@ -51,12 +78,16 @@ export class Mission {
   events: EventLogEntry[] = [];
   weather: WeatherNow;
   current: Vec2 = { x: 0, y: 0 };
-  /** Toplam kat edilen mesafe (m). */
   distanceTravelled = 0;
   collisions = 0;
-  /** Son çarpışma zamanı (titreşim/efekt için). */
   lastImpactAt = -Infinity;
+  /** Son ana kadar hasar alan bölge (efekt/ses için). */
+  lastImpactZone: HullZone | null = null;
+  metrics: MissionMetrics = { riskSeconds: 0, rudderWork: 0, fuel: 0, arrivalSpeed: null, arrivalHeadingError: null, maxFlood: 0 };
+  /** Anlık risk (HUD ve dinamik müzik için): 0 güvenli … 1 tehlikeli. */
+  risk = 0;
   private eventSeq = 0;
+  private flooding = false;
 
   constructor(level: LevelConfig, ship: ShipConfig, world: WorldMap, sessionId = 'local') {
     this.level = level;
@@ -86,8 +117,22 @@ export class Mission {
     });
   }
 
+  /** Bölge hasarı; kıç darbesi dümen ve makineye de geçer. */
   private damage(zone: HullZone, amount: number): void {
-    this.state.hp[zone] = Math.max(0, this.state.hp[zone] - amount);
+    const s = this.state;
+    s.hp[zone] = Math.max(0, s.hp[zone] - amount);
+    this.lastImpactZone = zone;
+    if (zone === 'stern') {
+      const rudderBefore = s.rudderHP;
+      const engineBefore = s.engineHP;
+      s.rudderHP = Math.max(0, s.rudderHP - amount * STERN_TO_RUDDER);
+      s.engineHP = Math.max(0, s.engineHP - amount * STERN_TO_ENGINE);
+      if (!s.rudderJammed && s.rudderHP / this.ship.systems.rudderHP < RUDDER_JAM_BELOW && rudderBefore / this.ship.systems.rudderHP >= RUDDER_JAM_BELOW) {
+        s.rudderJammed = true;
+        this.log('system_failure', { system: 'rudder', jammedAtDeg: +s.rudderDeg.toFixed(1) });
+      }
+      if (s.engineHP <= 0 && engineBefore > 0) this.log('system_failure', { system: 'engine' });
+    }
   }
 
   private fail(reason: FailReason, details: Record<string, unknown> = {}): void {
@@ -99,7 +144,6 @@ export class Mission {
     this.log('level_failed', { reason, ...details });
   }
 
-  /** Gövdenin herhangi bir noktası sert engelde mi? */
   private hullHit(pos: Vec2, heading: number): { point: HullPoint; kind: string } | null {
     for (const p of this.hull) {
       const w = hullPointWorld(p, pos, heading);
@@ -109,6 +153,18 @@ export class Mission {
     return null;
   }
 
+  /** Bölgelerin sızıntı oranı: hasar %30'u geçince başlar, bölge tamamen kırıksa 1.5. */
+  leakRate(): number {
+    let inflow = 0;
+    for (const z of Object.keys(this.state.hp) as HullZone[]) {
+      const max = this.ship.hpByZone[z];
+      const dmg = 1 - this.state.hp[z] / max;
+      const leak = this.state.hp[z] <= 0 ? 1.5 : clamp((dmg - LEAK_START) / (1 - LEAK_START), 0, 1);
+      inflow += leak * this.ship.floodRateByZone[z];
+    }
+    return inflow * FLOOD_K;
+  }
+
   step(input: MissionInput, dt: number): void {
     if (this.status !== 'running') return;
     this.prevState = cloneShipState(this.state);
@@ -116,64 +172,82 @@ export class Mission {
 
     this.weather = weatherAt(this.level.weatherTimeline, this.time);
     this.current = currentAt(this.level.currents, s.pos);
-    const before = { pos: { ...s.pos }, heading: s.headingDeg, u: s.u };
+    const before = { pos: { ...s.pos }, heading: s.headingDeg, u: s.u, rudder: s.rudderDeg };
 
     stepShip(s, this.ship, input, { current: this.current, windFromDeg: this.weather.windFromDeg, windSpeed: this.weather.windSpeed }, dt);
     this.time += dt;
+    this.metrics.rudderWork += Math.abs(s.rudderDeg - before.rudder);
+    this.metrics.fuel += Math.pow(s.engineHP > 0 ? this.ship.movement.engineOrderRatios[input.order] : 0, 1.5) * dt;
 
-    // --- Sert çarpışma (iskele, kaya, şamandıra, harita sınırı) ---
+    // --- Sert çarpışma ---
     const hit = this.hullHit(s.pos, s.headingDeg);
     if (hit) {
       const impact = Math.abs(before.u);
-      // Önce yalnızca konumu geri al: dönüş serbestse gemi duvardan sıyrılabilir
       s.pos = { ...before.pos };
       if (this.hullHit(s.pos, s.headingDeg)) {
         s.headingDeg = before.heading;
         s.r = 0;
       }
-      s.u = -0.25 * before.u; // küçük geri sekme
+      s.u = -0.25 * before.u;
       if (impact > IMPACT_DAMAGE_THRESHOLD && hit.kind !== 'edge') {
-        const amount = DAMAGE_K * impact * impact;
+        const amount = DAMAGE_K * impact * impact * MASS_FACTOR[this.ship.massClass] * (OBSTACLE_FACTOR[hit.kind] ?? 1);
         this.damage(hit.point.zone, amount);
         this.collisions++;
         this.lastImpactAt = this.time;
         this.log('collision', { with: hit.kind, zone: hit.point.zone, speed: +impact.toFixed(2), damage: +amount.toFixed(1) });
       }
     }
-
     this.distanceTravelled += dist(before.pos, s.pos);
 
-    // --- Karaya oturma: derinlik < draft + güvenlik payı (şartname §10, T05) ---
-    const need = this.ship.draft + SAFETY_MARGIN;
-    for (const p of this.hull) {
-      const w = hullPointWorld(p, s.pos, s.headingDeg);
-      const depth = this.world.depthAt(w.x, w.y);
-      if (depth < need) {
-        const speed = Math.abs(s.u);
-        const amount = GROUND_DAMAGE_K * speed * speed;
-        this.damage(p.zone, amount);
-        this.lastImpactAt = this.time;
-        this.log('grounding', { zone: p.zone, depth: +depth.toFixed(2), draft: this.ship.draft, speed: +speed.toFixed(2), damage: +amount.toFixed(1) });
-        this.fail('grounding', { zone: p.zone });
+    // --- Su alma / batma ---
+    const inflow = this.leakRate();
+    if (inflow > 0) {
+      if (!this.flooding) {
+        this.flooding = true;
+        this.log('damage', { flooding: true, inflowPerSec: +inflow.toFixed(4) });
+      }
+      s.flood = Math.min(1, s.flood + inflow * dt);
+      this.metrics.maxFlood = Math.max(this.metrics.maxFlood, s.flood);
+      if (s.flood >= 1) {
+        this.fail('sinking');
         return;
       }
     }
 
-    // --- Kritik hasar ---
-    const zones = Object.keys(s.hp) as HullZone[];
-    const broken = zones.find((z) => s.hp[z] <= 0);
-    if (broken) {
-      this.fail('critical_damage', { zone: broken });
-      return;
+    // --- Karaya oturma: derinlik < efektif draft + güvenlik payı (§10, T05) ---
+    const need = effectiveDraft(this.ship, s) + SAFETY_MARGIN;
+    let minClear = Infinity;
+    for (const p of this.hull) {
+      const w = hullPointWorld(p, s.pos, s.headingDeg);
+      const depth = this.world.depthAt(w.x, w.y);
+      minClear = Math.min(minClear, depth - need);
+      if (depth < need) {
+        const speed = Math.abs(s.u);
+        const amount = GROUND_DAMAGE_K * speed * speed * MASS_FACTOR[this.ship.massClass];
+        this.damage(p.zone, amount);
+        this.lastImpactAt = this.time;
+        this.log('grounding', { zone: p.zone, depth: +depth.toFixed(2), draft: +effectiveDraft(this.ship, s).toFixed(2), speed: +speed.toFixed(2), damage: +amount.toFixed(1) });
+        this.fail('grounding', { zone: p.zone });
+        return;
+      }
     }
+    // Risk: sığa yakınlık veya baş önünde engel
+    const probe = hullPointWorld({ fwd: this.ship.dimensions.length / 2 + Math.max(2.5, Math.abs(s.u) * 1.5), side: 0, zone: 'bow' }, s.pos, s.headingDeg);
+    const ahead = this.world.hardHit(probe.x, probe.y);
+    const nearShallow = minClear < RISK_CLEARANCE;
+    this.risk = clamp(Math.max(nearShallow ? 1 - minClear / RISK_CLEARANCE : 0, ahead && ahead.kind !== 'edge' ? 1 : 0, s.flood * 1.5), 0, 1);
+    if (nearShallow || (ahead && ahead.kind !== 'edge' && Math.abs(s.u) > IMPACT_DAMAGE_THRESHOLD)) this.metrics.riskSeconds += dt;
 
     // --- Hedef ---
     const g = this.level.goal;
     if (dist(s.pos, g.zone) <= g.zone.radius) {
       const slowEnough = g.maxSpeedOnArrival === undefined || Math.abs(s.u) <= g.maxSpeedOnArrival;
-      const headingOk = g.type !== 'dock' || Math.abs(angleDiff(g.headingDeg, s.headingDeg)) <= g.headingToleranceDeg;
+      const headingErr = g.type === 'dock' ? Math.abs(angleDiff(g.headingDeg, s.headingDeg)) : 0;
+      const headingOk = g.type !== 'dock' || headingErr <= g.headingToleranceDeg;
       if (slowEnough && headingOk) {
         this.status = 'success';
+        this.metrics.arrivalSpeed = Math.abs(s.u);
+        this.metrics.arrivalHeadingError = headingErr;
         this.log('goal_reached', { time: +this.time.toFixed(2) });
         this.log('level_complete', { time: +this.time.toFixed(2), collisions: this.collisions });
         return;
@@ -185,7 +259,6 @@ export class Mission {
     if (limit !== null && this.time >= limit) this.fail('timeout');
   }
 
-  /** Hedefte ama koşullar sağlanmadıysa oyuncuya ne eksik olduğunu söyler. */
   goalHint(): 'too_fast' | 'wrong_heading' | null {
     const g = this.level.goal;
     if (this.status !== 'running' || dist(this.state.pos, g.zone) > g.zone.radius) return null;
