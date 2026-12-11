@@ -1,0 +1,128 @@
+{
+  "$id": "ship.schema.json",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ShipConfig",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "displayName", "dimensions", "draft", "massClass", "movement", "rudder", "resistance", "hpByZone", "floodRateByZone", "systems", "cargoType", "unlockRule", "upgrades"],
+  "definitions": {
+    "zones": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bow", "stern", "port", "starboard"],
+      "properties": {
+        "bow": { "type": "number", "minimum": 0 },
+        "stern": { "type": "number", "minimum": 0 },
+        "port": { "type": "number", "minimum": 0 },
+        "starboard": { "type": "number", "minimum": 0 }
+      }
+    },
+    "ratio": { "type": "number", "minimum": 0, "maximum": 1 }
+  },
+  "properties": {
+    "id": { "enum": ["motorboat", "fishing", "ferry", "cargo", "container", "tanker"] },
+    "displayName": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tr", "en"],
+      "properties": { "tr": { "type": "string", "minLength": 1 }, "en": { "type": "string", "minLength": 1 } }
+    },
+    "dimensions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["length", "beam"],
+      "properties": {
+        "length": { "type": "number", "exclusiveMinimum": 0, "maximum": 500 },
+        "beam": { "type": "number", "exclusiveMinimum": 0, "maximum": 80 }
+      }
+    },
+    "draft": { "type": "number", "exclusiveMinimum": 0, "maximum": 30 },
+    "massClass": { "enum": ["light", "medium", "heavy", "very_heavy"] },
+    "movement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["maxSpeed", "acceleration", "deceleration", "engineOrderRatios"],
+      "properties": {
+        "maxSpeed": { "type": "number", "exclusiveMinimum": 0, "maximum": 30 },
+        "acceleration": { "type": "number", "exclusiveMinimum": 0 },
+        "deceleration": { "type": "number", "exclusiveMinimum": 0 },
+        "engineOrderRatios": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["stop", "dead_slow", "slow", "half", "full"],
+          "properties": {
+            "stop": { "const": 0 },
+            "dead_slow": { "$ref": "#/definitions/ratio" },
+            "slow": { "$ref": "#/definitions/ratio" },
+            "half": { "$ref": "#/definitions/ratio" },
+            "full": { "const": 1 }
+          }
+        }
+      }
+    },
+    "rudder": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["limitDeg", "rateDegSec", "yawGain", "yawDamping"],
+      "properties": {
+        "limitDeg": { "type": "number", "exclusiveMinimum": 0, "maximum": 45 },
+        "rateDegSec": { "type": "number", "exclusiveMinimum": 0 },
+        "yawGain": { "type": "number", "exclusiveMinimum": 0 },
+        "yawDamping": { "type": "number", "minimum": 0 }
+      }
+    },
+    "resistance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["windArea", "currentFactor"],
+      "properties": {
+        "windArea": { "$ref": "#/definitions/ratio" },
+        "currentFactor": { "$ref": "#/definitions/ratio" }
+      }
+    },
+    "hpByZone": { "$ref": "#/definitions/zones" },
+    "floodRateByZone": { "$ref": "#/definitions/zones" },
+    "systems": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["engineHP", "rudderHP"],
+      "properties": {
+        "engineHP": { "type": "number", "exclusiveMinimum": 0 },
+        "rudderHP": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "cargoType": { "enum": ["none", "fish", "passengers_vehicles", "general", "containers", "liquid_bulk"] },
+    "unlockRule": {
+      "oneOf": [
+        { "type": "object", "additionalProperties": false, "required": ["type"], "properties": { "type": { "const": "default" } } },
+        { "type": "object", "additionalProperties": false, "required": ["type", "levelId"], "properties": { "type": { "const": "level" }, "levelId": { "type": "string" } } },
+        { "type": "object", "additionalProperties": false, "required": ["type", "coins", "minRankIndex"], "properties": { "type": { "const": "currency" }, "coins": { "type": "integer", "minimum": 0 }, "minRankIndex": { "type": "integer", "minimum": 0, "maximum": 6 } } },
+        { "type": "object", "additionalProperties": false, "required": ["type", "eventId"], "properties": { "type": { "const": "event" }, "eventId": { "type": "string" } } }
+      ]
+    },
+    "upgrades": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "levels"],
+        "properties": {
+          "kind": { "enum": ["engine", "rudder", "hull", "maintenance"] },
+          "levels": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["cost", "multiplier"],
+              "properties": {
+                "cost": { "type": "integer", "minimum": 0 },
+                "multiplier": { "type": "number", "minimum": 1, "maximum": 1.15 }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

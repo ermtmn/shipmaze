@@ -1,0 +1,188 @@
+/**
+ * Captain's Challenge: ShipMaze — veri sözleşmeleri (şartname §18).
+ *
+ * Birimler (VARSAYIM A-01): tüm iç hesaplar SI birimindedir.
+ *   uzunluk: metre · hız: m/s · ivme: m/s² · açı: derece · süre: saniye.
+ *   Arayüzde hız knot olarak gösterilir (1 kn = 0.514444 m/s).
+ * Koordinat sistemi (VARSAYIM A-02): dünya koordinatı metre, +x doğu, +y güney (ekran ile aynı);
+ *   heading 0° = kuzey, saat yönünde artar (denizcilik standardı).
+ *
+ * Bu dosyadaki tipler ile src/data/schemas/*.schema.json birebir eşleşmelidir;
+ * tests/schemas.test.ts bunu örnek verilerle doğrular.
+ */
+
+export type ShipId = 'motorboat' | 'fishing' | 'ferry' | 'cargo' | 'container' | 'tanker';
+export const SHIP_IDS: readonly ShipId[] = ['motorboat', 'fishing', 'ferry', 'cargo', 'container', 'tanker'];
+
+export type HullZone = 'bow' | 'stern' | 'port' | 'starboard';
+export type MassClass = 'light' | 'medium' | 'heavy' | 'very_heavy';
+export type CargoType = 'none' | 'fish' | 'passengers_vehicles' | 'general' | 'containers' | 'liquid_bulk';
+export type EngineOrder = 'stop' | 'dead_slow' | 'slow' | 'half' | 'full';
+export const ENGINE_ORDERS: readonly EngineOrder[] = ['stop', 'dead_slow', 'slow', 'half', 'full'];
+
+export interface Vec2 {
+  x: number;
+  y: number;
+}
+
+/** Gemi tipi tanımı — denge değerleri oynanış testleriyle kalibre edilir (şartname §4). */
+export interface ShipConfig {
+  id: ShipId;
+  displayName: { tr: string; en: string };
+  dimensions: { length: number; beam: number };
+  /** Su çekimi (m). Karaya oturma: waterDepth < draft + safetyMargin. */
+  draft: number;
+  massClass: MassClass;
+  movement: {
+    /** m/s */
+    maxSpeed: number;
+    /** m/s² */
+    acceleration: number;
+    /** m/s² (makine stop iken doğal yavaşlama + ters yol etkisi) */
+    deceleration: number;
+    /** Makine telgrafı kademesine göre maxSpeed oranı (0..1). */
+    engineOrderRatios: Record<EngineOrder, number>;
+  };
+  rudder: {
+    limitDeg: number;
+    rateDegSec: number;
+    yawGain: number;
+    yawDamping: number;
+  };
+  resistance: {
+    /** Rüzgâra maruz yan alan katsayısı (0..1, göreli). */
+    windArea: number;
+    /** Akıntıdan etkilenme katsayısı (0..1). */
+    currentFactor: number;
+  };
+  hpByZone: Record<HullZone, number>;
+  /** Su alma katsayısı (bölge HP 0'a yaklaştıkça saniyede alınan su oranı çarpanı). */
+  floodRateByZone: Record<HullZone, number>;
+  systems: { engineHP: number; rudderHP: number };
+  cargoType: CargoType;
+  unlockRule: UnlockRule;
+  upgrades: UpgradeTrack[];
+}
+
+export type UnlockRule =
+  | { type: 'default' }
+  | { type: 'level'; levelId: string }
+  | { type: 'currency'; coins: number; minRankIndex: number }
+  | { type: 'event'; eventId: string };
+
+export type UpgradeKind = 'engine' | 'rudder' | 'hull' | 'maintenance';
+
+export interface UpgradeTrack {
+  kind: UpgradeKind;
+  /** Her kademe için fiyat ve küçük çarpan; pay-to-win olmaması için çarpanlar sınırlıdır (şema: 1.0–1.15). */
+  levels: { cost: number; multiplier: number }[];
+}
+
+export type WeatherType = 'clear' | 'rain' | 'fog' | 'strong_wind' | 'rough_sea' | 'storm';
+export type WaveState = 'calm' | 'slight' | 'moderate' | 'rough' | 'very_rough';
+
+export interface WeatherKeyframe {
+  /** Bölüm başından itibaren saniye. */
+  atSec: number;
+  type: WeatherType;
+  /** 0..1 */
+  intensity: number;
+  /** Rüzgârın geldiği yön, derece (0 = kuzeyden). */
+  direction: number;
+  /** m/s */
+  windSpeed: number;
+  transitionDuration: number;
+  visibilityMeters: number;
+  waveState: WaveState;
+}
+
+export interface CurrentField {
+  /** Bu bölgede akıntının aktığı yön (derece) ve hızı (m/s). Bölge yoksa tüm haritaya uygulanır. */
+  direction: number;
+  speed: number;
+  area?: { x: number; y: number; w: number; h: number };
+}
+
+export type GoalConfig =
+  | { type: 'reach_zone'; zone: { x: number; y: number; radius: number }; maxSpeedOnArrival?: number }
+  | { type: 'dock'; zone: { x: number; y: number; radius: number }; headingDeg: number; headingToleranceDeg: number; maxSpeedOnArrival: number };
+
+export interface LevelConfig {
+  id: string;
+  /** Sıralama numarası (kariyer 1..100). */
+  order: number;
+  title: { tr: string; en: string };
+  mapId: string;
+  shipIds: ShipId[];
+  spawn: { x: number; y: number; headingDeg: number; engineOrder: EngineOrder };
+  goal: GoalConfig;
+  weatherTimeline: WeatherKeyframe[];
+  currents: CurrentField[];
+  /** Faz 4'te doldurulacak COLREG senaryo kimliği; yoksa null. */
+  trafficScenario: string | null;
+  timeTarget: { parSec: number; goldSec: number; failAfterSec: number | null };
+  scoringProfile: { includesColreg: boolean };
+  tutorialHints: { atSec: number; textKey: string }[];
+}
+
+export type AssistantMode = 'off' | 'basic' | 'full';
+
+export interface PlayerSettings {
+  language: 'tr' | 'en';
+  tilt: { neutralDeg: number; sensitivity: number; deadZoneDeg: number; calibrated: boolean };
+  volumes: { music: number; sfx: number; ambient: number; assistant: number };
+  vibration: boolean;
+  largeText: boolean;
+  colorBlindShapes: boolean;
+  assistantMode: AssistantMode;
+}
+
+export interface SyncEvent {
+  /** Idempotency anahtarı — aynı eventId sunucuda ikinci kez işlenmez (şartname §14). */
+  eventId: string;
+  type: 'level_complete' | 'reward_granted' | 'purchase' | 'settings_changed';
+  createdAt: string;
+  gameVersion: string;
+  payload: Record<string, unknown>;
+}
+
+export interface SaveGame {
+  schemaVersion: number;
+  playerId: string;
+  /** Her yerel değişiklikte +1; çakışma çözümünde kullanılır. */
+  localRevision: number;
+  completedLevels: string[];
+  stars: Record<string, 0 | 1 | 2 | 3>;
+  bestScores: Record<string, number>;
+  currencies: { coins: number };
+  unlockedShips: ShipId[];
+  upgrades: Partial<Record<ShipId, Partial<Record<UpgradeKind, number>>>>;
+  xp: number;
+  achievements: string[];
+  settings: PlayerSettings;
+  pendingSyncEvents: SyncEvent[];
+}
+
+export type EventType =
+  | 'session_start'
+  | 'level_start'
+  | 'collision'
+  | 'grounding'
+  | 'damage'
+  | 'system_failure'
+  | 'colreg_warning'
+  | 'colreg_violation'
+  | 'goal_reached'
+  | 'level_failed'
+  | 'level_complete';
+
+export interface EventLogEntry {
+  eventId: string;
+  sessionId: string;
+  /** Simülasyon zamanı (saniye) — deterministik tekrar (replay) için gerçek saat yerine. */
+  timestamp: number;
+  type: EventType;
+  entityIds: string[];
+  position: Vec2;
+  details: Record<string, unknown>;
+}

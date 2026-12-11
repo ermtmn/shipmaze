@@ -1,0 +1,117 @@
+import type { PlayerSettings, SaveGame } from '../types';
+import { validateSave } from '../validate';
+
+/**
+ * Yerel kayıt: oluşturma, sürüm göçü (migration) ve doğrulama (şartname §14, §18).
+ *
+ * Kural: her şema değişikliğinde
+ *   1) SAVE_SCHEMA_VERSION bir artırılır,
+ *   2) MIGRATIONS'a (eski → yeni) bir adım eklenir,
+ *   3) tests/save.test.ts'ye eski sürüm örneği (fixture) eklenir.
+ */
+export const SAVE_SCHEMA_VERSION = 1;
+
+export const DEFAULT_SETTINGS: PlayerSettings = {
+  language: 'tr',
+  tilt: { neutralDeg: 0, sensitivity: 1.5, deadZoneDeg: 2, calibrated: false },
+  volumes: { music: 0.7, sfx: 0.8, ambient: 0.6, assistant: 0.9 },
+  vibration: true,
+  largeText: false,
+  colorBlindShapes: false,
+  assistantMode: 'basic',
+};
+
+export function createNewSave(playerId: string): SaveGame {
+  return {
+    schemaVersion: SAVE_SCHEMA_VERSION,
+    playerId,
+    localRevision: 0,
+    completedLevels: [],
+    stars: {},
+    bestScores: {},
+    currencies: { coins: 0 },
+    unlockedShips: ['motorboat'],
+    upgrades: {},
+    xp: 0,
+    achievements: [],
+    settings: structuredClone(DEFAULT_SETTINGS),
+    pendingSyncEvents: [],
+  };
+}
+
+type AnySave = Record<string, unknown>;
+
+/**
+ * Sürüm 0: schemaVersion alanı olmayan erken prototip kaydı
+ * ({ playerId, completedLevels, coins }). Bu kayıtlar sürüm 1'e yükseltilir.
+ */
+const MIGRATIONS: Record<number, (s: AnySave) => AnySave> = {
+  0: (s) => {
+    const base = createNewSave(typeof s.playerId === 'string' && s.playerId ? s.playerId : 'local-player');
+    const completed = Array.isArray(s.completedLevels) ? s.completedLevels.filter((x): x is string => typeof x === 'string') : [];
+    const coins = typeof s.coins === 'number' && s.coins >= 0 ? Math.floor(s.coins) : 0;
+    return { ...base, completedLevels: [...new Set(completed)], currencies: { coins } } as unknown as AnySave;
+  },
+};
+
+export class SaveMigrationError extends Error {}
+
+/** Ham veriyi güncel sürüme yükseltir ve doğrular. Bozuk/gelecek sürüm kayıtları hata fırlatır. */
+export function migrateSave(raw: unknown): SaveGame {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    throw new SaveMigrationError('Kayıt bir nesne değil');
+  }
+  let save = raw as AnySave;
+  let version = typeof save.schemaVersion === 'number' ? save.schemaVersion : 0;
+
+  if (!Number.isInteger(version) || version < 0) throw new SaveMigrationError(`Geçersiz schemaVersion: ${String(save.schemaVersion)}`);
+  if (version > SAVE_SCHEMA_VERSION) {
+    throw new SaveMigrationError(`Kayıt daha yeni bir oyun sürümünden (v${version}); bu sürüm v${SAVE_SCHEMA_VERSION} okuyabilir`);
+  }
+  while (version < SAVE_SCHEMA_VERSION) {
+    const step = MIGRATIONS[version];
+    if (!step) throw new SaveMigrationError(`v${version} → v${version + 1} göç adımı tanımlı değil`);
+    save = step(save);
+    version += 1;
+  }
+  const result = validateSave(save);
+  if (!result.ok) throw new SaveMigrationError(`Kayıt doğrulanamadı: ${result.errors.join('; ')}`);
+  return result.value!;
+}
+
+/** localStorage benzeri depolama — testlerde bellek içi sürüm verilir. */
+export interface KeyValueStore {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+export const SAVE_KEY = 'shipmaze.save';
+
+export function loadSave(store: KeyValueStore, newPlayerId: () => string): { save: SaveGame; recovered: boolean; error?: string } {
+  let text: string | null = null;
+  try {
+    text = store.getItem(SAVE_KEY);
+  } catch {
+    /* depolama erişilemez (gizli mod vb.) */
+  }
+  if (!text) return { save: createNewSave(newPlayerId()), recovered: false };
+  try {
+    return { save: migrateSave(JSON.parse(text)), recovered: false };
+  } catch (e) {
+    // Bozuk kayıt sessizce silinmez: yedeği saklanır ve kullanıcıya bildirilir.
+    try {
+      store.setItem(`${SAVE_KEY}.corrupt.${Date.now()}`, text);
+    } catch {
+      /* yok say */
+    }
+    return { save: createNewSave(newPlayerId()), recovered: true, error: (e as Error).message };
+  }
+}
+
+export function writeSave(store: KeyValueStore, save: SaveGame): SaveGame {
+  const next: SaveGame = { ...save, localRevision: save.localRevision + 1 };
+  const check = validateSave(next);
+  if (!check.ok) throw new SaveMigrationError(`Geçersiz kayıt yazılamaz: ${check.errors.join('; ')}`);
+  store.setItem(SAVE_KEY, JSON.stringify(next));
+  return next;
+}

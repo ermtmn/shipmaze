@@ -1,0 +1,26 @@
+{
+  "id": "motorboat",
+  "displayName": { "tr": "Motorlu Tekne", "en": "Motorboat" },
+  "dimensions": { "length": 8, "beam": 2.8 },
+  "draft": 0.7,
+  "massClass": "light",
+  "movement": {
+    "maxSpeed": 11,
+    "acceleration": 1.6,
+    "deceleration": 1.4,
+    "engineOrderRatios": { "stop": 0, "dead_slow": 0.15, "slow": 0.35, "half": 0.6, "full": 1 }
+  },
+  "rudder": { "limitDeg": 35, "rateDegSec": 70, "yawGain": 1.2, "yawDamping": 2.0 },
+  "resistance": { "windArea": 0.55, "currentFactor": 0.9 },
+  "hpByZone": { "bow": 100, "stern": 80, "port": 90, "starboard": 90 },
+  "floodRateByZone": { "bow": 1.2, "stern": 1.0, "port": 1.1, "starboard": 1.1 },
+  "systems": { "engineHP": 60, "rudderHP": 50 },
+  "cargoType": "none",
+  "unlockRule": { "type": "default" },
+  "upgrades": [
+    { "kind": "engine", "levels": [ { "cost": 200, "multiplier": 1.03 }, { "cost": 500, "multiplier": 1.06 }, { "cost": 1000, "multiplier": 1.1 } ] },
+    { "kind": "rudder", "levels": [ { "cost": 200, "multiplier": 1.03 }, { "cost": 500, "multiplier": 1.06 } ] },
+    { "kind": "hull", "levels": [ { "cost": 250, "multiplier": 1.05 }, { "cost": 600, "multiplier": 1.1 } ] },
+    { "kind": "maintenance", "levels": [ { "cost": 150, "multiplier": 1.05 } ] }
+  ]
+}
