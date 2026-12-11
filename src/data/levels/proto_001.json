@@ -1,13 +1,13 @@
 {
   "id": "proto_001",
   "order": 1,
-  "title": { "tr": "İlk Seyir: Koydan Çıkış", "en": "First Passage: Leaving the Cove" },
-  "mapId": "map_proto_cove",
+  "title": { "tr": "Koydan Çıkış", "en": "Leaving the Cove" },
+  "mapId": "map_cove",
   "shipIds": ["motorboat"],
-  "spawn": { "x": 120, "y": 520, "headingDeg": 0, "engineOrder": "stop" },
-  "goal": { "type": "reach_zone", "zone": { "x": 380, "y": 80, "radius": 40 } },
+  "spawn": { "x": 86, "y": 238, "headingDeg": 0, "engineOrder": "stop" },
+  "goal": { "type": "reach_zone", "zone": { "x": 80, "y": 12, "radius": 14 } },
   "weatherTimeline": [
-    { "atSec": 0, "type": "clear", "intensity": 0, "direction": 315, "windSpeed": 3, "transitionDuration": 0, "visibilityMeters": 10000, "waveState": "calm" }
+    { "atSec": 0, "type": "clear", "intensity": 0, "direction": 315, "windSpeed": 2, "transitionDuration": 0, "visibilityMeters": 10000, "waveState": "calm" }
   ],
   "currents": [],
   "trafficScenario": null,
@@ -15,6 +15,8 @@
   "scoringProfile": { "includesColreg": false },
   "tutorialHints": [
     { "atSec": 0, "textKey": "hint.engine_lever" },
-    { "atSec": 5, "textKey": "hint.tilt_to_steer" }
+    { "atSec": 6, "textKey": "hint.tilt_to_steer" },
+    { "atSec": 18, "textKey": "hint.avoid_rock" },
+    { "atSec": 32, "textKey": "hint.buoys" }
   ]
 }

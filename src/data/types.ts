@@ -125,6 +125,43 @@ export interface LevelConfig {
   tutorialHints: { atSec: number; textKey: string }[];
 }
 
+export type MapAreaKind = 'land' | 'pier' | 'rock' | 'shoal';
+
+/**
+ * Harita alanı (metre cinsinden poligon).
+ *  - land: kara; kıyıya yaklaştıkça derinlik shoreSlope ile azalır.
+ *  - pier: iskele/mendirek; dikey duvar, yanı derin, sert çarpışma.
+ *  - rock: kayalık; dik kenarlı, sert çarpışma.
+ *  - shoal: sığlık; içinde sabit `depth`, kenarda yumuşak geçiş.
+ */
+export interface MapArea {
+  kind: MapAreaKind;
+  points: [number, number][];
+  /** Yalnızca shoal için: metre. */
+  depth?: number;
+}
+
+export type BuoyType = 'port' | 'starboard' | 'safe_water' | 'isolated_danger' | 'north' | 'south' | 'east' | 'west';
+
+export interface Buoy {
+  x: number;
+  y: number;
+  type: BuoyType;
+}
+
+/** Gerçek coğrafyadan esinlenen özgün harita; navigasyon amaçlı değildir (şartname §7). */
+export interface MapConfig {
+  id: string;
+  name: { tr: string; en: string };
+  size: { w: number; h: number };
+  /** Açık sudaki derinlik (m). */
+  waterDepth: number;
+  /** Kıyıdan uzaklaştıkça metre başına derinlik artışı (m/m). */
+  shoreSlope: number;
+  areas: MapArea[];
+  buoys: Buoy[];
+}
+
 export type AssistantMode = 'off' | 'basic' | 'full';
 
 export interface PlayerSettings {

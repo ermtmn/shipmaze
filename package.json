@@ -1,6 +1,6 @@
 {
   "name": "shipmaze",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Captain's Challenge: ShipMaze — 2D deniz seyir, labirent ve manevra oyunu (tarayıcı prototipi)",
   "scripts": {
     "dev": "vite --host",
@@ -10,7 +10,7 @@
     "test:watch": "vitest",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "validate": "vitest run tests/content.test.ts",
+    "validate": "vitest run tests/content.test.ts tests/mission.test.ts",
     "check": "npm run lint && npm run typecheck && npm test && npm run build"
   },
   "repository": {

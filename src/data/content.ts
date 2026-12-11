@@ -1,48 +1,63 @@
-import type { LevelConfig, ShipConfig } from './types';
-import { validateLevel, validateShip } from './validate';
+import type { LevelConfig, MapConfig, ShipConfig } from './types';
+import { validateLevel, validateMap, validateShip } from './validate';
+import { WorldMap } from '../world/map';
+import { checkReachability, SAFETY_MARGIN } from '../world/reachability';
 
 /**
- * Oyun içeriğini (gemiler, seviyeler) yükler ve doğrular.
+ * Oyun içeriğini (gemiler, haritalar, seviyeler) yükler ve doğrular.
  * Hem çalışma anında hem de `npm run validate` testinde aynı kod kullanılır (şartname §7, T11).
+ * Geçilebilirlik (BFS) kontrolü pahalıdır; yalnızca testte/araçlarda `deep: true` ile çalışır.
  */
 
 const shipModules = import.meta.glob('./ships/*.json', { eager: true, import: 'default' });
+const mapModules = import.meta.glob('./maps/*.json', { eager: true, import: 'default' });
 const levelModules = import.meta.glob('./levels/*.json', { eager: true, import: 'default' });
 
 export interface ContentReport {
   ships: ShipConfig[];
+  maps: MapConfig[];
   levels: LevelConfig[];
   errors: string[];
+}
+
+export interface RawContent {
+  ships: Record<string, unknown>;
+  maps?: Record<string, unknown>;
+  levels: Record<string, unknown>;
 }
 
 function fileId(path: string): string {
   return path.split('/').pop()!.replace(/\.json$/, '');
 }
 
+function collect<T extends { id: string }>(
+  label: string,
+  raw: Record<string, unknown>,
+  validate: (d: unknown) => { ok: boolean; value?: T; errors: string[] },
+  errors: string[],
+): T[] {
+  const out: T[] = [];
+  for (const [path, data] of Object.entries(raw)) {
+    const r = validate(data);
+    if (!r.ok) errors.push(...r.errors.map((e) => `[${label} ${path}] ${e}`));
+    else if (r.value!.id !== fileId(path)) errors.push(`[${label} ${path}] dosya adı id ile aynı olmalı (${r.value!.id})`);
+    else out.push(r.value!);
+  }
+  return out;
+}
+
 /** Saf fonksiyon: verilen ham veriyi doğrular; testler kendi verisiyle çağırabilir. */
-export function checkContent(rawShips: Record<string, unknown>, rawLevels: Record<string, unknown>): ContentReport {
+export function checkContent(raw: RawContent, opts: { deep?: boolean } = {}): ContentReport {
   const errors: string[] = [];
-  const ships: ShipConfig[] = [];
-  const levels: LevelConfig[] = [];
+  const ships = collect('ship', raw.ships, validateShip, errors);
+  const maps = collect('map', raw.maps ?? {}, validateMap, errors);
+  const levels = collect('level', raw.levels, validateLevel, errors);
 
-  for (const [path, raw] of Object.entries(rawShips)) {
-    const r = validateShip(raw);
-    if (!r.ok) errors.push(...r.errors.map((e) => `[ship ${path}] ${e}`));
-    else if (r.value!.id !== fileId(path)) errors.push(`[ship ${path}] dosya adı id ile aynı olmalı (${r.value!.id})`);
-    else ships.push(r.value!);
-  }
-
-  for (const [path, raw] of Object.entries(rawLevels)) {
-    const r = validateLevel(raw);
-    if (!r.ok) errors.push(...r.errors.map((e) => `[level ${path}] ${e}`));
-    else if (r.value!.id !== fileId(path)) errors.push(`[level ${path}] dosya adı id ile aynı olmalı (${r.value!.id})`);
-    else levels.push(r.value!);
-  }
-
-  // Çapraz kontroller
-  const shipIds = new Set(ships.map((s) => s.id));
+  const shipById = new Map(ships.map((s) => [s.id, s]));
+  const worldById = new Map(maps.map((m) => [m.id, new WorldMap(m)]));
   const levelIds = new Set<string>();
   const orders = new Map<string, string>();
+
   for (const lv of levels) {
     if (levelIds.has(lv.id)) errors.push(`[level ${lv.id}] tekrar eden id`);
     levelIds.add(lv.id);
@@ -51,7 +66,7 @@ export function checkContent(rawShips: Record<string, unknown>, rawLevels: Recor
     if (orders.has(orderKey)) errors.push(`[level ${lv.id}] order ${lv.order} zaten ${orders.get(orderKey)} tarafından kullanılıyor`);
     orders.set(orderKey, lv.id);
     for (const sid of lv.shipIds) {
-      if (!shipIds.has(sid)) errors.push(`[level ${lv.id}] tanımsız gemi: ${sid}`);
+      if (!shipById.has(sid)) errors.push(`[level ${lv.id}] tanımsız gemi: ${sid}`);
     }
     if (lv.timeTarget.goldSec > lv.timeTarget.parSec) errors.push(`[level ${lv.id}] goldSec, parSec'ten büyük olamaz`);
     if (lv.timeTarget.failAfterSec !== null && lv.timeTarget.failAfterSec < lv.timeTarget.parSec) {
@@ -60,7 +75,31 @@ export function checkContent(rawShips: Record<string, unknown>, rawLevels: Recor
     const times = lv.weatherTimeline.map((w) => w.atSec);
     if (times[0] !== 0) errors.push(`[level ${lv.id}] weatherTimeline 0. saniyeden başlamalı`);
     if (times.some((t, i) => i > 0 && t <= times[i - 1]!)) errors.push(`[level ${lv.id}] weatherTimeline zamanları artan sırada olmalı`);
+
+    if (raw.maps === undefined) continue; // eski testler harita vermeden çağırabilir
+    const world = worldById.get(lv.mapId);
+    if (!world) {
+      errors.push(`[level ${lv.id}] tanımsız harita: ${lv.mapId}`);
+      continue;
+    }
+    if (!world.isInBounds(lv.spawn) || !world.isInBounds(lv.goal.zone)) {
+      errors.push(`[level ${lv.id}] başlangıç veya hedef harita dışında`);
+      continue;
+    }
+    for (const sid of lv.shipIds) {
+      const ship = shipById.get(sid);
+      if (!ship) continue;
+      const depth = world.depthAt(lv.spawn.x, lv.spawn.y);
+      if (depth < ship.draft + SAFETY_MARGIN) errors.push(`[level ${lv.id}] ${sid} başlangıçta sığ suda (derinlik ${depth.toFixed(2)} m)`);
+      if (opts.deep) {
+        const r = checkReachability(lv, world, ship);
+        if (!r.spawnOk) errors.push(`[level ${lv.id}] ${sid}: başlangıç hücresi güvenli değil`);
+        else if (!r.goalOk) errors.push(`[level ${lv.id}] ${sid}: hedef bölgesinde güvenli su yok`);
+        else if (!r.reachable) errors.push(`[level ${lv.id}] ${sid}: başlangıçtan hedefe güvenli rota yok`);
+      }
+    }
   }
+
   for (const s of ships) {
     if (s.unlockRule.type === 'level' && !levelIds.has(s.unlockRule.levelId)) {
       errors.push(`[ship ${s.id}] unlockRule tanımsız seviyeye bağlı: ${s.unlockRule.levelId}`);
@@ -73,9 +112,9 @@ export function checkContent(rawShips: Record<string, unknown>, rawLevels: Recor
 
   ships.sort((a, b) => a.id.localeCompare(b.id));
   levels.sort((a, b) => a.order - b.order);
-  return { ships, levels, errors };
+  return { ships, maps, levels, errors };
 }
 
-export function loadContent(): ContentReport {
-  return checkContent(shipModules, levelModules);
+export function loadContent(opts: { deep?: boolean } = {}): ContentReport {
+  return checkContent({ ships: shipModules, maps: mapModules, levels: levelModules }, opts);
 }

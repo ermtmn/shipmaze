@@ -1,0 +1,161 @@
+{
+  "$id": "map.schema.json",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "MapConfig",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "name",
+    "size",
+    "waterDepth",
+    "shoreSlope",
+    "areas",
+    "buoys"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^map_[a-z0-9_]+$"
+    },
+    "name": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tr",
+        "en"
+      ],
+      "properties": {
+        "tr": {
+          "type": "string",
+          "minLength": 1
+        },
+        "en": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "size": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "w",
+        "h"
+      ],
+      "properties": {
+        "w": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 50000
+        },
+        "h": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 50000
+        }
+      }
+    },
+    "waterDepth": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 200
+    },
+    "shoreSlope": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 5
+    },
+    "areas": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "points"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "land",
+              "pier",
+              "rock",
+              "shoal"
+            ]
+          },
+          "points": {
+            "type": "array",
+            "minItems": 3,
+            "items": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "number"
+              }
+            }
+          },
+          "depth": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        },
+        "if": {
+          "properties": {
+            "kind": {
+              "const": "shoal"
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "depth": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "depth"
+          ]
+        },
+        "else": {
+          "properties": {
+            "depth": false
+          }
+        }
+      }
+    },
+    "buoys": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "x",
+          "y",
+          "type"
+        ],
+        "properties": {
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          },
+          "type": {
+            "enum": [
+              "port",
+              "starboard",
+              "safe_water",
+              "isolated_danger",
+              "north",
+              "south",
+              "east",
+              "west"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

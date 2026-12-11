@@ -1,0 +1,21 @@
+{
+  "id": "proto_002",
+  "order": 2,
+  "title": { "tr": "Kayalık Geçit", "en": "Rocky Strait" },
+  "mapId": "map_strait",
+  "shipIds": ["motorboat"],
+  "spawn": { "x": 350, "y": 1040, "headingDeg": 0, "engineOrder": "stop" },
+  "goal": { "type": "reach_zone", "zone": { "x": 350, "y": 70, "radius": 30 } },
+  "weatherTimeline": [
+    { "atSec": 0, "type": "clear", "intensity": 0.2, "direction": 270, "windSpeed": 5, "transitionDuration": 0, "visibilityMeters": 10000, "waveState": "slight" }
+  ],
+  "currents": [],
+  "trafficScenario": null,
+  "timeTarget": { "parSec": 150, "goldSec": 110, "failAfterSec": null },
+  "scoringProfile": { "includesColreg": false },
+  "tutorialHints": [
+    { "atSec": 0, "textKey": "hint.minimap" },
+    { "atSec": 12, "textKey": "hint.shoal" },
+    { "atSec": 40, "textKey": "hint.stopping_distance" }
+  ]
+}

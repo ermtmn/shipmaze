@@ -16,8 +16,9 @@ Hedef platform iOS ve Android'dir. Bu depo önce **tarayıcı prototipini** içe
 | Faz | Kapsam | Durum |
 |---|---|---|
 | 0 | İskelet, veri şemaları, testler, CI | ✅ |
-| 1 | Tarayıcı oynanabilir prototip (eğim, makine, fizik, harita, kamera) | ⏳ sıradaki |
-| 2-7 | Dikey kesit → mobil motor → denizcilik sistemleri → içerik → online → yayın | ⬜ |
+| 1 | Tarayıcı oynanabilir prototip: eğimle dümen, makine telgrafı, fizik, 3 harita/görev, hibrit kamera | ✅ kod + testler · ⏳ gerçek cihaz testi ([docs/cihaz-testi.md](docs/cihaz-testi.md)) |
+| 2 | Dikey kesit: 3 gemi, hasar/su alma, hava görselleri, ses, puan/yıldız, kayıt | ⬜ sıradaki |
+| 3-7 | Mobil motor → denizcilik sistemleri → içerik → online → yayın | ⬜ |
 
 ## Kurulum
 
@@ -48,24 +49,30 @@ Telefon eğim sensörü yalnızca HTTPS sayfalarda açılır. En kolay yol:
 
 1. GitHub'da **Settings → Pages → Source: GitHub Actions** seçeneğini bir kez açın.
 2. `main` dalına her gönderimde prototip otomatik yayınlanır: https://ermtmn.github.io/shipmaze/
-3. iPhone'da Safari, Android'de Chrome ile açın. iPhone, eğim için bir dokunuşla izin ister.
+3. iPhone'da Safari, Android'de Chrome ile açın. **Oyna**'ya dokununca iPhone hareket sensörü izni ister.
+4. Kontrol listesi: [docs/cihaz-testi.md](docs/cihaz-testi.md)
+
+Bilgisayarda denemek için geliştirici modu: `?dev=1` (sensör yoksa klavye: ← → dümen, ↑ ↓ / 1–5 makine). Bu mod oyunculara sunulmaz.
 
 ## Klasör yapısı
 
 ```
 src/
-  core/       sabit zaman adımı, sürüm, ortak matematik
-  input/      eğim izni, kalibrasyon, filtre; makine telgrafı
-  world/      harita, derinlik, çarpışma
-  ships/      gemi fiziği ve hasar
-  rules/      görev, puan, COLREG, ekonomi
-  ui/         HUD, menüler, stil
+  main.ts     ekran akışı (açılış, izin, kalibrasyon, bölümler, brifing, sonuç)
+  game.ts     bölüm oturumu: döngü + giriş + çizim + HUD
+  core/       sabit zaman adımı (loop.ts), matematik, sürüm
+  input/      eğim → dümen (tilt.ts), sensör izni (sensor.ts), geliştirici klavyesi
+  world/      harita derinlik/çarpışma (map.ts), geçilebilirlik doğrulayıcı (reachability.ts)
+  ships/      gemi fiziği ve gövde noktaları (physics.ts)
+  rules/      görev kuralları (mission.ts), hava/akıntı (weather.ts)
+  ui/         Canvas çizimi, hibrit kamera, HUD, metinler, stil
   audio/      müzik ve efektler
   services/   bulut, sıralama, reklam, satın alma (simülasyondan ayrı)
   data/
     types.ts      veri sözleşmeleri (TypeScript)
     schemas/      JSON Schema dosyaları
     ships/        gemi JSON'ları (dosya adı = id)
+    maps/         harita JSON'ları: kara/iskele/kaya/sığlık poligonları, şamandıralar
     levels/       seviye JSON'ları (dosya adı = id)
     save/         yerel kayıt, sürüm göçü
     validate.ts   şema doğrulama (Ajv)
@@ -79,7 +86,8 @@ docs/         şartname, gereksinimler, riskler
 
 - **Gemi:** `src/data/ships/<id>.json`. Alanlar `schemas/ship.schema.json` ile aynı olmalı.
 - **Seviye:** `src/data/levels/<id>.json`. `order` numarası her modda tekil olmalı.
-- Ardından `npm run validate` çalıştırın. Hatalar dosya adı ve alan yoluyla listelenir.
+- **Harita:** `src/data/maps/<id>.json`. Koordinatlar metre; +x doğu, +y güney. `land` kıyısı eğimli (shoreSlope), `pier` ve `rock` dik kenarlı, `shoal` sabit derinlikli.
+- Ardından `npm run validate` çalıştırın. Şema, çapraz kontroller ve **her gemi için başlangıçtan hedefe güvenli rota** (BFS) doğrulanır. Hatalar dosya adı ve alan yoluyla listelenir.
 
 ## Kayıt sürümleri
 

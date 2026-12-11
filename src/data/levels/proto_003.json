@@ -1,0 +1,23 @@
+{
+  "id": "proto_003",
+  "order": 3,
+  "title": { "tr": "Limana Yanaşma", "en": "Harbour Approach" },
+  "mapId": "map_harbor",
+  "shipIds": ["motorboat"],
+  "spawn": { "x": 250, "y": 760, "headingDeg": 0, "engineOrder": "stop" },
+  "goal": { "type": "dock", "zone": { "x": 370, "y": 200, "radius": 10 }, "headingDeg": 0, "headingToleranceDeg": 30, "maxSpeedOnArrival": 1.8 },
+  "weatherTimeline": [
+    { "atSec": 0, "type": "strong_wind", "intensity": 0.4, "direction": 300, "windSpeed": 8, "transitionDuration": 0, "visibilityMeters": 8000, "waveState": "moderate" }
+  ],
+  "currents": [
+    { "direction": 90, "speed": 0.5, "area": { "x": 0, "y": 300, "w": 600, "h": 500 } }
+  ],
+  "trafficScenario": null,
+  "timeTarget": { "parSec": 120, "goldSec": 80, "failAfterSec": 300 },
+  "scoringProfile": { "includesColreg": false },
+  "tutorialHints": [
+    { "atSec": 0, "textKey": "hint.current" },
+    { "atSec": 15, "textKey": "hint.harbor_entrance" },
+    { "atSec": 45, "textKey": "hint.dock_slow" }
+  ]
+}

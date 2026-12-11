@@ -4,7 +4,8 @@ import shipSchema from './schemas/ship.schema.json';
 import levelSchema from './schemas/level.schema.json';
 import saveSchema from './schemas/save.schema.json';
 import eventSchema from './schemas/event.schema.json';
-import type { EventLogEntry, LevelConfig, SaveGame, ShipConfig } from './types';
+import mapSchema from './schemas/map.schema.json';
+import type { EventLogEntry, LevelConfig, MapConfig, SaveGame, ShipConfig } from './types';
 
 const ajv = new Ajv({ allErrors: true, strict: true, allowUnionTypes: true });
 addFormats(ajv);
@@ -14,6 +15,7 @@ const validators = {
   level: ajv.compile<LevelConfig>(levelSchema),
   save: ajv.compile<SaveGame>(saveSchema),
   event: ajv.compile<EventLogEntry>(eventSchema),
+  map: ajv.compile<MapConfig>(mapSchema),
 };
 
 export type SchemaName = keyof typeof validators;
@@ -37,3 +39,4 @@ export const validateShip = (d: unknown) => run(validators.ship, d);
 export const validateLevel = (d: unknown) => run(validators.level, d);
 export const validateSave = (d: unknown) => run(validators.save, d);
 export const validateEvent = (d: unknown) => run(validators.event, d);
+export const validateMap = (d: unknown) => run(validators.map, d);
