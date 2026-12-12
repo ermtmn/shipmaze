@@ -32,7 +32,7 @@ html, body {
 
 #app { position: fixed; inset: 0; min-width: 320px; }
 #game { position: absolute; inset: 0; }
-.game-canvas { position: absolute; inset: 0; display: block; }
+.game-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
 /* ---------- Ekranlar ---------- */
 #overlay {
