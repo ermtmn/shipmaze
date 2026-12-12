@@ -1,0 +1,83 @@
+import * as THREE from 'three';
+import type { ShipConfig } from '../data/types';
+import { buildShipModel } from './ships3d';
+
+/** Gemi Hangarı önizlemesi: seçili gemi sakin suda yavaşça döner. Tek WebGL bağlamı, ekrandan çıkınca dispose. */
+export class HangarPreview {
+  private renderer: THREE.WebGLRenderer;
+  private scene = new THREE.Scene();
+  private camera = new THREE.PerspectiveCamera(32, 1, 0.5, 2000);
+  private model: THREE.Group | null = null;
+  private raf = 0;
+  private last = 0;
+  private angle = 0.6;
+  private size = 0;
+  private dragX: number | null = null;
+  private locked = false;
+
+  constructor(readonly canvas: HTMLCanvasElement) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.scene.add(new THREE.HemisphereLight('#cfe8ff', '#1d3a44', 1.1));
+    const sun = new THREE.DirectionalLight('#ffe2b0', 2.6);
+    sun.position.set(30, 50, 20);
+    this.scene.add(sun);
+    const water = new THREE.Mesh(
+      new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2),
+      new THREE.MeshStandardMaterial({ color: '#155a72', roughness: 0.25, metalness: 0.1, transparent: true, opacity: 0.92 }),
+    );
+    water.name = 'water';
+    this.scene.add(water);
+    // parmakla döndür
+    canvas.addEventListener('pointerdown', (e) => { this.dragX = e.clientX; canvas.setPointerCapture(e.pointerId); });
+    canvas.addEventListener('pointermove', (e) => {
+      if (this.dragX === null) return;
+      this.angle += (e.clientX - this.dragX) * 0.012;
+      this.dragX = e.clientX;
+    });
+    const up = () => { this.dragX = null; };
+    canvas.addEventListener('pointerup', up);
+    canvas.addEventListener('pointercancel', up);
+    this.raf = requestAnimationFrame(this.loop);
+  }
+
+  show(ship: ShipConfig, locked: boolean): void {
+    if (this.model) this.scene.remove(this.model);
+    this.model = buildShipModel(ship);
+    this.locked = locked;
+    this.scene.add(this.model);
+    const L = ship.dimensions.length;
+    this.size = L;
+    const water = this.scene.getObjectByName('water')!;
+    water.scale.setScalar(L * 0.9);
+    this.camera.position.set(0, L * 0.55, L * 1.75);
+    this.camera.lookAt(0, L * 0.05, 0);
+  }
+
+  private loop = (now: number): void => {
+    this.raf = requestAnimationFrame(this.loop);
+    const dt = Math.min(0.05, (now - (this.last || now)) / 1000);
+    this.last = now;
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
+    if (w && h && (this.canvas.width !== Math.round(w * this.renderer.getPixelRatio()) || this.canvas.height !== Math.round(h * this.renderer.getPixelRatio()))) {
+      this.renderer.setSize(w, h, false);
+      this.camera.aspect = w / h;
+      this.camera.updateProjectionMatrix();
+    }
+    if (this.dragX === null) this.angle += dt * 0.35;
+    if (this.model) {
+      const t = now / 1000;
+      this.model.rotation.set(Math.sin(t * 0.9) * 0.012 * (this.locked ? 0 : 1), this.angle, Math.sin(t * 1.3) * 0.035);
+      this.model.position.y = Math.sin(t * 1.1) * 0.03 * this.size * 0.1;
+    }
+    this.renderer.render(this.scene, this.camera);
+  };
+
+  dispose(): void {
+    cancelAnimationFrame(this.raf);
+    this.renderer.dispose();
+    this.renderer.forceContextLoss();
+  }
+}

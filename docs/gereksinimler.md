@@ -32,7 +32,7 @@ Durum: ✅ tamamlandı (test geçti) · 🟡 kısmen · ⬜ başlamadı.
 | REQ-024 | Sonsuz mod: seed tabanlı, çözülebilirlik doğrulaması | §7, §14 | P0 | 5 | T11 | ⬜ |
 | REQ-025 | Günlük görev: tarih+sürüm seed, çevrimiçi doğrulama | §7, §14 | P0 | 5-6 | Birim | ⬜ |
 | REQ-026 | Her seviyede en az bir ulaşılabilir rota; çözümsüz harita yayınlanmaz | §7 | P0 | 1, 5 | content.test.ts + otopilot | ✅ (BFS doğrulayıcı + gerçek fizikle otopilot bitirme testi) |
-| REQ-027 | Ekonomi: para, yükseltme, kilit; pay-to-win yok | §2, §13 | P0 | 5 | Şema testi | 🟡 (bölüm kilidi + gemi açılması ✅; para/yükseltme Faz 5) |
+| REQ-027 | Ekonomi: para, yükseltme, kilit; pay-to-win yok | §2, §13 | P0 | 5 | Şema testi | 🟡 (bölüm kilidi + gemi açılması ✅; Gemi Hangarı ekranı: 3D önizleme, özellikler, açılma koşulu ✅; para/yükseltme Faz 5) |
 | REQ-028 | XP ve 7 rütbe; seyir defteri, rozet, sertifika | §13 | P0 | 5 | Birim | 🟡 (xp/achievements kayıtta) |
 | REQ-029 | Offline kariyer ve sonsuz mod | §2, §14 | P0 | 2, 5 | T08 | 🟡 (yerel kayıt: tamamlanan, yıldız, en iyi puan, gemiler ✅) |
 | REQ-030 | Yerel kayıt: şema sürümü, migration, bozuk kayıt yedeği | §14, §18 | P0 | 0 | save.test.ts | ✅ |

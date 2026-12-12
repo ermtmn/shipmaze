@@ -17,6 +17,7 @@ Sonuçları her madde için ✅ / ❌ ve kısa not olarak buraya işle.
 | D8 | Gösterge yeri | Bölüm 1 başlangıcı | Dümen/hız göstergesi dümen ile telgraf arasında, tekneyi örtmüyor | | |
 | D9 | Uzaklaştırma | İki parmakla sonuna kadar uzaklaştır | Ekranın her yeri arazi/deniz; boş gökyüzü kenarı yok | | |
 | D10 | Hızlı başlangıç | Bölümler listesinde karta dokun | Ara ekran olmadan seyir başlar | | |
+| D11 | Gemi Hangarı | Ana menü → Gemi Hangarı, gemiler arasında geç, gemiyi parmakla döndür | 3D gemi döner; kilitli gemide hangi bölümle açıldığı yazar; geri dönünce takılma yok | | |
 | D7 | Deniz canlıları | Bölüm 2 veya 6'da 2–3 dk dolaş | Ara sıra yunus sürüsü ya da balina (püskürtme, kuyruk) | | |
 | K1 | Dikey ekran | Oyun sırasında telefonu yan çevir | "Lütfen telefonu dik tutun" uyarısı | | |
 | K2 | Güvenli alan | Çentikli/Dynamic Island'lı telefonda bak | Üst ve alt göstergeler kesilmiyor | | |

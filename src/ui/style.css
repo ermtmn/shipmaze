@@ -70,6 +70,17 @@ html, body {
 .gold { color: var(--gold); font-weight: 700; }
 .dev-note { color: var(--warn); font-size: 13px !important; text-align: center; }
 
+.hg-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.hg-tab { flex: 1 1 0; min-height: 40px; border-radius: 10px; border: 1px solid rgb(255 255 255 / .18); background: rgb(255 255 255 / .06); color: inherit; font: 700 13px/1.1 system-ui, sans-serif; padding: 6px; }
+.hg-tab.on { border-color: var(--gold); background: rgb(216 180 90 / .18); }
+.hg-tab.locked { opacity: .7; }
+.hg-view { width: 100%; height: 210px; display: block; border-radius: 14px; background: radial-gradient(ellipse at 50% 35%, #2b6f86, #0b2a3a 75%); touch-action: none; }
+.hg-name { margin: 2px 0 0; font-size: 20px; }
+.hg-dims { font-size: 13.5px; opacity: .9; }
+.hg-stats { display: flex; flex-direction: column; gap: 7px; }
+.hg-stat { display: grid; grid-template-columns: 112px minmax(0, 1fr) 58px; gap: 8px; align-items: center; font-size: 14px; }
+.hg-stat small { text-align: right; opacity: .75; }
+.hg-levels, .hg-note { font-size: 13px !important; }
 .level-list { display: flex; flex-direction: column; gap: 10px; }
 .level-card {
   display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 10px;

@@ -8,6 +8,7 @@ import { DevKeyboard } from './input/devKeyboard';
 import type { Mission } from './rules/mission';
 import { scoreMission } from './rules/scoring';
 import { GameSession } from './game';
+import { HangarPreview } from './ui/hangar3d';
 import { t } from './ui/i18n';
 import './ui/style.css';
 
@@ -63,7 +64,11 @@ function showToast(msg: string) {
   toastTimer = window.setTimeout(() => toast.classList.remove('show'), 2200);
 }
 
+let hangarPreview: HangarPreview | null = null;
+
 function show(html: string, cls = ''): HTMLElement {
+  hangarPreview?.dispose();
+  hangarPreview = null;
   overlay.className = `screen ${cls}`;
   overlay.innerHTML = `<div class="screen-card">${html}</div>`;
   overlay.hidden = false;
@@ -71,6 +76,8 @@ function show(html: string, cls = ''): HTMLElement {
   return overlay;
 }
 function hide() {
+  hangarPreview?.dispose();
+  hangarPreview = null;
   overlay.hidden = true;
   overlay.innerHTML = '';
 }
@@ -120,6 +127,7 @@ function homeScreen() {
      </svg>
      ${errors}${recovered}
      <button class="btn primary" data-act="play">${t('app.play')}</button>
+     <button class="btn" data-act="hangar">${t('app.hangar')}</button>
      <button class="btn" data-act="settings">${t('app.settings')}</button>
      ${DEV ? `<p class="dev-note">${t('app.devmode')}</p>` : ''}
      <p class="muted">v${GAME_VERSION} · ${t('app.disclaimer')}</p>`,
@@ -127,6 +135,55 @@ function homeScreen() {
   );
   on('play', levelSelect);
   on('settings', () => settingsScreen(homeScreen));
+  on('hangar', () => hangarScreen());
+}
+
+/** Gemi açılma koşulu, oyuncunun anlayacağı dille. */
+function unlockText(s: ShipConfig): string {
+  if (s.unlockRule.type === 'default') return t('hangar.unlock.default');
+  if (s.unlockRule.type === 'level') {
+    const lv = content.levels.find((l) => l.id === (s.unlockRule as { levelId: string }).levelId);
+    return t('hangar.unlock.level', { n: lv?.order ?? '?', title: lv?.title.tr ?? '' });
+  }
+  return t('hangar.unlock.other');
+}
+
+/** Gemi Hangarı (şartname §3/§13): gemiler, özellikleri ve nasıl açıldıkları. Kariyerde gemiyi bölüm belirler. */
+function hangarScreen(selectedId?: string) {
+  const ships = [...content.ships].sort((a, b) => a.dimensions.length - b.dimensions.length);
+  const sel = ships.find((s) => s.id === selectedId) ?? ships[0]!;
+  const max = (f: (s: ShipConfig) => number) => Math.max(...ships.map(f));
+  const hull = (s: ShipConfig) => s.hpByZone.bow + s.hpByZone.stern + s.hpByZone.port + s.hpByZone.starboard;
+  const stopDist = (s: ShipConfig) => (s.movement.maxSpeed * s.movement.maxSpeed) / (2 * s.movement.deceleration);
+  const agility = (s: ShipConfig) => s.rudder.rateDegSec * s.rudder.yawGain / Math.sqrt(s.dimensions.length);
+  const bar = (label: string, v: number, m: number, text: string) =>
+    `<div class="hg-stat"><span>${label}</span><span class="sl-bar"><b style="width:${Math.max(6, Math.round((v / m) * 100))}%"></b></span><small>${text}</small></div>`;
+  const open = shipUnlocked(sel);
+  const levels = content.levels.filter((l) => l.shipIds.includes(sel.id)).map((l) => `${l.order}. ${esc(l.title.tr)}`).join(' · ');
+  const tabs = ships
+    .map((s) => `<button class="hg-tab ${s.id === sel.id ? 'on' : ''} ${shipUnlocked(s) ? '' : 'locked'}" data-ship="${esc(s.id)}">${shipUnlocked(s) ? '' : '🔒 '}${esc(s.displayName.tr)}</button>`)
+    .join('');
+  show(
+    `<h2>${t('app.hangar')}</h2>
+     <div class="hg-tabs">${tabs}</div>
+     <canvas class="hg-view" aria-label="${esc(sel.displayName.tr)}"></canvas>
+     <h3 class="hg-name">${esc(sel.displayName.tr)} ${open ? '' : '<span class="hg-lock">🔒</span>'}</h3>
+     <p class="muted hg-unlock">${open ? t('hangar.owned') : esc(unlockText(sel))}</p>
+     <p class="hg-dims">${sel.dimensions.length} m × ${sel.dimensions.beam} m · ${t('hangar.draft')} ${sel.draft} m · ${t('hangar.max')} ${(sel.movement.maxSpeed / KNOT).toFixed(0)} kn</p>
+     <div class="hg-stats">
+       ${bar(t('hangar.speed'), sel.movement.maxSpeed, max((s) => s.movement.maxSpeed), `${(sel.movement.maxSpeed / KNOT).toFixed(0)} kn`)}
+       ${bar(t('hangar.agility'), agility(sel), max(agility), `${sel.rudder.rateDegSec}°/s`)}
+       ${bar(t('hangar.hull'), hull(sel), max(hull), `${hull(sel)} HP`)}
+       ${bar(t('hangar.stopping'), stopDist(sel), max(stopDist), `~${Math.round(stopDist(sel))} m`)}
+     </div>
+     <p class="muted hg-levels">${t('hangar.levels')}: ${levels || '—'}</p>
+     <p class="muted hg-note">${t('hangar.note')}</p>
+     <button class="btn ghost" data-act="home">←</button>`,
+  );
+  hangarPreview = new HangarPreview(overlay.querySelector<HTMLCanvasElement>('.hg-view')!);
+  hangarPreview.show(sel, !open);
+  overlay.querySelectorAll<HTMLElement>('[data-ship]').forEach((b) => b.addEventListener('click', () => hangarScreen(b.dataset.ship)));
+  on('home', homeScreen);
 }
 
 function settingsScreen(back: () => void) {
