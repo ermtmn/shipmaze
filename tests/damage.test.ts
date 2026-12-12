@@ -9,7 +9,7 @@ import { autopilotRun } from './helpers/autopilot';
 import motorboatJson from '../src/data/ships/motorboat.json';
 import ferryJson from '../src/data/ships/ferry.json';
 import fishingJson from '../src/data/ships/fishing.json';
-import l1 from '../src/data/levels/proto_001.json';
+import l1 from './fixtures/level_cove.json';
 import l3 from '../src/data/levels/proto_003.json';
 import cove from '../src/data/maps/map_cove.json';
 import harbor from '../src/data/maps/map_harbor.json';

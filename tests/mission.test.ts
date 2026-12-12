@@ -8,6 +8,8 @@ import { validateEvent } from '../src/data/validate';
 import { autopilotRun } from './helpers/autopilot';
 import motorboatJson from '../src/data/ships/motorboat.json';
 import l1 from '../src/data/levels/proto_001.json';
+import coveExit from '../src/data/maps/map_cove_exit.json';
+import l1fixture from './fixtures/level_cove.json';
 import l2 from '../src/data/levels/proto_002.json';
 import l3 from '../src/data/levels/proto_003.json';
 import cove from '../src/data/maps/map_cove.json';
@@ -22,7 +24,7 @@ import l6 from '../src/data/levels/proto_006.json';
 import archi from '../src/data/maps/map_archipelago.json';
 
 const boat = motorboatJson as ShipConfig;
-const lv1 = l1 as LevelConfig;
+const lv1 = l1fixture as LevelConfig;
 const lv2 = l2 as unknown as LevelConfig;
 const lv3 = l3 as LevelConfig;
 const covemap = cove as MapConfig;
@@ -176,7 +178,7 @@ describe('Hava ve akıntı', () => {
 
 describe('Bitirilebilirlik — 3 prototip görev gerçek fizik ve kurallarla tamamlanır', () => {
   const cases: [string, LevelConfig, MapConfig][] = [
-    ['proto_001 Koydan Çıkış', lv1, covemap],
+    ['proto_001 Koydan Çıkış', l1 as unknown as LevelConfig, coveExit as MapConfig],
     ['proto_002 Kayalık Geçit', lv2, strait as MapConfig],
     ['proto_003 Limana Yanaşma', lv3, harbor as MapConfig],
   ];

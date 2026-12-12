@@ -1,5 +1,5 @@
 import { angleDiff, bearing, clamp, dist, wrap360 } from '../core/math';
-import { ENGINE_ORDERS, type EngineOrder, type ShipConfig, type TrafficShip, type Vec2 } from '../data/types';
+import { ENGINE_ORDERS, type AheadOrder, type EngineOrder, type ShipConfig, type TrafficShip, type Vec2 } from '../data/types';
 import { CALM, createShipState, stepShip, type Environment, type ShipState } from '../ships/physics';
 import { assessRisk, classify, mustGiveWay, type Encounter, type Kin } from './colreg';
 
@@ -140,7 +140,7 @@ export class NpcShip {
       if (turning) desired = this.avoidHeading;
       // dönemiyorsa rotada yavaşla; yalnızca çatışma çok yakınsa dur (dar kanalı tıkamamak için)
       if (!turning) this.order = r.risk && r.dcpa < r.safe * 0.25 && r.tcpa < 20 ? 'stop' : 'dead_slow';
-      else if (r.risk && r.dcpa < r.safe * 0.5) this.order = ENGINE_ORDERS[Math.max(1, ENGINE_ORDERS.indexOf(this.baseOrder) - 1)]!;
+      else if (r.risk && r.dcpa < r.safe * 0.5) this.order = ENGINE_ORDERS[Math.max(1, ENGINE_ORDERS.indexOf(this.baseOrder as AheadOrder) - 1)]!;
       // risk geçtikten 6 s sonra rotaya dön
       if (t - this.lastRiskT > 6) {
         this.mode = 'route';

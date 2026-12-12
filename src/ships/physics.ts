@@ -1,5 +1,5 @@
 import { clamp, DEG, headingVec, wrap360 } from '../core/math';
-import type { EngineOrder, HullZone, ShipConfig, Vec2 } from '../data/types';
+import { ASTERN_POWER, type AheadOrder, type EngineOrder, type HullZone, type ShipConfig, type Vec2 } from '../data/types';
 
 /**
  * Yarı gerçekçi gemi hareketi (şartname §5). Tam hidrodinamik değil; amaç sezgisel ama
@@ -90,8 +90,14 @@ export function effectiveDraft(cfg: ShipConfig, s: ShipState): number {
   return cfg.draft * (1 + 0.35 * s.flood);
 }
 
+/** Kademenin işaretli oranı: ileri 0..1, geri −ASTERN_POWER..0. */
+export function orderRatio(cfg: ShipConfig, order: EngineOrder): number {
+  if (order.startsWith('astern_')) return -ASTERN_POWER * cfg.movement.engineOrderRatios[order.slice(7) as AheadOrder];
+  return cfg.movement.engineOrderRatios[order as AheadOrder];
+}
+
 export function engineTargetSpeed(cfg: ShipConfig, order: EngineOrder, engineEff = 1): number {
-  return cfg.movement.maxSpeed * cfg.movement.engineOrderRatios[order] * engineEff;
+  return cfg.movement.maxSpeed * orderRatio(cfg, order) * engineEff;
 }
 
 /** Bir sabit adım. `s` yerinde güncellenir (60 Hz'te çöp üretmemek için). */
@@ -109,11 +115,17 @@ export function stepShip(s: ShipState, cfg: ShipConfig, c: ShipControls, env: En
   // 2. İleri hız
   const engineSpeed = engineTargetSpeed(cfg, c.order, engineEff);
   const targetU = engineSpeed * (1 - RUDDER_DRAG * Math.abs(rudderN)) * (env.waveSpeedFactor ?? 1);
-  if (s.u < targetU) s.u = Math.min(targetU, s.u + cfg.movement.acceleration * Math.max(engineEff, 0.05) * dt);
-  else s.u = Math.max(targetU, s.u - cfg.movement.deceleration * dt);
+  // Makine değişimin yönünde itiyorsa ivme; ters yöndeki ilerlemeyi frenlerken (ör. ileri giderken TORNİSTAN) ivme + sürtünme;
+  // makine itmiyorsa yalnızca sürtünmeyle yavaşlama.
+  const diff = targetU - s.u;
+  const pushing = targetU !== 0 && Math.sign(diff) === Math.sign(targetU);
+  const braking = pushing && s.u !== 0 && Math.sign(s.u) !== Math.sign(targetU);
+  const rate = pushing ? cfg.movement.acceleration * Math.max(engineEff, 0.05) + (braking ? cfg.movement.deceleration : 0) : cfg.movement.deceleration;
+  s.u += Math.sign(diff) * Math.min(Math.abs(diff), rate * dt);
 
-  // 3. Dönüş
-  const flow = Math.max(Math.abs(s.u), PROP_WASH * engineSpeed);
+  // 3. Dönüş — geri yolda dümen ters ve zayıf etki eder (su kıçtan gelir); geri çalışan pervane dümene su vermez
+  const wash = PROP_WASH * Math.max(0, engineSpeed);
+  const flow = s.u >= 0 ? Math.max(s.u, wash) : wash - 0.45 * Math.abs(s.u);
   // (dümen sıkışsa bile gerçek açısıyla gemiyi döndürmeye devam eder)
   const yawAccel = (cfg.rudder.yawGain * rudderN * flow * TURN_K) / cfg.dimensions.length - cfg.rudder.yawDamping * s.r;
   s.r += (yawAccel + (env.waveYaw ?? 0)) * dt;

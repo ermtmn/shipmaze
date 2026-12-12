@@ -24,6 +24,10 @@ Sonuçları her madde için ✅ / ❌ ve kısa not olarak buraya işle.
 | D15 | Kamera | Oyunda sağdaki pusula düğmesine dokun; iki parmakla çevir; sıkıştırarak yaklaş | 180° döner; çapraz bakılır; daha yakın zoom | | |
 | D16 | Gece | 51. bölüm (geliştirici modunda haritadan seç) | Karanlık deniz, gemilerin kırmızı/yeşil/beyaz fenerleri, çakan şamandıralar | | |
 | D17 | Asistan | Ayarlar → Kaptan asistanı: Tam | Karşılaşmada CPA/TCPA ve rotadaki engel bilgisi | | |
+| D18 | Geri yol | Bölüm 1'de HALF ile ilerle, kolu sola ASTERN FULL'a çek | Gemi hızla durur, sonra geri gider; hız kırmızı yazılır; geri yolda dümen ters çalışır | | |
+| D19 | Kariyer haritası | Ana menüde haritayı yukarı kaydır | Adalar, kumsal, orman, kayalar, tekneler, fenerler; 51–70 gece bölgesi karanlık | | |
+| D20 | Sonsuz Deniz | Menüde 🌊 Sonsuz Deniz → bitir → Devam et | Her etap farklı harita, giderek zorlaşır; en iyi seri menüde görünür | | |
+| D21 | Günlük Görev | Menüde 📅 Günlük Görev; ertesi gün tekrar | Aynı gün hep aynı görev; ertesi gün yenisi | | |
 | D7 | Deniz canlıları | Bölüm 2 veya 6'da 2–3 dk dolaş | Ara sıra yunus sürüsü ya da balina (püskürtme, kuyruk) | | |
 | K1 | Dikey ekran | Oyun sırasında telefonu yan çevir | "Lütfen telefonu dik tutun" uyarısı | | |
 | K2 | Güvenli alan | Çentikli/Dynamic Island'lı telefonda bak | Üst ve alt göstergeler kesilmiyor | | |

@@ -17,8 +17,16 @@ export const SHIP_IDS: readonly ShipId[] = ['motorboat', 'fishing', 'ferry', 'ca
 export type HullZone = 'bow' | 'stern' | 'port' | 'starboard';
 export type MassClass = 'light' | 'medium' | 'heavy' | 'very_heavy';
 export type CargoType = 'none' | 'fish' | 'passengers_vehicles' | 'general' | 'containers' | 'liquid_bulk';
-export type EngineOrder = 'stop' | 'dead_slow' | 'slow' | 'half' | 'full';
-export const ENGINE_ORDERS: readonly EngineOrder[] = ['stop', 'dead_slow', 'slow', 'half', 'full'];
+/** İleri kademeler (gemi verisindeki oranlar bunlar için). */
+export type AheadOrder = 'stop' | 'dead_slow' | 'slow' | 'half' | 'full';
+/** Geri (tornistan) kademeler: güç ileri kademenin ASTERN_POWER katı, ters yönde. */
+export type AsternOrder = 'astern_dead_slow' | 'astern_slow' | 'astern_half' | 'astern_full';
+export type EngineOrder = AheadOrder | AsternOrder;
+export const ENGINE_ORDERS: readonly AheadOrder[] = ['stop', 'dead_slow', 'slow', 'half', 'full'];
+/** Tam geriden tam ileriye tüm kademeler (telgraf sırası). */
+export const ALL_ORDERS: readonly EngineOrder[] = ['astern_full', 'astern_half', 'astern_slow', 'astern_dead_slow', 'stop', 'dead_slow', 'slow', 'half', 'full'];
+/** Geri yolda pervane verimi ileriye göre düşüktür. */
+export const ASTERN_POWER = 0.55;
 
 export interface Vec2 {
   x: number;
@@ -41,7 +49,7 @@ export interface ShipConfig {
     /** m/s² (makine stop iken doğal yavaşlama + ters yol etkisi) */
     deceleration: number;
     /** Makine telgrafı kademesine göre maxSpeed oranı (0..1). */
-    engineOrderRatios: Record<EngineOrder, number>;
+    engineOrderRatios: Record<AheadOrder, number>;
   };
   rudder: {
     limitDeg: number;
@@ -207,6 +215,10 @@ export interface SaveGame {
   playerId: string;
   /** Oyuncunun seçtiği kaptan adı (sıralama listesinde görünecek; boş = henüz seçilmedi). */
   playerName: string;
+  /** Sonsuz Deniz rekorları (kayıt v4). */
+  endless: { bestStreak: number; bestScore: number; runs: number };
+  /** Günlük görev: son oynanan gün (YYYY-AA-GG) ve o günün en iyisi. */
+  daily: { date: string; best: number; stars: 0 | 1 | 2 | 3 };
   /** Her yerel değişiklikte +1; çakışma çözümünde kullanılır. */
   localRevision: number;
   completedLevels: string[];

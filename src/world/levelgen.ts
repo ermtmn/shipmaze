@@ -60,7 +60,8 @@ export function timeOfDayFor(n: number): TimeOfDay {
 type Scenario = 'basic' | 'head_on' | 'crossing' | 'overtaking' | 'multi' | 'expert';
 
 function scenarioFor(n: number): Scenario {
-  if (n <= 10) return 'basic';
+  // ilk bölümlerden itibaren yolda başka gemi olsun (sıkıcı olmasın): yetişme / karşılıklı geçiş dönüşümlü
+  if (n <= 10) return n % 2 ? 'overtaking' : 'head_on';
   if (n <= 20) return n % 4 === 0 ? 'basic' : 'head_on';
   if (n <= 30) return n % 3 === 0 ? 'head_on' : 'crossing';
   if (n <= 40) return n % 3 === 0 ? 'crossing' : 'overtaking';
@@ -139,8 +140,8 @@ interface Built {
 }
 
 /** Tek deneme: kanal haritası + görev. */
-function attempt(n: number, sub: number, ship: ShipConfig, catalog: Record<string, ShipConfig>): Built {
-  const r = rng(n * 1_000_003 + sub * 7_777);
+function attempt(n: number, sub: number, ship: ShipConfig, catalog: Record<string, ShipConfig>, seed = n * 1_000_003): Built {
+  const r = rng(seed + sub * 7_777);
   const L = ship.dimensions.length, B = ship.dimensions.beam;
   const cruise = ship.movement.maxSpeed * ship.movement.engineOrderRatios.half;
   const diff = Math.min(1, Math.max(0, (n - 7) / 90));
@@ -163,7 +164,8 @@ function attempt(n: number, sub: number, ship: ShipConfig, catalog: Record<strin
   const waterDepth = Math.round(Math.max(6, ship.draft * 1.6 + 3, ...npcPool.filter((s) => s.dimensions.length < hw0 * 1.4).map((s) => s.draft + 2)) * 10) / 10;
   const shoreSlope = Math.round((waterDepth / (hw0 * 0.38)) * 1000) / 1000;
   const spawnY = H - 40 - L * 0.8;
-  const goalY = 60 + L * 0.5;
+  // hedefin ötesinde büyük gemiye de durma/dönme payı kalsın
+  const goalY = 60 + L * 1.2;
   const areas: MapArea[] = [];
   const buoys: Buoy[] = [];
 
@@ -197,7 +199,7 @@ function attempt(n: number, sub: number, ship: ShipConfig, catalog: Record<strin
   shore(1);
 
   // engeller: kayalar ve sığlıklar kanal kenarına yakın, karşı tarafta geniş yol bırakır
-  const nObs = n <= 8 ? 1 : Math.min(9, 1 + Math.floor(diff * 8 + r() * 2));
+  const nObs = Math.min(10, 4 + Math.floor(diff * 7 + r() * 2));
   const span = spawnY - goalY - 2 * L - 80;
   for (let i = 0; i < nObs; i++) {
     const y = goalY + L + 40 + (span * (i + 0.5)) / nObs + (r() - 0.5) * 30;
@@ -208,8 +210,8 @@ function attempt(n: number, sub: number, ship: ShipConfig, catalog: Record<strin
     const rad = Math.max(5, k * 0.13);
     if (r() < 0.6) {
       areas.push({ kind: 'rock', points: octagon(ox, y, rad, r) });
-      // kardinal şamandıra: tehlikenin kanal tarafında, güvenli suyu gösterir
-      buoys.push({ x: Math.round(cx(y) + side * k * 0.5), y: Math.round(y), type: side < 0 ? 'east' : 'west' });
+      // kardinal şamandıra: tehlikenin kanal tarafında, güvenli suyu gösterir (her kayaya değil, kanal tıkanmasın)
+      if (i % 2 === 0) buoys.push({ x: Math.round(cx(y) + side * k * 0.6), y: Math.round(y - rad - 6), type: side < 0 ? 'east' : 'west' });
     } else {
       areas.push({ kind: 'shoal', depth: Math.max(0.6, Math.round(ship.draft * 0.5 * 10) / 10), points: octagon(cx(y) + side * k * 0.78, y, rad, r) });
     }
@@ -265,7 +267,7 @@ function attempt(n: number, sub: number, ship: ShipConfig, catalog: Record<strin
     traffic.push({ id: `cross_${i}`, shipId: s.id, route: xs.map((x) => [Math.round(x), Math.round(q.y)] as [number, number]), speed: Math.round(v * 10) / 10, loop: false, startDelaySec: Math.round(delay) });
   };
   if (scen === 'head_on') addHeadOn(0);
-  if (scen === 'overtaking') { addOvertake(0); if (n > 34) addHeadOn(1); }
+  if (scen === 'overtaking') { addOvertake(0); if (n > 34 || n <= 10) addHeadOn(1); }
   if (scen === 'crossing') { addCrossing(0); if (n > 25) addHeadOn(1); }
   if (scen === 'multi') { addHeadOn(0); addCrossing(0); if (n > 45) addOvertake(1); if (n > 75) addHeadOn(2); }
   if (scen === 'expert') { addHeadOn(0); addCrossing(0); addCrossing(1); addOvertake(1); addHeadOn(2); }
@@ -281,14 +283,16 @@ function attempt(n: number, sub: number, ship: ShipConfig, catalog: Record<strin
     windSpeed: Math.round((3 + diff * 9 + r() * 3) * (L > 60 ? 0.7 : 1)), transitionDuration: 0,
     visibilityMeters: fog ? Math.round(Math.max(320, 420 + L)) : 10000, waveState: wave,
   }];
-  const currents = n > 20 ? [{ direction: Math.round(pick(r, [0, 180, 90, 270]) + (r() - 0.5) * 40 + 360) % 360, speed: Math.round(Math.min(0.15 + diff * 0.6, 0.7) * 100) / 100 }] : [];
+  const harborLvl = n % 5 === 0 && n > 10;
+  const currents = n > 20 ? [{ direction: Math.round(pick(r, [0, 180, 90, 270]) + (r() - 0.5) * 40 + 360) % 360, speed: Math.round(Math.min(0.15 + diff * 0.6, harborLvl ? 0.3 : 0.7) * 100) / 100 }] : [];
 
   // süre: kanal boyunca rota uzunluğu
   let route = 0;
   for (let y = goalY; y < spawnY; y += 10) route += Math.hypot(cx(y + 10) - cx(y), 10);
   const accel = cruise / ship.movement.acceleration;
-  const par = Math.round(route / cruise + accel * 0.6 + 10);
   const harbor = n % 5 === 0 && n > 10;
+  // büyük gemi virajlarda ve yanaşmada yavaş: hedef süre boyla uzar; liman girişinde yavaşlama payı
+  const par = Math.round((route / cruise + accel * 0.6 + 10) * (1 + Math.max(0, L - 40) / 250) + (harbor ? (cruise / ship.movement.deceleration) * 0.8 * (1 + L / 150) : 0));
   const level: LevelConfig = {
     id: careerId(n),
     order: n,
@@ -334,6 +338,26 @@ export function buildGenerated(n: number, catalog: Record<string, ShipConfig>): 
     lastErr = errs;
   }
   return { ...last!, attempts: 12, errors: lastErr };
+}
+
+/**
+ * Sonsuz Deniz ve Günlük Görev (şartname §7): aynı üretici, serbest tohum ve zorluk (7–99 ölçeğinde).
+ * Kariyer ipuçları verilmez; sis/gece/liman ipuçları kalır. Doğrulamadan geçmezse alt tohum denenir.
+ */
+export function buildCustom(p: { id: string; title: { tr: string; en: string }; seed: number; difficulty: number; shipId: ShipId }, catalog: Record<string, ShipConfig>): Built & { errors: string[] } {
+  const n = Math.max(7, Math.min(99, Math.round(p.difficulty)));
+  const ship = catalog[p.shipId]!;
+  let last: Built | null = null;
+  let errs: string[] = [];
+  for (let sub = 0; sub < 12; sub++) {
+    const b = attempt(n, sub, ship, catalog, (p.seed >>> 0) % 2_000_000_000);
+    b.level = { ...b.level, id: p.id, title: p.title, mapId: `map_${p.id}`, tutorialHints: b.level.tutorialHints.filter((h) => !/^hint\.(cardinal|colreg_|overtaking|multi|night_lights|rough|expert)/.test(h.textKey)) };
+    b.map = { ...b.map, id: b.level.mapId, name: p.title };
+    errs = validateBuilt(b, catalog);
+    if (!errs.length) return { ...b, errors: [] };
+    last = b;
+  }
+  return { ...last!, errors: errs };
 }
 
 /** Üretilen bölüm için doğrulama: başlangıç/hedef derinliği, BFS geçilebilirlik, trafik rotaları. */

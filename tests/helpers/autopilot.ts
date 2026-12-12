@@ -77,6 +77,12 @@ export function autopilotRun(level: LevelConfig, mapCfg: MapConfig, ship: ShipCo
     const stopDist = (ship.movement.maxSpeed * 0.6) ** 2 / (2 * ship.movement.deceleration);
     if (level.goal.maxSpeedOnArrival !== undefined && toGoal < level.goal.zone.radius + Math.max(60, stopDist * 1.1 + 2 * L)) order = 'slow';
     if (level.goal.maxSpeedOnArrival !== undefined && toGoal < level.goal.zone.radius + Math.max(25, 3 * L)) order = 'dead_slow';
+    // gerekirse tornistanla fren (geri yol, Kural 8(e)): hedefe kadar normal yavaşlama yetmiyorsa
+    const vArr = level.goal.maxSpeedOnArrival;
+    if (vArr !== undefined && m.state.u > vArr * 0.9) {
+      const need = (m.state.u ** 2 - (vArr * 0.8) ** 2) / (2 * ship.movement.deceleration);
+      if (toGoal - level.goal.zone.radius < need * 1.2 + L) order = 'astern_half';
+    }
     m.step({ order, rudderTargetDeg: clamp(err * 1.5 - m.state.r * 0.8, -35, 35) }, FIXED_DT);
   }
   return m;

@@ -9,6 +9,7 @@ import {
   stepShip,
   type HullPoint,
   type ShipState,
+  orderRatio,
 } from '../ships/physics';
 import type { WorldMap } from '../world/map';
 import { SAFETY_MARGIN } from '../world/reachability';
@@ -216,7 +217,7 @@ export class Mission {
     stepShip(s, this.ship, input, { current: this.current, windFromDeg: this.weather.windFromDeg, windSpeed: this.weather.windSpeed, waveYaw, waveSpeedFactor }, dt);
     this.time += dt;
     this.metrics.rudderWork += Math.abs(s.rudderDeg - before.rudder);
-    this.metrics.fuel += Math.pow(s.engineHP > 0 ? this.ship.movement.engineOrderRatios[input.order] : 0, 1.5) * dt;
+    this.metrics.fuel += Math.pow(s.engineHP > 0 ? Math.abs(orderRatio(this.ship, input.order)) : 0, 1.5) * dt;
 
     // --- Sert çarpışma ---
     const hit = this.hullHit(s.pos, s.headingDeg);

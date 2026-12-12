@@ -29,8 +29,8 @@ Durum: ✅ tamamlandı (test geçti) · 🟡 kısmen · ⬜ başlamadı.
 | REQ-021 | Kaptan asistanı: Kapalı/Temel/Tam; dümene müdahale etmez | §11 | P0 | 4 | Tarayıcı | ✅ (Kapalı / Temel: COLREG önerisi / Tam: + CPA-TCPA ve rotadaki engel–durma mesafesi; ayarlardan seçilir) |
 | REQ-022 | 100 puan / 1-3 yıldız; COLREG'siz görevde normalizasyon | §12 | P0 | 2 | damage.test.ts (puanlama) | ✅ |
 | REQ-023 | Kariyer bölümleri, müfredata uygun (ürün sahibi: 99 bölüm, D-07) | §2, §8, D-07 | P0 | 5 | career.test.ts (T11) | 🟡 (99 bölüm: 1–6 elle, 7–99 deterministik üretici; tamamı doğrulayıcıdan geçer; örnek bölümler otopilotla bitirildi; elle ince ayar ve oynanış testi bekliyor) |
-| REQ-024 | Sonsuz mod: seed tabanlı, çözülebilirlik doğrulaması | §7, §14 | P0 | 5 | T11 | ⬜ |
-| REQ-025 | Günlük görev: tarih+sürüm seed, çevrimiçi doğrulama | §7, §14 | P0 | 5-6 | Birim | ⬜ |
+| REQ-024 | Sonsuz mod: seed tabanlı, çözülebilirlik doğrulaması | §7, §14 | P0 | 5 | career.test.ts (T11) | ✅ (Sonsuz Deniz: her etap yeni tohum, zorluk etapla artar, açılmış gemilerden; her etap doğrulayıcıdan geçer; en iyi seri/puan kayıtta) |
+| REQ-025 | Günlük görev: tarih+sürüm seed, çevrimiçi doğrulama | §7, §14 | P0 | 5-6 | career.test.ts | 🟡 (tarih + ana.ara sürüm tohumu, herkes için aynı gemi/hava/harita; günün en iyisi kayıtta; çevrimiçi doğrulama Faz 6) |
 | REQ-026 | Her seviyede en az bir ulaşılabilir rota; çözümsüz harita yayınlanmaz | §7 | P0 | 1, 5 | content.test.ts + otopilot | ✅ (BFS doğrulayıcı + gerçek fizikle otopilot bitirme testi) |
 | REQ-027 | Ekonomi: para, yükseltme, kilit; pay-to-win yok | §2, §13 | P0 | 5 | Şema testi | 🟡 (bölüm kilidi + gemi açılması ✅; Gemi Hangarı ekranı: 3D önizleme, özellikler, açılma koşulu ✅; para/yükseltme Faz 5) |
 | REQ-028 | XP ve 7 rütbe; seyir defteri, rozet, sertifika | §13 | P0 | 5 | Birim | 🟡 (xp/achievements kayıtta) |
@@ -51,6 +51,7 @@ Durum: ✅ tamamlandı (test geçti) · 🟡 kısmen · ⬜ başlamadı.
 | REQ-043 | Veri şemaları (Ship, Level, Save, EventLog) + JSON Schema doğrulaması | §18 | P0 | 0 | schemas.test.ts | ✅ |
 | REQ-044 | CI: lint, tip, test, build her push'ta | §19 Faz 0, §23 | P0 | 0 | GitHub Actions | ✅ (yerelde doğrulandı) |
 | REQ-045 | HTTPS üzerinde telefon tarayıcısı prototipi | §1, §19 Faz 1 | P0 | 1 | Manuel cihaz | 🟡 (Pages iş akışı hazır; cihaz testi bekliyor) |
+| REQ-048 | Makine telgrafında geri yol (ASTERN 4 kademe): ileriden tornistan hızlı durdurur, geri yolda dümen ters ve zayıf | §5 ("ileride geri yol"), D-09 | P0 | 4 | astern.test.ts | ✅ |
 | REQ-046 | Mobil motor kararı, aynı fizik testleri | §17, §19 Faz 3, D-05 | P0 | 3 | Kabul testleri + mobile.yml | 🟡 (Capacitor seçildi; Android APK ve iOS simülatör derlemesi CI'da; aynı kod → aynı 126 test; TestFlight için Apple secret'ları ve cihaz testi bekliyor) |
 | REQ-047 | Performans: 60 FPS hedef, 30 FPS alt sınır, ölçümle | §23 | P1 | 3, 7 | T13 | ⬜ |
 | REQ-048 | "Eğitim amaçlıdır, gerçek seyirde kullanılmaz" uyarısı; gerçek harita iddiası yok | §7, §11 | P0 | 0+ | İnceleme | 🟡 (açılış ekranında) |

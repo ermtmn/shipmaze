@@ -17,7 +17,6 @@ import { Helm } from './helm';
 
 export interface HudCallbacks {
   onOrder: (o: EngineOrder) => void;
-  onAstern: () => void;
   onPause: () => void;
   /** Kamerayı 180° çevir (D-06). */
   onCameraFlip?: () => void;
@@ -26,7 +25,10 @@ export interface HudCallbacks {
 const esc = (v: string) => v.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 const ZONES: HullZone[] = ['bow', 'port', 'starboard', 'stern'];
-const ORDER_LABEL: Record<EngineOrder, string> = { stop: 'STOP', dead_slow: 'DEAD SLOW', slow: 'SLOW', half: 'HALF', full: 'FULL' };
+const ORDER_LABEL: Record<EngineOrder, string> = {
+  stop: 'STOP', dead_slow: 'DEAD SLOW', slow: 'SLOW', half: 'HALF', full: 'FULL',
+  astern_dead_slow: 'ASTERN D.SLOW', astern_slow: 'ASTERN SLOW', astern_half: 'ASTERN HALF', astern_full: 'ASTERN FULL',
+};
 
 function rudderSVG(): string {
   const cx = 75, cy = 70, r = 60;
@@ -87,7 +89,7 @@ export class Hud {
       <div class="panel instr"><div class="rudder">${rudderSVG()}</div><div class="speed">0.0<small>kn</small></div><div class="order">STOP</div></div>
       <div class="bottom"></div>`;
     this.helm = new Helm(() => undefined);
-    this.telegraph = new Telegraph({ onOrder: cb.onOrder, onAstern: cb.onAstern });
+    this.telegraph = new Telegraph({ onOrder: cb.onOrder });
     // gösterge dümen ile telgraf arasına oturur (tekneyi örtmez)
     this.q<HTMLElement>('.bottom').append(this.helm.el, this.q<HTMLElement>('.instr'), this.telegraph.el);
     this.q<HTMLElement>('.hud-pause').addEventListener('pointerdown', (e) => {
@@ -268,8 +270,10 @@ export class Hud {
     this.q<SVGGElement>('.r-target').setAttribute('transform', `rotate(${((rudderTargetDeg / lim) * 70).toFixed(1)} 75 70)`);
     this.q<HTMLElement>('.speed').innerHTML = `${(Math.abs(s.u) / KNOT).toFixed(1)}<small>kn</small>`;
     this.q<HTMLElement>('.order').textContent = ORDER_LABEL[order];
-    const rpm = s.engineHP > 0 ? Math.abs(s.u) / m.ship.movement.maxSpeed : 0;
+    // cevap ibresi: işaretli hız oranı (geri yolda sola)
+    const rpm = s.engineHP > 0 ? s.u / m.ship.movement.maxSpeed : 0;
     this.telegraph.update(dt, rpm, m.ship.movement.engineOrderRatios);
+    this.q<HTMLElement>('.speed').classList.toggle('astern', s.u < -0.05);
     this.helm.update(dt);
 
     // Görsel uyarılar (sesten bağımsız, T14) — öncelik sırası

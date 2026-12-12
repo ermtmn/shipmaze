@@ -5,22 +5,22 @@
     "tr": "Koydan Çıkış",
     "en": "Leaving the Cove"
   },
-  "mapId": "map_cove",
+  "mapId": "map_cove_exit",
   "shipIds": [
     "motorboat"
   ],
   "spawn": {
-    "x": 86,
-    "y": 238,
+    "x": 167,
+    "y": 650,
     "headingDeg": 0,
     "engineOrder": "stop"
   },
   "goal": {
     "type": "reach_zone",
     "zone": {
-      "x": 80,
-      "y": 12,
-      "radius": 14
+      "x": 196,
+      "y": 28,
+      "radius": 18
     }
   },
   "weatherTimeline": [
@@ -36,14 +36,14 @@
     }
   ],
   "currents": [],
-  "trafficScenario": null,
+  "trafficScenario": "head_on",
   "timeTarget": {
-    "parSec": 75,
-    "goldSec": 50,
+    "parSec": 125,
+    "goldSec": 95,
     "failAfterSec": null
   },
   "scoringProfile": {
-    "includesColreg": false
+    "includesColreg": true
   },
   "tutorialHints": [
     {
@@ -51,16 +51,111 @@
       "textKey": "hint.engine_lever"
     },
     {
-      "atSec": 6,
+      "atSec": 7,
       "textKey": "hint.helm"
     },
     {
-      "atSec": 18,
+      "atSec": 20,
+      "textKey": "hint.first_boat"
+    },
+    {
+      "atSec": 36,
       "textKey": "hint.avoid_rock"
     },
     {
-      "atSec": 32,
-      "textKey": "hint.buoys"
+      "atSec": 60,
+      "textKey": "hint.astern"
+    }
+  ],
+  "traffic": [
+    {
+      "id": "fisher_in",
+      "shipId": "fishing",
+      "route": [
+        [
+          194,
+          40
+        ],
+        [
+          199,
+          68
+        ],
+        [
+          202,
+          96
+        ],
+        [
+          202,
+          124
+        ],
+        [
+          200,
+          152
+        ],
+        [
+          195,
+          180
+        ],
+        [
+          187,
+          208
+        ],
+        [
+          178,
+          236
+        ],
+        [
+          168,
+          264
+        ],
+        [
+          156,
+          292
+        ],
+        [
+          145,
+          320
+        ],
+        [
+          134,
+          348
+        ],
+        [
+          124,
+          376
+        ],
+        [
+          116,
+          404
+        ],
+        [
+          110,
+          432
+        ],
+        [
+          107,
+          460
+        ],
+        [
+          107,
+          488
+        ],
+        [
+          110,
+          516
+        ],
+        [
+          115,
+          544
+        ],
+        [
+          123,
+          572
+        ]
+      ],
+      "speed": 2.4,
+      "loop": false,
+      "startDelaySec": 8
     }
   ]
 }

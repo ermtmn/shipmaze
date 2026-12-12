@@ -18,7 +18,9 @@
     "xp",
     "achievements",
     "settings",
-    "pendingSyncEvents"
+    "pendingSyncEvents",
+    "endless",
+    "daily"
   ],
   "definitions": {
     "shipId": {
@@ -39,7 +41,7 @@
   },
   "properties": {
     "schemaVersion": {
-      "const": 3
+      "const": 4
     },
     "playerId": {
       "type": "string",
@@ -229,6 +231,56 @@
     "playerName": {
       "type": "string",
       "maxLength": 20
+    },
+    "endless": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "bestStreak",
+        "bestScore",
+        "runs"
+      ],
+      "properties": {
+        "bestStreak": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bestScore": {
+          "type": "number",
+          "minimum": 0
+        },
+        "runs": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "daily": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "date",
+        "best",
+        "stars"
+      ],
+      "properties": {
+        "date": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "best": {
+          "type": "number",
+          "minimum": 0
+        },
+        "stars": {
+          "enum": [
+            0,
+            1,
+            2,
+            3
+          ]
+        }
+      }
     }
   }
 }

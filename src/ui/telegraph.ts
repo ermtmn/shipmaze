@@ -1,16 +1,20 @@
 import { t } from './i18n';
-import { ENGINE_ORDERS, type EngineOrder } from '../data/types';
+import { ALL_ORDERS, ASTERN_POWER, type AheadOrder, type EngineOrder } from '../data/types';
 
 /**
  * Pirinç makine telgrafı (karar D-01; şartname §5 "ekranda makine kolu").
  * Kol sürüklenir ya da kademeye dokunulur; en yakın kademeye oturur. İçteki kısa ibre makinenin
- * gerçek cevabıdır (gecikmeli). Sol taraf (ASTERN) geri yol için ayrıldı, şimdilik kapalı.
+ * gerçek cevabıdır (gecikmeli). Sol taraf ASTERN: geri yol (tornistan); ileri giderken çekilirse gemiyi hızla durdurur.
  */
 
-export const ORDER_ANGLE: Record<EngineOrder, number> = { stop: 0, dead_slow: 25, slow: 50, half: 75, full: 100 };
-const LABEL: Record<EngineOrder, string> = { stop: 'STOP', dead_slow: 'DEAD SLOW', slow: 'SLOW', half: 'HALF', full: 'FULL' };
-const ASTERN = [-25, -50, -75, -100];
-const ASTERN_LABEL = ['DEAD SLOW', 'SLOW', 'HALF', 'FULL'];
+export const ORDER_ANGLE: Record<EngineOrder, number> = {
+  stop: 0, dead_slow: 25, slow: 50, half: 75, full: 100,
+  astern_dead_slow: -25, astern_slow: -50, astern_half: -75, astern_full: -100,
+};
+const LABEL: Record<EngineOrder, string> = {
+  stop: 'STOP', dead_slow: 'DEAD SLOW', slow: 'SLOW', half: 'HALF', full: 'FULL',
+  astern_dead_slow: 'DEAD SLOW', astern_slow: 'SLOW', astern_half: 'HALF', astern_full: 'FULL',
+};
 
 const R = 80, CX = 100, CY = 104;
 function polar(r: number, deg: number): [number, number] {
@@ -24,7 +28,6 @@ function arc(r1: number, r2: number, a1: number, a2: number): string {
 
 export interface TelegraphCallbacks {
   onOrder: (o: EngineOrder) => void;
-  onAstern: () => void;
 }
 
 export class Telegraph {
@@ -43,11 +46,11 @@ export class Telegraph {
     this.el.className = 'tele';
     let sec = '';
     const sector = (a: number, label: string, kind: 'stop' | 'ahead' | 'astern') => {
-      const fill = kind === 'astern' ? '#141516' : kind === 'stop' ? '#3a0f0f' : '#1a1c1d';
-      const txt = kind === 'astern' ? '#5b5a55' : kind === 'stop' ? '#ff6b5b' : '#f1e6c8';
+      const fill = kind === 'astern' ? '#1d1414' : kind === 'stop' ? '#3a0f0f' : '#1a1c1d';
+      const txt = kind === 'astern' ? '#f0b3a8' : kind === 'stop' ? '#ff6b5b' : '#f1e6c8';
       sec += `<path d="${arc(R * 0.42, R - 2, a - 12.5, a + 12.5)}" fill="${fill}" stroke="#7a5a1c" stroke-width="1"/>`;
       const words = label.split(' ');
-      const fs = kind === 'astern' ? 6.5 : words.length > 1 ? 8 : 11;
+      const fs = words.length > 1 ? 8 : 11;
       const rot = kind === 'stop' ? 0 : kind === 'astern' ? a + 90 : a - 90;
       words.forEach((w, wi) => {
         const off = words.length > 1 ? (wi === 0 ? -5 : 5) * (kind === 'astern' ? -1 : 1) : 0;
@@ -55,11 +58,10 @@ export class Telegraph {
         sec += `<text x="${tx}" y="${ty}" fill="${txt}" font-size="${fs}" font-weight="700" font-family="Georgia, serif" text-anchor="middle" dominant-baseline="middle" transform="rotate(${rot} ${tx} ${ty})" letter-spacing=".6">${w}</text>`;
       });
     };
-    ASTERN.forEach((a, i) => sector(a, ASTERN_LABEL[i]!, 'astern'));
-    for (const o of ENGINE_ORDERS) sector(ORDER_ANGLE[o], LABEL[o], o === 'stop' ? 'stop' : 'ahead');
+    for (const o of ALL_ORDERS) sector(ORDER_ANGLE[o], LABEL[o], o === 'stop' ? 'stop' : o.startsWith('astern') ? 'astern' : 'ahead');
     const lab = (t: string, a: number, c: string) => { const [x, y] = polar(R * 0.3, a); return `<text x="${x}" y="${y}" fill="${c}" font-size="7" font-weight="800" text-anchor="middle" dominant-baseline="middle" letter-spacing="1" font-family="Georgia, serif" transform="rotate(${a} ${x} ${y})">${t}</text>`; };
     const bolts = Array.from({ length: 12 }, (_, i) => { const [x, y] = polar(R + 11.5, i * 30); return `<circle cx="${x}" cy="${y}" r="2" fill="#7a5a1c"/><circle cx="${x - 0.5}" cy="${y - 0.5}" r="1" fill="#fff2c0"/>`; }).join('');
-    this.el.innerHTML = `<svg viewBox="0 0 200 200" role="slider" aria-label="${t('tele.caption')}" aria-valuemin="0" aria-valuemax="4" aria-valuenow="0" tabindex="0">
+    this.el.innerHTML = `<svg viewBox="0 0 200 200" role="slider" aria-label="${t('tele.caption')}" aria-valuemin="-4" aria-valuemax="4" aria-valuenow="0" tabindex="0">
       <defs>
         <radialGradient id="tg-brass" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#fff3c4"/><stop offset=".35" stop-color="#e2be62"/><stop offset=".75" stop-color="#a77a26"/><stop offset="1" stop-color="#5e4210"/></radialGradient>
         <linearGradient id="tg-bar" x1="0" x2="1"><stop offset="0" stop-color="#6e4f15"/><stop offset=".45" stop-color="#f4dc92"/><stop offset=".6" stop-color="#d1a64a"/><stop offset="1" stop-color="#6e4f15"/></linearGradient>
@@ -70,7 +72,7 @@ export class Telegraph {
       <circle cx="${CX}" cy="${CY}" r="${R + 15}" fill="url(#tg-brass)" filter="url(#tg-sh)"/>
       <circle cx="${CX}" cy="${CY}" r="${R + 8}" fill="none" stroke="#5e4210" stroke-width="1.5"/>${bolts}
       <circle cx="${CX}" cy="${CY}" r="${R}" fill="url(#tg-face)"/>
-      ${sec}${lab('AHEAD', 66, '#c9a24a')}${lab('ASTERN', -66, '#5b5a55')}
+      ${sec}${lab('AHEAD', 66, '#c9a24a')}${lab('ASTERN', -66, '#e08a7a')}
       <path id="tg-cap" d="M40,130 A62,62 0 0 0 160,130" fill="none"/>
       <text font-size="6.5" fill="#c9a24a" letter-spacing="2" font-family="Georgia, serif"><textPath href="#tg-cap" startOffset="50%" text-anchor="middle">${t('tele.caption')}</textPath></text>
       <g class="tg-reply"><line x1="${CX}" y1="${CY}" x2="${CX}" y2="${CY - R * 0.38}" stroke="#e9d9a6" stroke-width="2.5" stroke-linecap="round"/></g>
@@ -97,9 +99,9 @@ export class Telegraph {
     this.svg.addEventListener('pointercancel', end);
     // klavye erişilebilirliği (ekran okuyucu / harici klavye)
     this.svg.addEventListener('keydown', (e) => {
-      const i = ENGINE_ORDERS.indexOf(this.order);
-      if (e.key === 'ArrowRight' || e.key === 'ArrowUp') this.setOrder(ENGINE_ORDERS[Math.min(4, i + 1)]!, true);
-      else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') this.setOrder(ENGINE_ORDERS[Math.max(0, i - 1)]!, true);
+      const i = ALL_ORDERS.indexOf(this.order);
+      if (e.key === 'ArrowRight' || e.key === 'ArrowUp') this.setOrder(ALL_ORDERS[Math.min(ALL_ORDERS.length - 1, i + 1)]!, true);
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') this.setOrder(ALL_ORDERS[Math.max(0, i - 1)]!, true);
     });
   }
 
@@ -110,22 +112,20 @@ export class Telegraph {
   }
 
   private choose(a: number, fromDrag: boolean): void {
-    if (a < -14) {
-      this.cb.onAstern();
-      a = 0;
-    }
+    // kadranın altı (±130° ötesi) boş: en yakın uca oturur
+    a = Math.max(-110, Math.min(110, a));
     let best: EngineOrder = 'stop';
-    for (const o of ENGINE_ORDERS) if (Math.abs(ORDER_ANGLE[o] - a) < Math.abs(ORDER_ANGLE[best] - a)) best = o;
+    for (const o of ALL_ORDERS) if (Math.abs(ORDER_ANGLE[o] - a) < Math.abs(ORDER_ANGLE[best] - a)) best = o;
     if (best !== this.order) this.setOrder(best, true);
-    if (fromDrag) this.shown = Math.max(-20, Math.min(110, a));
+    if (fromDrag) this.shown = a;
   }
 
   /** notify=true: oyuncu değiştirdi (zil + geri bildirim). */
   setOrder(o: EngineOrder, notify: boolean): void {
     if (o === this.order) return;
     this.order = o;
-    this.svg.setAttribute('aria-valuenow', String(ENGINE_ORDERS.indexOf(o)));
-    this.svg.setAttribute('aria-valuetext', LABEL[o]);
+    this.svg.setAttribute('aria-valuenow', String(ALL_ORDERS.indexOf(o) - 4));
+    this.svg.setAttribute('aria-valuetext', (o.startsWith('astern') ? 'ASTERN ' : '') + LABEL[o]);
     if (notify) this.cb.onOrder(o);
   }
 
@@ -133,19 +133,22 @@ export class Telegraph {
     return this.order;
   }
 
-  /** Her kare: kol animasyonu + cevap ibresi (makinenin gerçek oranı 0..1). */
-  update(dt: number, replyRatio: number, ratios: Record<EngineOrder, number>): void {
+  /** Her kare: kol animasyonu + cevap ibresi (gerçek hız oranı −1..1; geri yolda sola). */
+  update(dt: number, replyRatio: number, ratios: Record<AheadOrder, number>): void {
     if (!this.dragging) this.shown += (ORDER_ANGLE[this.order] - this.shown) * Math.min(1, dt * 14);
     this.lever.setAttribute('transform', `rotate(${this.shown.toFixed(2)} ${CX} ${CY})`);
+    const sgn = replyRatio < 0 ? -1 : 1;
+    const v = Math.abs(replyRatio) / (sgn < 0 ? ASTERN_POWER : 1);
+    const steps: AheadOrder[] = ['stop', 'dead_slow', 'slow', 'half', 'full'];
     let ra = 0;
-    for (let i = 1; i < ENGINE_ORDERS.length; i++) {
-      const p = ENGINE_ORDERS[i - 1]!, q = ENGINE_ORDERS[i]!;
-      if (replyRatio <= ratios[q]) {
-        ra = ORDER_ANGLE[p] + ((ORDER_ANGLE[q] - ORDER_ANGLE[p]) * (replyRatio - ratios[p])) / Math.max(1e-6, ratios[q] - ratios[p]);
+    for (let i = 1; i < steps.length; i++) {
+      const p = steps[i - 1]!, q = steps[i]!;
+      if (v <= ratios[q]) {
+        ra = ORDER_ANGLE[p] + ((ORDER_ANGLE[q] - ORDER_ANGLE[p]) * (v - ratios[p])) / Math.max(1e-6, ratios[q] - ratios[p]);
         break;
       }
       ra = ORDER_ANGLE[q];
     }
-    this.reply.setAttribute('transform', `rotate(${Math.max(0, ra).toFixed(2)} ${CX} ${CY})`);
+    this.reply.setAttribute('transform', `rotate(${(sgn * ra).toFixed(2)} ${CX} ${CY})`);
   }
 }

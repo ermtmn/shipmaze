@@ -114,6 +114,8 @@ export interface EncounterRecord {
   minSpeedRatio: number;
   collided: boolean;
   closed: boolean;
+  /** İlk belirgin manevranın (≥12° dönüş ya da ≤%60 hız) yapıldığı andaki mesafe (m); Kural 8/16/17 zamanlama değerlendirmesi. */
+  firstActionDist?: number;
   outcome?: Outcome;
   /** i18n anahtarı: beklenen ve gerçekleşen davranış açıklaması */
   reasonKey?: string;
@@ -169,6 +171,7 @@ export class ColregJudge {
       rec.maxStbdTurn = Math.max(rec.maxStbdTurn, turn);
       rec.maxPortTurn = Math.min(rec.maxPortTurn, turn);
       rec.minSpeedRatio = Math.min(rec.minSpeedRatio, player.speed / rec.u0);
+      if (rec.firstActionDist === undefined && (Math.abs(turn) >= 12 || rec.minSpeedRatio <= 0.6)) rec.firstActionDist = d;
       // karşılaşma bitti mi: yaklaşma sona erdi ve risk 8 s'dir yok
       const { tcpa } = cpa(player, n.kin);
       if ((tcpa < 0 && t - rec.lastRiskT > 8) || t - rec.lastRiskT > 25) this.close(rec, log, t);
@@ -189,6 +192,8 @@ export class ColregJudge {
     const stbd = r.maxStbdTurn >= 12;
     const port = r.maxPortTurn <= -12;
     const slowed = r.minSpeedRatio <= 0.6;
+    // Kural 8/16: yol veren gemi erken ve belirgin manevra yapar; çok yakına gelince yapılan manevra geç sayılır
+    const late = r.firstActionDist !== undefined && r.firstActionDist < r.safe * 0.8;
     let outcome: Outcome = 'compliant';
     let reasonKey = `colreg.ok.${r.type}`;
     if (r.collided) {
@@ -197,12 +202,17 @@ export class ColregJudge {
     } else if (r.type === 'head_on') {
       if (port && !stbd) { outcome = 'violation'; reasonKey = 'colreg.bad.head_on_port'; }
       else if (!stbd) { outcome = nearMiss ? 'violation' : 'partial'; reasonKey = 'colreg.bad.head_on_no_action'; }
+      else if (late) { outcome = 'partial'; reasonKey = 'colreg.bad.late_action'; }
     } else if (r.type === 'crossing_give_way') {
       if (!stbd && !slowed) { outcome = nearMiss ? 'violation' : 'partial'; reasonKey = 'colreg.bad.give_way_no_action'; }
       else if (port && !slowed) { outcome = 'partial'; reasonKey = 'colreg.bad.give_way_port'; }
+      else if (late) { outcome = 'partial'; reasonKey = 'colreg.bad.late_action'; }
     } else if (r.type === 'crossing_stand_on' || r.type === 'being_overtaken') {
-      if (port && r.maxPortTurn <= -20) { outcome = 'violation'; reasonKey = 'colreg.bad.stand_on_port'; }
-      else if ((stbd || slowed) && !nearMiss && r.minDist > r.safe * 0.6) { outcome = 'partial'; reasonKey = 'colreg.bad.stand_on_early'; }
+      // Kural 17(c): kesişmede iskeledeki gemi için iskeleye dönülmez. 17(a)(ii)/(b): yol hakkı olan gemi ancak
+      // yakın durumda (yol veren harekete geçmeyince) manevra yapabilir → uzaktan erken manevra kısmi.
+      const earlyAction = r.firstActionDist !== undefined && r.firstActionDist > r.safe * 1.3;
+      if (port && r.maxPortTurn <= -20 && r.type === 'crossing_stand_on') { outcome = 'violation'; reasonKey = 'colreg.bad.stand_on_port'; }
+      else if ((stbd || slowed || port) && earlyAction && !nearMiss) { outcome = 'partial'; reasonKey = 'colreg.bad.stand_on_early'; }
     } else if (r.type === 'restricted_visibility') {
       // Kural 19(d)(e): baş tarafındaki gemi için iskeleye dönüşten kaçın; emniyetli hıza in, gerekirse dur
       if (port && r.maxPortTurn <= -15) { outcome = 'violation'; reasonKey = 'colreg.bad.restricted_port'; }

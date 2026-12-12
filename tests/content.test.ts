@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { checkContent, loadContent } from '../src/data/content';
 import motorboat from '../src/data/ships/motorboat.json';
-import level from '../src/data/levels/proto_001.json';
+// Doğrulayıcı testleri sabit küçük koy haritasıyla çalışır (bölüm 1 içerik olarak değişebilir)
+import level from './fixtures/level_cove.json';
 import cove from '../src/data/maps/map_cove.json';
 
 const ships = { './ships/motorboat.json': motorboat };

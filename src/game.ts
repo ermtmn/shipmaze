@@ -1,11 +1,11 @@
+import { orderRatio } from './ships/physics';
 import type { GameAudio } from './audio/audio';
 import { FixedStepper } from './core/loop';
-import { ENGINE_ORDERS, type EngineOrder, type LevelConfig, type MapConfig, type PlayerSettings, type ShipConfig } from './data/types';
+import { ALL_ORDERS, type EngineOrder, type LevelConfig, type MapConfig, type PlayerSettings, type ShipConfig } from './data/types';
 import type { DevKeyboard } from './input/devKeyboard';
 import { rudderFromHelm } from './input/helm';
 import { Mission } from './rules/mission';
 import { Hud } from './ui/hud';
-import { t } from './ui/i18n';
 import { Scene3D } from './ui/scene3d';
 import { haptic, keepScreenOn } from './services/native';
 import { WorldMap } from './world/map';
@@ -61,7 +61,6 @@ export class GameSession {
         o.audio.bell();
         if (o.settings.vibration) haptic('tick');
       },
-      onAstern: () => o.onToast(t('hud.astern_later')),
       onPause: () => o.onPause(),
       onCameraFlip: () => this.scene.rig.flip(),
     });
@@ -70,7 +69,7 @@ export class GameSession {
     this.scene = new Scene3D({ canvas: this.canvas, map: o.map, world: this.mission.world, level: o.level, ship: o.ship, npcs: this.mission.npcs });
     if (o.dev) {
       o.dev.onOrder = (d) => {
-        const next = typeof d === 'string' ? d : ENGINE_ORDERS[Math.max(0, Math.min(ENGINE_ORDERS.length - 1, ENGINE_ORDERS.indexOf(this.order) + d))]!;
+        const next = typeof d === 'string' ? d : ALL_ORDERS[Math.max(0, Math.min(ALL_ORDERS.length - 1, ALL_ORDERS.indexOf(this.order) + d))]!;
         if (next !== this.order) {
           this.order = next;
           this.hud.telegraph.setOrder(next, false);
@@ -228,7 +227,7 @@ export class GameSession {
     // ses
     if (m.state.flood > 0 && !this.floodAlarmOn) this.floodAlarmOn = true;
     this.o.audio.alarm(this.floodAlarmOn && m.status === 'running' ? m.time + 1 : 0);
-    const rpm = m.state.engineHP > 0 ? m.ship.movement.engineOrderRatios[this.order] : 0;
+    const rpm = m.state.engineHP > 0 ? Math.abs(orderRatio(m.ship, this.order)) : 0;
     const k = m.weather.keyframe;
     this.o.audio.update(this.paused ? 0 : rpm, Math.abs(m.state.u) / m.ship.movement.maxSpeed, m.risk, k.type === 'rain' || k.type === 'storm' ? k.intensity : 0, { calm: 0.5, slight: 1, moderate: 1.5, rough: 2, very_rough: 2.5 }[k.waveState], m.time);
   };

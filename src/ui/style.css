@@ -267,8 +267,11 @@ dl.brief dd { margin: 0; }
 .menu-progress span { font-size: 12.5px; opacity: .85; }
 .map-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; touch-action: pan-y; border-radius: 18px;
   border: 2px solid rgb(201 162 74 / .6); box-shadow: inset 0 0 24px rgb(0 0 0 / .5); background: #0d3b55; -webkit-overflow-scrolling: touch; }
-.career-map { display: block; width: 100%; height: auto; }
-.career-map .band-label { fill: #f3e4b8; font: 700 12px system-ui, sans-serif; letter-spacing: .04em; opacity: .85; }
+.map-stack { position: relative; background: linear-gradient(#1a6f8a, #0f5a74); }
+.career-chart { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.career-map { position: relative; display: block; width: 100%; height: auto; }
+.career-map .node-halo { fill: #000; fill-opacity: .35; }
+.career-map .band-label { fill: #f3e4b8; font: 700 12px system-ui, sans-serif; letter-spacing: .03em; }
 .career-map .node-c { stroke-width: 3; }
 .career-map .node.done .node-c { fill: url(#none); fill: #d9a441; stroke: #fff3c4; }
 .career-map .node.cur .node-c { fill: #fff; stroke: #ffd166; stroke-width: 4; animation: nodepulse 1.4s ease-in-out infinite; }
@@ -308,3 +311,11 @@ dl.brief dd { margin: 0; }
 .seg button { appearance: none; border: 0; border-radius: 10px; background: transparent; color: var(--foam); font: 700 14px system-ui, sans-serif; padding: 10px 4px; cursor: pointer; }
 .seg button.on { background: var(--turquoise); color: #04232f; }
 .hud .assist small { display: block; font-weight: 600; opacity: .85; font-size: 12px; margin-top: 2px; }
+.hud .speed.astern { color: #ff9a8a; text-shadow: 0 0 10px rgb(255 90 70 / .4); }
+
+.mode-row { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 8px; }
+.mode-chip { appearance: none; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 8px; align-items: center; text-align: left;
+  border: 1px solid rgb(255 209 102 / .45); background: linear-gradient(rgb(255 255 255 / .1), rgb(0 0 0 / .25)); color: var(--foam); border-radius: 14px; padding: 7px 10px; cursor: pointer; }
+.mode-chip span { grid-row: span 2; font-size: 22px; }
+.mode-chip b { font-size: 13.5px; }
+.mode-chip small { font-size: 11px; color: var(--gold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

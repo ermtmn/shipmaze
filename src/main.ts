@@ -4,7 +4,8 @@ import { KNOT } from './core/math';
 import { loadContent } from './data/content';
 import { CAREER_COUNT, careerLevel, careerList, type CareerMeta } from './data/career';
 import { loadSave, writeSave, type KeyValueStore } from './data/save/save';
-import type { LevelConfig, SaveGame, ShipConfig } from './data/types';
+import type { LevelConfig, MapConfig, SaveGame, ShipConfig } from './data/types';
+import { buildCustom } from './world/levelgen';
 import { DevKeyboard } from './input/devKeyboard';
 import type { Mission } from './rules/mission';
 import { scoreMission } from './rules/scoring';
@@ -12,6 +13,7 @@ import { GameSession } from './game';
 import { initNative } from './services/native';
 import { HangarPreview } from './ui/hangar3d';
 import { getLanguage, loc, setLanguage, t, type Lang } from './ui/i18n';
+import { careerChart } from './ui/careerChart';
 import { logoSVG } from './ui/logo';
 import './ui/style.css';
 
@@ -176,11 +178,46 @@ function nameScreen(after: () => void) {
   });
 }
 
-/** Kariyer haritası: 99 durak, kıvrımlı rota, konu bölgeleri. */
+/** Kariyer haritası geometrisi: 99 durak, aşağıdan yukarı kıvrımlı rota. */
+const MAP_W = 360, MAP_STEP = 74, MAP_H = 70 + CAREER_COUNT * MAP_STEP + 40;
+const mapPos = (n: number) => ({ x: MAP_W / 2 + Math.sin(n * 0.62) * 108 + Math.sin(n * 0.21) * 22, y: MAP_H - 50 - (n - 1) * MAP_STEP });
+const BANDS = [[1, 10], [11, 20], [21, 30], [31, 40], [41, 50], [51, 70], [71, 90], [91, 99]] as const;
+
+function mapPathSamples(): { x: number; y: number }[] {
+  const pts: { x: number; y: number }[] = [];
+  for (let n = 2; n <= CAREER_COUNT; n++) {
+    const q = mapPos(n - 1), p = mapPos(n);
+    const c1 = { x: q.x, y: q.y - MAP_STEP * 0.5 }, c2 = { x: p.x, y: p.y + MAP_STEP * 0.5 };
+    for (let k = 0; k < 12; k++) {
+      const t = k / 12, u = 1 - t;
+      pts.push({
+        x: u * u * u * q.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t * t * t * p.x,
+        y: u * u * u * q.y + 3 * u * u * t * c1.y + 3 * u * t * t * c2.y + t * t * t * p.y,
+      });
+    }
+  }
+  // rotanın başı ve sonu harita kenarına uzanır
+  const first = mapPos(1), last = mapPos(CAREER_COUNT);
+  for (let y = first.y; y < MAP_H + 40; y += 8) pts.push({ x: first.x, y });
+  for (let y = last.y; y > -40; y -= 8) pts.push({ x: last.x, y });
+  return pts;
+}
+
+/** Haritanın oyun görünümlü zemini (tuval, önbellekli). */
+function careerChartCanvas(): HTMLCanvasElement {
+  const nodes = Array.from({ length: CAREER_COUNT }, (_, i) => mapPos(i + 1));
+  const bandOf = (y: number) => {
+    const n = Math.round((MAP_H - 50 - y) / MAP_STEP) + 1;
+    return n >= 51 && n <= 70 ? 'night' : n >= 71 && n <= 90 ? 'storm' : n >= 91 ? 'gold' : 'day';
+  };
+  const cv = careerChart(MAP_W, MAP_H, mapPathSamples(), nodes, bandOf);
+  cv.className = 'career-chart';
+  return cv;
+}
+
+/** Kariyer haritası: durakların, rotanın ve konu etiketlerinin katmanı (zemin tuval ayrı). */
 function careerMapSVG(cur: number): string {
-  const STEP = 74, W = 360, top = 70;
-  const H = top + CAREER_COUNT * STEP + 40;
-  const pos = (n: number) => ({ x: W / 2 + Math.sin(n * 0.62) * 108 + Math.sin(n * 0.21) * 22, y: H - 50 - (n - 1) * STEP });
+  const W = MAP_W, H = MAP_H, STEP = MAP_STEP, pos = mapPos;
   let path = '';
   for (let n = 1; n <= CAREER_COUNT; n++) {
     const p = pos(n);
@@ -191,29 +228,11 @@ function careerMapSVG(cur: number): string {
     }
   }
   const curP = pos(cur);
-  // konu bölgeleri (müfredat bantları)
-  const bands = [[1, 10, '#1f6f8b'], [11, 20, '#1a6280'], [21, 30, '#175775'], [31, 40, '#164e6b'], [41, 50, '#124560'], [51, 70, '#0d2f4a'], [71, 90, '#11384f'], [91, 99, '#3a2f12']] as const;
-  const bandSvg = bands
-    .map(([a, b, c]) => {
-      const y0 = pos(b).y - STEP / 2, y1 = pos(a).y + STEP / 2;
-      const theme = career[a - 1]!.themeKey;
-      return `<rect x="0" y="${y0}" width="${W}" height="${y1 - y0}" fill="${c}"/>
-        <text x="12" y="${y1 - 10}" class="band-label">${esc(t(theme))}</text>
-        <line x1="0" x2="${W}" y1="${y1}" y2="${y1}" stroke="#ffffff" stroke-opacity=".08" stroke-dasharray="4 6"/>`;
-    })
-    .join('');
-  // süs: adacıklar
-  let isles = '';
-  for (let k = 0; k < 40; k++) {
-    const y = top + ((k * 173) % (H - top));
-    const x = (k * 97) % 2 ? 22 + ((k * 31) % 40) : W - 22 - ((k * 37) % 40);
-    isles += `<ellipse cx="${x}" cy="${y}" rx="${14 + (k % 4) * 5}" ry="${8 + (k % 3) * 3}" fill="#c8b27a" opacity=".55"/><ellipse cx="${x}" cy="${y - 2}" rx="${9 + (k % 4) * 4}" ry="${5 + (k % 3) * 2}" fill="#4f7d3d" opacity=".7"/>`;
-  }
-  let waves = '';
-  for (let k = 0; k < 160; k++) {
-    const x = 20 + ((k * 89) % (W - 40)), y = top + ((k * 211) % (H - top));
-    waves += `<path d="M${x} ${y} q5 -4 10 0 q5 4 10 0" fill="none" stroke="#bfefff" stroke-opacity=".18" stroke-width="1.5"/>`;
-  }
+  const labels = BANDS.map(([a]) => {
+    const y = pos(a).y + STEP / 2 - 8;
+    const txt = esc(t(career[a - 1]!.themeKey));
+    return `<g transform="translate(10 ${y})"><rect x="0" y="-15" width="${Math.min(W - 20, txt.length * 7.2 + 18)}" height="22" rx="11" fill="#08202e" fill-opacity=".78" stroke="#c9a24a" stroke-opacity=".6"/><text x="9" y="1" class="band-label">${txt}</text></g>`;
+  }).join('');
   const nodes = career
     .map((m) => {
       const p = pos(m.order);
@@ -224,18 +243,18 @@ function careerMapSVG(cur: number): string {
       const night = m.timeOfDay === 'night' ? '<circle r="5" cx="14" cy="-14" fill="#c9d6ff"/><circle r="4" cx="16" cy="-16" fill="#0d2f4a"/>' : '';
       const starsTxt = done ? `<text y="33" class="node-stars">${'★'.repeat(st)}${'☆'.repeat(3 - st)}</text>` : '';
       return `<g class="node ${cls}" data-level="${esc(m.id)}" data-order="${m.order}" transform="translate(${p.x.toFixed(1)} ${p.y})">
-        <circle r="${isCur ? 22 : 18}" class="node-c"/>
+        <circle r="${isCur ? 24 : 19}" class="node-halo"/>
+        <circle r="${isCur ? 22 : 17}" class="node-c"/>
         <text y="5" class="node-n">${m.order}</text>${starsTxt}${night}
       </g>`;
     })
     .join('');
   const ship = `<g transform="translate(${curP.x.toFixed(1)} ${curP.y - 40})"><g class="map-ship"><path d="M0 -14 C6 -7 6.5 0 6 10 L-6 10 C-6.5 0 -6 -7 0 -14Z" fill="#fff" stroke="#0d2b3a" stroke-width="1.6"/><rect x="-3" y="-2" width="6" height="5" fill="#1d3f50"/></g></g>
-    <g transform="translate(${curP.x.toFixed(1)} ${curP.y + 34})"><rect x="-44" y="-11" width="88" height="20" rx="10" fill="#ffd166"/><text y="4" class="here">${t('menu.you_are_here')}</text></g>`;
+    <g transform="translate(${curP.x.toFixed(1)} ${curP.y + 36})"><rect x="-44" y="-11" width="88" height="20" rx="10" fill="#ffd166"/><text y="4" class="here">${t('menu.you_are_here')}</text></g>`;
   return `<svg class="career-map" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true">
-    ${bandSvg}${waves}${isles}
-    <path d="${path}" fill="none" stroke="#0b1d29" stroke-opacity=".55" stroke-width="9" stroke-linecap="round"/>
-    <path d="${path}" fill="none" stroke="#f3e4b8" stroke-width="3" stroke-dasharray="7 8" stroke-linecap="round"/>
-    ${nodes}${ship}
+    <path d="${path}" fill="none" stroke="#06202d" stroke-opacity=".5" stroke-width="8" stroke-linecap="round"/>
+    <path d="${path}" fill="none" stroke="#fff3cf" stroke-width="2.6" stroke-dasharray="7 8" stroke-linecap="round"/>
+    ${labels}${nodes}${ship}
   </svg>`;
 }
 
@@ -258,8 +277,12 @@ function homeScreen() {
       </header>
       ${logoSVG('logo logo-menu')}
       <div class="menu-progress"><b>${t('menu.progress', { n: cur, total: CAREER_COUNT })}</b><span>${esc(allDone ? t('menu.all_done') : t('menu.next', { title: loc(curMeta.title) }))} · ${esc(loc(shipById(curMeta.shipId).displayName))}</span></div>
+      <div class="mode-row">
+        <button class="mode-chip" data-act="endless"><span>🌊</span><b>${t('menu.endless')}</b><small>${t('menu.endless_best', { n: save.endless.bestStreak })}</small></button>
+        <button class="mode-chip" data-act="daily"><span>📅</span><b>${t('menu.daily')}</b><small>${save.daily.date === todayStr() ? `${stars(save.daily.stars)} ${save.daily.best}` : t('menu.daily_new')}</small></button>
+      </div>
       ${errors}${recovered}
-      <div class="map-scroll">${careerMapSVG(cur)}</div>
+      <div class="map-scroll"><div class="map-stack">${careerMapSVG(cur)}</div></div>
       ${DEV ? `<p class="dev-note">${t('app.devmode')}</p>` : ''}
       <nav class="tabbar">
         <button class="tab" data-act="hangar"><span class="tab-ic">🛳</span>${t('menu.hangar')}</button>
@@ -272,6 +295,9 @@ function homeScreen() {
   );
   // haritayı bulunduğun bölüme kaydır
   const sc = overlay.querySelector<HTMLElement>('.map-scroll')!;
+  // zemin tuvali ilk seferde ~1 sn sürebilir: menü önce görünsün, harita hemen ardından dolsun
+  const stack = overlay.querySelector('.map-stack')!;
+  setTimeout(() => { if (stack.isConnected) stack.prepend(careerChartCanvas()); }, 30);
   const node = overlay.querySelector<SVGGElement>(`.node[data-order="${cur}"]`);
   requestAnimationFrame(() => {
     if (node) {
@@ -296,6 +322,8 @@ function homeScreen() {
     homeScreen();
   });
   on('play', () => playLevel(cur));
+  on('endless', () => { audio.unlock(); startEndless(1, 0); });
+  on('daily', () => { audio.unlock(); startDaily(); });
   on('settings', () => settingsScreen(homeScreen));
   on('hangar', () => hangarScreen());
 }
@@ -404,11 +432,63 @@ function playLevel(order: number) {
   startLevel(order);
 }
 
+// ---------- Oyun kipleri: Kariyer / Sonsuz Deniz / Günlük Görev (şartname §3, §7) ----------
+
+type PlayMode =
+  | { kind: 'career' }
+  | { kind: 'endless'; leg: number; total: number }
+  | { kind: 'daily'; date: string };
+let mode: PlayMode = { kind: 'career' };
+let current: { level: LevelConfig; map: MapConfig } | null = null;
+
+const catalog = () => Object.fromEntries(content.ships.map((s) => [s.id, s]));
+const hash32 = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
+const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+/** Sonsuz Deniz etabı: her etap yeni tohum, zorluk etapla artar; gemi açılmış gemilerden. */
+function endlessLeg(leg: number): { level: LevelConfig; map: MapConfig } {
+  const seed = (Math.random() * 2 ** 31) >>> 0;
+  const owned = content.ships.filter(shipUnlocked);
+  const ship = owned[seed % owned.length]!;
+  const b = buildCustom({ id: `endless_${seed}`, title: { tr: `Sonsuz Deniz · ${leg}. etap`, en: `Endless Sea · leg ${leg}` }, seed, difficulty: 10 + (leg - 1) * 7, shipId: ship.id }, catalog());
+  return { level: b.level, map: b.map };
+}
+
+/** Günlük görev: tarih + sürüm (ana.ara) ile sabit tohum → herkes için aynı gemi, hava, başlangıç. */
+function dailyMission(date: string): { level: LevelConfig; map: MapConfig } {
+  const seed = hash32(`${date}|${GAME_VERSION.split('.').slice(0, 2).join('.')}`);
+  const ships = [...content.ships].sort((a, b) => a.id.localeCompare(b.id));
+  const ship = ships[seed % ships.length]!;
+  const b = buildCustom({ id: `daily_${date.replaceAll('-', '')}`, title: { tr: `Günlük Görev · ${date}`, en: `Daily Mission · ${date}` }, seed, difficulty: 25 + (seed % 60), shipId: ship.id }, catalog());
+  return { level: b.level, map: b.map };
+}
+
+function startEndless(leg: number, total: number) {
+  if (leg === 1) {
+    save.endless = { ...save.endless, runs: save.endless.runs + 1 };
+    persist();
+  }
+  mode = { kind: 'endless', leg, total };
+  startMission(endlessLeg(leg));
+}
+
+function startDaily() {
+  const date = todayStr();
+  mode = { kind: 'daily', date };
+  startMission(dailyMission(date));
+}
+
 function startLevel(order: number) {
+  mode = { kind: 'career' };
+  startMission(careerLevel(order, content));
+}
+
+function startMission(lm: { level: LevelConfig; map: MapConfig }) {
   endSession();
   hide();
   audio.stopMenuMusic();
-  const { level, map } = careerLevel(order, content);
+  current = lm;
+  const { level, map } = lm;
   const ship = shipById(level.shipIds[0]!);
   try {
     session = new GameSession({
@@ -416,7 +496,7 @@ function startLevel(order: number) {
       level,
       ship,
       map,
-      catalog: Object.fromEntries(content.ships.map((s) => [s.id, s])),
+      catalog: catalog(),
       settings: save.settings,
       audio,
       dev,
@@ -449,7 +529,7 @@ function pauseScreen(level: LevelConfig) {
     session?.resume();
   };
   on('resume', resume);
-  on('restart', () => startLevel(level.order));
+  on('restart', () => (current ? startMission(current) : startLevel(level.order)));
   on('settings', () => settingsScreen(() => pauseScreen(level)));
   on('levels', homeScreen);
 }
@@ -473,6 +553,7 @@ function colregList(m: Mission): string {
 }
 
 function resultScreen(m: Mission) {
+  if (mode.kind !== 'career') return modeResultScreen(m);
   const ok = m.status === 'success';
   const lv = m.level;
   const score = scoreMission(m);
@@ -506,6 +587,57 @@ function resultScreen(m: Mission) {
   on('next', () => playLevel(next!));
   on('retry', () => startLevel(lv.order));
   on('levels', homeScreen);
+}
+
+/** Sonsuz Deniz / Günlük Görev sonuç ekranı. */
+function modeResultScreen(m: Mission) {
+  const ok = m.status === 'success';
+  const score = scoreMission(m);
+  const md = mode;
+  let head = '', buttons = '';
+  if (md.kind === 'endless') {
+    const total = md.total + (ok ? score.total : 0);
+    const legs = ok ? md.leg : md.leg - 1;
+    if (legs > save.endless.bestStreak || total > save.endless.bestScore) {
+      save.endless = { ...save.endless, bestStreak: Math.max(save.endless.bestStreak, legs), bestScore: Math.max(save.endless.bestScore, total) };
+      persist();
+    }
+    head = ok
+      ? `<p class="unlock">🌊 ${t('result.streak', { n: legs })} · ${t('result.run_score', { n: total })}</p>`
+      : `<p class="err">${t('result.streak_over', { n: legs })} · ${t('result.run_score', { n: total })}</p>`;
+    head += `<p class="muted">${t('result.endless_best', { n: save.endless.bestStreak })}</p>`;
+    buttons = ok
+      ? `<button class="btn primary" data-act="cont">${t('result.continue')}</button><button class="btn ghost" data-act="home">${t('result.menu')}</button>`
+      : `<button class="btn primary" data-act="again">${t('result.endless_again')}</button><button class="btn ghost" data-act="home">${t('result.menu')}</button>`;
+    on('cont', () => startEndless(md.leg + 1, total));
+  } else if (md.kind === 'daily') {
+    if (ok) {
+      const same = save.daily.date === md.date;
+      const best = Math.max(same ? save.daily.best : 0, score.total);
+      const stars = Math.max(same ? save.daily.stars : 0, score.stars) as 0 | 1 | 2 | 3;
+      save.daily = { date: md.date, best, stars };
+      persist();
+    }
+    head = `<p class="muted">${t('result.daily_best', { n: save.daily.date === md.date ? save.daily.best : 0 })}</p><p class="muted small">${t('daily.online_note')}</p>`;
+    buttons = `<button class="btn primary" data-act="retry">${t('result.retry')}</button><button class="btn ghost" data-act="home">${t('result.menu')}</button>`;
+  }
+  const lines = score.lines
+    .map((l) => `<div class="sline"><span class="sl-name">${t(`score.${l.key}`)}<small>${esc(t(`scoreinfo.${l.key}`, l.reason.values))}</small></span><span class="sl-bar"><b style="width:${Math.round(l.ratio * 100)}%"></b></span><span class="sl-pts">${Math.round(l.points)}/${Math.round(l.max)}</span></div>`)
+    .join('');
+  show(
+    `<p class="muted">${esc(loc(m.level.title))} · ${esc(loc(m.ship.displayName))}</p>
+     <h2 class="${ok ? 'ok' : 'err'}">${ok ? t('result.success') : t('result.failed')}</h2>
+     ${!ok && m.failReason ? `<p>${t(`result.fail.${m.failReason}`)}</p>` : ''}
+     <div class="score-head">${stars(score.stars)}<span class="score-total">${score.total}<small>/100</small></span></div>
+     ${head}
+     <div class="breakdown">${lines}</div>
+     ${colregList(m)}
+     ${buttons}`,
+    'dim',
+  );
+  on('again', () => startEndless(1, 0));
+  on('retry', () => current && startMission(current));
+  on('home', homeScreen);
 }
 
 function endSession() {

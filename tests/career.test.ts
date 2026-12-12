@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadContent } from '../src/data/content';
 import { CAREER_COUNT, careerLevel, careerList, catalogOf } from '../src/data/career';
 import { validateLevel, validateMap } from '../src/data/validate';
-import { buildGenerated, HANDMADE_COUNT, shipForOrder } from '../src/world/levelgen';
+import { buildCustom, buildGenerated, HANDMADE_COUNT, shipForOrder } from '../src/world/levelgen';
 import { autopilotRun } from './helpers/autopilot';
 
 const content = loadContent();
@@ -52,4 +52,26 @@ describe('Kariyer — 99 bölüm (D-07)', () => {
     expect(fail?.details, `bölüm ${n}: ${JSON.stringify(fail)}`).toBeUndefined();
     expect(m.status).toBe('success');
   }, 120_000);
+});
+
+describe('Sonsuz Deniz ve Günlük Görev üretimi (şartname §7)', () => {
+  it('rastgele tohumlarla her zorlukta geçerli etap üretilir', () => {
+    const bad: string[] = [];
+    let seed = 12345;
+    for (let leg = 1; leg <= 14; leg++) {
+      for (const shipId of ['motorboat', 'fishing', 'ferry', 'cargo', 'container', 'tanker'] as const) {
+        seed = (seed * 1103515245 + 12345) >>> 0;
+        const b = buildCustom({ id: `endless_${seed}`, title: { tr: 'x', en: 'x' }, seed, difficulty: 10 + (leg - 1) * 7, shipId }, catalog);
+        if (b.errors.length) bad.push(`etap ${leg} ${shipId}: ${b.errors.join(', ')}`);
+        const v = validateLevel(b.level);
+        if (!v.ok) bad.push(`etap ${leg} ${shipId} şema: ${v.errors.join(', ')}`);
+      }
+    }
+    expect(bad).toEqual([]);
+  }, 300_000);
+
+  it('aynı tohum aynı görevi verir (günlük görev herkes için aynı)', () => {
+    const p = { id: 'daily_20261212', title: { tr: 'g', en: 'd' }, seed: 987654321, difficulty: 44, shipId: 'ferry' as const };
+    expect(JSON.stringify(buildCustom(p, catalog))).toBe(JSON.stringify(buildCustom(p, catalog)));
+  });
 });
