@@ -67,6 +67,7 @@ export class GameSession {
     this.hud.assistantMode = o.settings.assistantMode;
     o.root.replaceChildren(this.canvas, this.hud.root);
     this.scene = new Scene3D({ canvas: this.canvas, map: o.map, world: this.mission.world, level: o.level, ship: o.ship, npcs: this.mission.npcs });
+    this.scene.rig.faceHeading(this.mission.state.headingDeg);
     if (o.dev) {
       o.dev.onOrder = (d) => {
         const next = typeof d === 'string' ? d : ALL_ORDERS[Math.max(0, Math.min(ALL_ORDERS.length - 1, ALL_ORDERS.indexOf(this.order) + d))]!;

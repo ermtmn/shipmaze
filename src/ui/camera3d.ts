@@ -48,14 +48,12 @@ export function chooseMode(mapW: number, mapH: number, L: number, view: View3D):
   return { mode: 'follow', distance: followDistance(L) };
 }
 
-/** Oturum boyunca son kamera yönü korunur (bölümden bölüme). */
-let lastYaw = 0;
 
 export class CameraRig {
   mode: 'full' | 'follow' = 'follow';
   /** Kameranın baktığı yön (°): 0 = kuzey, 180 = güney. */
-  yaw = lastYaw;
-  private yawGoal = lastYaw;
+  yaw = 0;
+  private yawGoal = 0;
   baseDistance = 110;
   zoom = 1;
   target: Vec2 = { x: 0, y: 0 };
@@ -79,18 +77,21 @@ export class CameraRig {
     this.zoom = clamp(z, ZOOM_MIN, ZOOM_MAX);
   }
 
+  /** Bölüm başında kamerayı geminin baş yönüne çevirir: gemi ekranda hep ileri (yukarı) gider (D-13). */
+  faceHeading(deg: number): void {
+    this.yaw = this.yawGoal = ((deg % 360) + 360) % 360;
+  }
+
   /** 180° çevir (yumuşak geçiş). Hafif çaprazdaysa en yakın ana yöne göre çevirir. */
   flip(): void {
     const base = Math.abs(((this.yawGoal % 180) + 180) % 180) < 1e-6 ? this.yawGoal : Math.round(this.yawGoal / 180) * 180;
     this.yawGoal = base + 180;
-    lastYaw = this.yawGoal;
   }
 
   /** İki parmakla döndürme: anında uygulanır. */
   rotateBy(deg: number): void {
     this.yawGoal += deg;
     this.yaw += deg;
-    lastYaw = this.yawGoal;
   }
 
   /** Bakış yönü birim vektörü (dünya: x doğu, y güney). */

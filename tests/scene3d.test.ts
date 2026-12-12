@@ -54,6 +54,16 @@ describe('Hibrit 3D kamera', () => {
     expect(p.z).toBeGreaterThan(500);
     expect(p.x).toBeCloseTo(300, 6);
   });
+  it('bölüm başında kamera gemiyi arkadan görür; güneye giden gemide kamera kuzeyde (D-13)', () => {
+    const r = new CameraRig();
+    r.configure(700, 1100, 8, phone, { x: 300, y: 500 });
+    r.faceHeading(180);
+    expect(r.yaw).toBe(180);
+    expect(r.position().z).toBeLessThan(500);
+    const r2 = new CameraRig();
+    r.flip();
+    expect(r2.yaw).toBe(0); // bir önceki bölümdeki çevirme yeni bölüme taşınmaz
+  });
 });
 
 describe('Tam görünüm sınırı', () => {

@@ -80,7 +80,7 @@ export class Hud {
       </div>
       <div class="mini"><canvas width="168" height="168"></canvas></div>
       <button class="panel cam-flip" aria-label="${t('hud.camera_flip')}"><svg viewBox="-20 -20 40 40" aria-hidden="true"><g class="cam-rose"><path d="M0 -15 L5 0 L0 -3 L-5 0Z" fill="#ff6b5a"/><path d="M0 15 L5 0 L0 3 L-5 0Z" fill="#e8e2d0"/><text y="-8" text-anchor="middle" font-size="7" font-weight="800" fill="#fff" class="cam-n">N</text></g><path d="M13 -9 A15 15 0 0 1 13 9" fill="none" stroke="#c9a24a" stroke-width="2.4"/><path d="M13 9 l-4 -1 l4 4 l1 -4z" fill="#c9a24a"/></svg></button>
-      <div class="panel status">
+      <div class="panel status calm" title="${t('hud.damage_tip')}"><span class="st-title">${t('hud.damage')}</span>
         <div class="hull" aria-label="${t('result.hull')}">${ZONES.map((z) => `<i class="hz hz-${z}"></i>`).join('')}</div>
         <div class="sys"><span class="flood-l">${t('hud.flood')}</span><div class="flood"><b></b></div><span class="sys-eng">⚙</span><span class="sys-rud">⎈</span></div>
       </div>
@@ -263,7 +263,11 @@ export class Hud {
       this.q<HTMLElement>(`.hz-${z}`).dataset.state = ratio > 0.7 ? 'ok' : ratio > 0.35 ? 'warn' : 'bad';
     }
     this.q<HTMLElement>('.flood b').style.width = `${Math.round(s.flood * 100)}%`;
-    this.q<HTMLElement>('.status').classList.toggle('flooding', s.flood > 0);
+    const st = this.q<HTMLElement>('.status');
+    st.classList.toggle('flooding', s.flood > 0);
+    // Hasar paneli yalnızca bir hasar olunca görünür (gövde, su alma, makine, dümen)
+    const damaged = s.flood > 0 || s.rudderJammed || s.engineHP < m.ship.systems.engineHP || s.rudderHP < m.ship.systems.rudderHP || ZONES.some((z) => s.hp[z] < m.ship.hpByZone[z]);
+    st.classList.toggle('calm', !damaged);
     this.q<HTMLElement>('.sys-eng').dataset.state = s.engineHP <= 0 ? 'bad' : s.engineHP / m.ship.systems.engineHP < 0.5 ? 'warn' : 'ok';
     this.q<HTMLElement>('.sys-rud').dataset.state = s.rudderJammed ? 'bad' : s.rudderHP / m.ship.systems.rudderHP < 0.5 ? 'warn' : 'ok';
 
