@@ -1,0 +1,98 @@
+{
+  "id": "cargo",
+  "displayName": {
+    "tr": "Yük Gemisi",
+    "en": "Cargo Ship"
+  },
+  "dimensions": {
+    "length": 100,
+    "beam": 16
+  },
+  "draft": 6.0,
+  "massClass": "heavy",
+  "movement": {
+    "maxSpeed": 6.2,
+    "acceleration": 0.07,
+    "deceleration": 0.05,
+    "engineOrderRatios": {
+      "stop": 0,
+      "dead_slow": 0.12,
+      "slow": 0.3,
+      "half": 0.58,
+      "full": 1
+    }
+  },
+  "rudder": {
+    "limitDeg": 35,
+    "rateDegSec": 3.5,
+    "yawGain": 0.45,
+    "yawDamping": 0.55
+  },
+  "resistance": {
+    "windArea": 0.8,
+    "currentFactor": 0.55
+  },
+  "hpByZone": {
+    "bow": 1500,
+    "stern": 1350,
+    "port": 1425,
+    "starboard": 1425
+  },
+  "floodRateByZone": {
+    "bow": 0.5,
+    "stern": 0.6,
+    "port": 0.5,
+    "starboard": 0.5
+  },
+  "systems": {
+    "engineHP": 900,
+    "rudderHP": 700
+  },
+  "cargoType": "general",
+  "unlockRule": {
+    "type": "level",
+    "levelId": "career_029"
+  },
+  "upgrades": [
+    {
+      "kind": "engine",
+      "levels": [
+        {
+          "cost": 2500,
+          "multiplier": 1.03
+        },
+        {
+          "cost": 5000,
+          "multiplier": 1.06
+        }
+      ]
+    },
+    {
+      "kind": "rudder",
+      "levels": [
+        {
+          "cost": 2000,
+          "multiplier": 1.04
+        }
+      ]
+    },
+    {
+      "kind": "hull",
+      "levels": [
+        {
+          "cost": 3000,
+          "multiplier": 1.06
+        }
+      ]
+    },
+    {
+      "kind": "maintenance",
+      "levels": [
+        {
+          "cost": 1750,
+          "multiplier": 1.05
+        }
+      ]
+    }
+  ]
+}

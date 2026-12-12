@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { ENGINE_ORDERS, type EngineOrder } from '../data/types';
 
 /**
@@ -58,7 +59,7 @@ export class Telegraph {
     for (const o of ENGINE_ORDERS) sector(ORDER_ANGLE[o], LABEL[o], o === 'stop' ? 'stop' : 'ahead');
     const lab = (t: string, a: number, c: string) => { const [x, y] = polar(R * 0.3, a); return `<text x="${x}" y="${y}" fill="${c}" font-size="7" font-weight="800" text-anchor="middle" dominant-baseline="middle" letter-spacing="1" font-family="Georgia, serif" transform="rotate(${a} ${x} ${y})">${t}</text>`; };
     const bolts = Array.from({ length: 12 }, (_, i) => { const [x, y] = polar(R + 11.5, i * 30); return `<circle cx="${x}" cy="${y}" r="2" fill="#7a5a1c"/><circle cx="${x - 0.5}" cy="${y - 0.5}" r="1" fill="#fff2c0"/>`; }).join('');
-    this.el.innerHTML = `<svg viewBox="0 0 200 200" role="slider" aria-label="Makine telgrafı" aria-valuemin="0" aria-valuemax="4" aria-valuenow="0" tabindex="0">
+    this.el.innerHTML = `<svg viewBox="0 0 200 200" role="slider" aria-label="${t('tele.caption')}" aria-valuemin="0" aria-valuemax="4" aria-valuenow="0" tabindex="0">
       <defs>
         <radialGradient id="tg-brass" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#fff3c4"/><stop offset=".35" stop-color="#e2be62"/><stop offset=".75" stop-color="#a77a26"/><stop offset="1" stop-color="#5e4210"/></radialGradient>
         <linearGradient id="tg-bar" x1="0" x2="1"><stop offset="0" stop-color="#6e4f15"/><stop offset=".45" stop-color="#f4dc92"/><stop offset=".6" stop-color="#d1a64a"/><stop offset="1" stop-color="#6e4f15"/></linearGradient>
@@ -71,7 +72,7 @@ export class Telegraph {
       <circle cx="${CX}" cy="${CY}" r="${R}" fill="url(#tg-face)"/>
       ${sec}${lab('AHEAD', 66, '#c9a24a')}${lab('ASTERN', -66, '#5b5a55')}
       <path id="tg-cap" d="M40,130 A62,62 0 0 0 160,130" fill="none"/>
-      <text font-size="6.5" fill="#c9a24a" letter-spacing="2" font-family="Georgia, serif"><textPath href="#tg-cap" startOffset="50%" text-anchor="middle">MAKİNE TELGRAFI · SHIPMAZE</textPath></text>
+      <text font-size="6.5" fill="#c9a24a" letter-spacing="2" font-family="Georgia, serif"><textPath href="#tg-cap" startOffset="50%" text-anchor="middle">${t('tele.caption')}</textPath></text>
       <g class="tg-reply"><line x1="${CX}" y1="${CY}" x2="${CX}" y2="${CY - R * 0.38}" stroke="#e9d9a6" stroke-width="2.5" stroke-linecap="round"/></g>
       <circle cx="${CX}" cy="${CY}" r="${R}" fill="url(#tg-glass)" pointer-events="none"/>
       <g class="tg-lever" filter="url(#tg-sh)">

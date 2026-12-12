@@ -22,7 +22,8 @@ Hedef platform iOS ve Android'dir. Aynı kod tarayıcıda (GitHub Pages) ve Capa
 | 2 | Dikey kesit: 3D görünüm (karar D-01), pirinç telgraf, 3 gemi, su alma/batma/arıza, hava, ses, 100 puan/yıldız, kayıt, 5 bölüm | ✅ kod + testler · ⏳ gerçek cihaz testi ([docs/cihaz-testi.md](docs/cihaz-testi.md)) |
 | 2+ | Dümen tekerleği (D-02), dalga etkisi, Ege tipi gemiler, COLREG trafik + puan (D-03), Adalar Labirenti, yunus/balina | ✅ kod + testler · ⏳ cihaz testi |
 | 3 | Mobil uygulama: Capacitor (D-05), Android APK + iOS derlemesi GitHub Actions'ta ([docs/mobil-derleme.md](docs/mobil-derleme.md)) | 🟡 derleme hazır · ⏳ TestFlight secret'ları ve cihaz testi |
-| 4-7 | Denizcilik sistemleri (COLREG, 6 gemi, gece) → içerik → online → yayın | ⬜ |
+| 4 | Denizcilik sistemleri: 6 gemi, gece/fenerler, Kural 19, asistan Kapalı/Temel/Tam, 99 bölümlük kariyer (D-07), yeni menü + İngilizce (D-08), kamera döndürme (D-06) | ✅ kod + testler · ⏳ uzman COLREG incelemesi, cihaz testi |
+| 5-7 | İçerik ince ayarı, sonsuz mod, günlük görev → çevrimiçi sıralama + reklam → yayın | ⬜ |
 
 ## Kurulum
 

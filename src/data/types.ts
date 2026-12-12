@@ -136,10 +136,14 @@ export interface LevelConfig {
   trafficScenario: string | null;
   /** Trafik gemileri (isteğe bağlı). */
   traffic?: TrafficShip[];
+  /** Günün saati (Faz 4): gece seyir fenerleriyle COLREG; yoksa gündüz. */
+  timeOfDay?: TimeOfDay;
   timeTarget: { parSec: number; goldSec: number; failAfterSec: number | null };
   scoringProfile: { includesColreg: boolean };
   tutorialHints: { atSec: number; textKey: string }[];
 }
+
+export type TimeOfDay = 'day' | 'dusk' | 'night';
 
 export type MapAreaKind = 'land' | 'pier' | 'rock' | 'shoal';
 
@@ -201,6 +205,8 @@ export interface SyncEvent {
 export interface SaveGame {
   schemaVersion: number;
   playerId: string;
+  /** Oyuncunun seçtiği kaptan adı (sıralama listesinde görünecek; boş = henüz seçilmedi). */
+  playerName: string;
   /** Her yerel değişiklikte +1; çakışma çözümünde kullanılır. */
   localRevision: number;
   completedLevels: string[];

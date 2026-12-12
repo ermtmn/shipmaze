@@ -47,12 +47,22 @@ describe('Kayıt göçü (migration)', () => {
       settings: { ...createNewSave('x').settings, vibration: false, tilt: { neutralDeg: 12.5, sensitivity: 1.8, deadZoneDeg: 2, calibrated: true } },
     };
     const s = migrateSave(v1);
-    expect(s.schemaVersion).toBe(2);
+    expect(s.schemaVersion).toBe(3);
     expect('tilt' in s.settings).toBe(false);
     expect(s.settings.vibration).toBe(false);
     expect(s.stars).toEqual({ proto_001: 3, proto_002: 2 });
     expect(s.bestScores.proto_001).toBe(94);
     expect(s.unlockedShips).toEqual(['motorboat', 'fishing']);
+  });
+
+  it('v2 kaydı v3\'e yükselir: kaptan adı boş eklenir, ilerleme korunur', () => {
+    const v2: Record<string, unknown> = { ...createNewSave('v2-oyuncu'), schemaVersion: 2, completedLevels: ['proto_001'], stars: { proto_001: 2 } };
+    delete v2.playerName;
+    const s = migrateSave(v2);
+    expect(s.schemaVersion).toBe(3);
+    expect(s.playerName).toBe('');
+    expect(s.completedLevels).toEqual(['proto_001']);
+    expect(s.stars).toEqual({ proto_001: 2 });
   });
 
   it('gelecek sürüm kaydını reddeder (veri kaybı yerine hata)', () => {

@@ -1,3 +1,4 @@
+import { ShantyPlayer } from './shanty';
 /**
  * Ses (şartname §16): motor (gemiye göre perde), dalga ortamı, telgraf zili, çarpma, su alma alarmı,
  * sakin/tehlike/başarı dinamik müziği. Ayrı düzeyler: müzik, efekt, ortam, asistan.
@@ -13,6 +14,8 @@ export interface Volumes {
 }
 
 export class GameAudio {
+  private shanty: ShantyPlayer | null = null;
+  private menuWanted = false;
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private bus: Record<keyof Volumes, GainNode> | null = null;
@@ -50,6 +53,20 @@ export class GameAudio {
     const mk = () => { const g = c.createGain(); g.connect(this.master!); return g; };
     this.bus = { music: mk(), sfx: mk(), ambient: mk(), assistant: mk() };
     this.applyVolumes();
+    if (this.menuWanted) this.startMenuMusic();
+  }
+
+  /** Menüde denizci şarkısı. Ses bağlamı henüz açılmadıysa ilk dokunuşta başlar. */
+  startMenuMusic(): void {
+    this.menuWanted = true;
+    if (!this.ctx || !this.bus) return;
+    this.shanty ??= new ShantyPlayer(this.ctx, this.bus.music);
+    this.shanty.start();
+  }
+
+  stopMenuMusic(): void {
+    this.menuWanted = false;
+    this.shanty?.stop();
   }
 
   setVolumes(v: Volumes): void {

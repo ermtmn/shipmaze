@@ -9,7 +9,7 @@ import type { WorldMap } from '../world/map';
 import { buildHeightField, heightAt, sampleHeight, type HeightField } from '../world/terrain';
 import { CameraRig, FOV_DEG } from './camera3d';
 import { MarineLife } from './marine3d';
-import { buildShipModel } from './ships3d';
+import { buildShipModel, glowSprite } from './ships3d';
 
 /**
  * 3D sahne (karar D-01: gerçekçi, eğik kamera, kuzey yukarı). Harita verisinden üretilir;
@@ -56,7 +56,7 @@ const WATER_FRAG = /* glsl */ `
 uniform sampler2D uH; uniform vec2 uOrigin; uniform vec2 uSize; uniform float uTime; uniform vec3 uSun;
 uniform vec2 uGridCenter; uniform float uGridSize; uniform float uIsFar;
 uniform vec3 uDeep; uniform vec3 uShallow; uniform vec3 uSky; uniform vec3 uSand; uniform float uWave;
-uniform vec3 uFogColor; uniform float uFogNear; uniform float uFogFar;
+uniform vec3 uFogColor; uniform float uFogNear; uniform float uFogFar; uniform float uLight;
 ${WAVE_GLSL}
 varying vec3 vW; varying vec3 vWave;
 float hh(vec2 p){ vec2 i=floor(p); vec2 f=fract(p); f=f*f*(3.-2.*f);
@@ -99,6 +99,7 @@ void main(){
   foam += smoothstep(0.78, 0.95, fbm2(w*0.05 + vec2(t*0.03, 0.))) * 0.25 * max(0., uWave - 1.);
   foam += crest * (0.25 + 0.75*fbm2(w*0.25 + vec2(t*.3))) * smoothstep(0.3, 1.2, uWA[0]);
   col = mix(col, vec3(0.95, 0.98, 1.0), clamp(foam, 0., 1.)*0.85);
+  col *= uLight;
   float d = length(cameraPosition - vW);
   col = mix(col, uFogColor, smoothstep(uFogNear, uFogFar, d));
   gl_FragColor = vec4(col, 1.);
@@ -106,6 +107,7 @@ void main(){
   #include <colorspace_fragment>
 }`;
 
+const NIGHT_SKY = new THREE.Color('#0a1424');
 const SKY: Record<string, string> = { clear: '#b7ccd4', rain: '#8d99a1', fog: '#c3c9cc', strong_wind: '#a9bcc6', rough_sea: '#9fb2bc', storm: '#5d6a72' };
 const WAVE: Record<string, number> = { calm: 0.7, slight: 1, moderate: 1.4, rough: 1.9, very_rough: 2.4 };
 
@@ -144,6 +146,9 @@ export class Scene3D {
   private rainPos: Float32Array;
   private rainSeed = new Float32Array(1600 * 3);
   private skyColor = new THREE.Color(SKY.clear);
+  /** 0 gündüz, 0.45 alacakaranlık, 1 gece. */
+  private night = 0;
+  private glows: THREE.Sprite[] = [];
   private time = 0;
   private shake = 0;
   private lastImpactSeen = -Infinity;
@@ -173,7 +178,6 @@ export class Scene3D {
 
     this.field = buildHeightField(o.world);
     this.buildTerrain();
-    this.buildSkirt();
     this.waterMat = this.buildWater();
     this.buildPiers();
     this.buildRocks();
@@ -189,39 +193,16 @@ export class Scene3D {
       this.npcViews.push({ npc, model, pose: { heave: 0, pitch: 0, roll: 0 }, wakeT: 0 });
     }
     this.marine = new MarineLife(this.scene, o.world, [...o.level.id].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7) % 9973);
+    this.night = o.level.timeOfDay === 'night' ? 1 : o.level.timeOfDay === 'dusk' ? 0.45 : 0;
+    this.scene.traverse((ob) => { if (ob.userData.glow) this.glows.push(ob as THREE.Sprite); });
+    this.skyColor.set(SKY[o.level.weatherTimeline[0]?.type ?? 'clear'] ?? SKY.clear!).lerp(NIGHT_SKY, this.night * 0.92);
+    (this.scene.background as THREE.Color).copy(this.skyColor);
     const r = this.buildRain();
     this.rain = r.lines;
     this.rainPos = r.pos;
   }
 
   // ---------------- Kurulum ----------------
-
-  private buildTerrain(): void {
-    const f = this.field;
-    const w = (f.cols - 1) * f.cell, h = (f.rows - 1) * f.cell;
-    const geo = new THREE.PlaneGeometry(w, h, f.cols - 1, f.rows - 1);
-    geo.rotateX(-Math.PI / 2);
-    geo.translate(f.originX + w / 2, 0, f.originZ + h / 2);
-    const pos = geo.attributes.position as THREE.BufferAttribute;
-    const colors = new Float32Array(pos.count * 3);
-    const tmp = new THREE.Color();
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i), z = pos.getZ(i);
-      // PlaneGeometry köşe sırası ızgara ile aynı (satır = z)
-      const hgt = f.heights[i]!;
-      pos.setY(i, Math.max(hgt, -8));
-      const gx = heightAt(f, x + f.cell, z) - heightAt(f, x - f.cell, z), gz = heightAt(f, x, z + f.cell) - heightAt(f, x, z - f.cell);
-      this.terrainColor(x, z, hgt, Math.hypot(gx, gz) / (2 * f.cell), tmp);
-      colors[i * 3] = tmp.r;
-      colors[i * 3 + 1] = tmp.g;
-      colors[i * 3 + 2] = tmp.b;
-    }
-    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    geo.computeVertexNormals();
-    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
-    mesh.receiveShadow = mesh.castShadow = true;
-    this.scene.add(mesh);
-  }
 
   private readonly tc = {
     sand: new THREE.Color('#dccb9b'), g1: new THREE.Color('#5a7a42'), g2: new THREE.Color('#41612f'), forest: new THREE.Color('#28451f'),
@@ -253,67 +234,70 @@ export class Scene3D {
   }
 
   /**
-   * Uzaklaştırınca ekranın kenarında boşluk kalmasın diye ayrıntılı arazinin çevresine kaba bir "etek" arazi.
-   * Iç çizgileri ayrıntılı ızgaranın kenarına hizalı; içerisi 30 m aşağıda (ayrıntılı arazinin altında gizli).
+   * Tek parça arazi (zoom out'ta dikiş yok): ayrıntılı yükseklik alanı ızgarası olduğu gibi kullanılır,
+   * dışına doğru hücreler geometrik büyür (3 km'ye kadar). Normaller ve renk tek mesh üzerinde hesaplanır.
    */
-  private buildSkirt(): void {
+  private buildTerrain(): void {
     const f = this.field;
     const x0 = f.originX, x1 = f.originX + (f.cols - 1) * f.cell;
     const z0 = f.originZ, z1 = f.originZ + (f.rows - 1) * f.cell;
-    const M = 3000, step = 45;
-    const axis = (a0: number, a1: number): number[] => {
-      const out: number[] = [];
-      for (let v = a0 - M; v < a0; v += step * (v < a0 - 600 ? 2 : 1)) out.push(v);
-      out.push(a0, a0 + f.cell * 2, a1 - f.cell * 2, a1);
-      const tail: number[] = [];
-      for (let v = a1 + M; v > a1; v -= step * (v > a1 + 600 ? 2 : 1)) tail.push(v);
-      return out.concat(tail.reverse());
+    const M = 3000;
+    const outer = (): number[] => {
+      const d: number[] = [];
+      let step = f.cell, acc = 0;
+      while (acc < M) { step *= 1.12; acc += step; d.push(acc); }
+      return d;
     };
-    const xs = axis(x0, x1), zs = axis(z0, z1);
-    const nx = xs.length, nz = zs.length;
+    const od = outer();
+    const axis = (a0: number, n: number): number[] => [
+      ...od.slice().reverse().map((v) => a0 - v),
+      ...Array.from({ length: n }, (_, i) => a0 + i * f.cell),
+      ...od.map((v) => a0 + (n - 1) * f.cell + v),
+    ];
+    const xs = axis(x0, f.cols), zs = axis(z0, f.rows);
+    const nx = xs.length, nz = zs.length, ox = od.length, oz = od.length;
     const pos = new Float32Array(nx * nz * 3), col = new Float32Array(nx * nz * 3);
-    const tmp = new THREE.Color();
-    const inside = (x: number, z: number) => x > x0 + 1e-3 && x < x1 - 1e-3 && z > z0 + 1e-3 && z < z1 - 1e-3;
-    const onEdge = (x: number, z: number) => x >= x0 - 1e-3 && x <= x1 + 1e-3 && z >= z0 - 1e-3 && z <= z1 + 1e-3 && !inside(x, z);
-    const hAt = (x: number, z: number) => (onEdge(x, z) ? Math.max(heightAt(f, x, z), -8) : this.skirtHeight(x, z));
+    const hs = new Float32Array(nx * nz);
     for (let j = 0; j < nz; j++) {
       for (let i = 0; i < nx; i++) {
-        const x = xs[i]!, z = zs[j]!, k = (j * nx + i) * 3;
-        const hgt = inside(x, z) ? Math.max(heightAt(f, x, z), -8) - 30 : hAt(x, z);
-        pos[k] = x; pos[k + 1] = hgt; pos[k + 2] = z;
-        const e = 6;
-        const slope = Math.hypot(this.skirtHeight(x + e, z) - this.skirtHeight(x - e, z), this.skirtHeight(x, z + e) - this.skirtHeight(x, z - e)) / (2 * e);
-        // renk için yükseklik sınırlı: yüksek tepeler kaya rengine dönüp kararmasın
-        this.terrainColor(x, z, hgt > 0 ? Math.min(hgt, 9) : hgt, Math.min(slope, 0.4), tmp);
-        col[k] = tmp.r; col[k + 1] = tmp.g; col[k + 2] = tmp.b;
+        const fi = i - ox, fj = j - oz;
+        const inside = fi >= 0 && fi < f.cols && fj >= 0 && fj < f.rows;
+        hs[j * nx + i] = inside ? Math.max(f.heights[fj * f.cols + fi]!, -8) : this.skirtHeight(xs[i]!, zs[j]!);
       }
     }
-    const idx: number[] = [];
+    const tmp = new THREE.Color();
+    for (let j = 0; j < nz; j++) {
+      for (let i = 0; i < nx; i++) {
+        const k = j * nx + i, x = xs[i]!, z = zs[j]!, hgt = hs[k]!;
+        pos[k * 3] = x; pos[k * 3 + 1] = hgt; pos[k * 3 + 2] = z;
+        const il = Math.max(0, i - 1), ir = Math.min(nx - 1, i + 1), jl = Math.max(0, j - 1), jr = Math.min(nz - 1, j + 1);
+        const gx = (hs[j * nx + ir]! - hs[j * nx + il]!) / Math.max(1e-3, xs[ir]! - xs[il]!);
+        const gz = (hs[jr * nx + i]! - hs[jl * nx + i]!) / Math.max(1e-3, zs[jr]! - zs[jl]!);
+        // renk için yükseklik sınırlı: uzak tepeler kaya rengine dönüp kararmasın (iç ve dış aynı kural → dikiş yok)
+        this.terrainColor(x, z, hgt > 0 ? Math.min(hgt, 13) : hgt, Math.min(Math.hypot(gx, gz), 0.9), tmp);
+        col[k * 3] = tmp.r; col[k * 3 + 1] = tmp.g; col[k * 3 + 2] = tmp.b;
+      }
+    }
+    const idx = new Uint32Array((nx - 1) * (nz - 1) * 6);
+    let q = 0;
     for (let j = 0; j < nz - 1; j++) {
       for (let i = 0; i < nx - 1; i++) {
         const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1;
-        idx.push(a, c, b, b, c, d);
+        idx[q++] = a; idx[q++] = c; idx[q++] = b; idx[q++] = b; idx[q++] = c; idx[q++] = d;
       }
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    geo.setIndex(idx);
-    // Normaller geometriden değil yükseklik fonksiyonundan: kenardaki gizli basamak gölge çizgisi bırakmasın
-    const nrm = new Float32Array(nx * nz * 3);
-    const g = (x: number, z: number) => (x >= x0 && x <= x1 && z >= z0 && z <= z1 ? Math.max(heightAt(f, x, z), -8) : this.skirtHeight(x, z));
-    for (let j = 0; j < nz; j++) {
-      for (let i = 0; i < nx; i++) {
-        const x = xs[i]!, z = zs[j]!, e = 4, k = (j * nx + i) * 3;
-        const dx = (g(x + e, z) - g(x - e, z)) / (2 * e), dz = (g(x, z + e) - g(x, z - e)) / (2 * e);
-        const l = Math.hypot(dx, 1, dz);
-        nrm[k] = -dx / l; nrm[k + 1] = 1 / l; nrm[k + 2] = -dz / l;
-      }
-    }
-    geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+    geo.setIndex(new THREE.BufferAttribute(idx, 1));
+    geo.computeVertexNormals();
     const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
+    mesh.receiveShadow = mesh.castShadow = true;
     this.scene.add(mesh);
+    this.buildOuterTrees(x0, x1, z0, z1);
+  }
 
+  private buildOuterTrees(x0: number, x1: number, z0: number, z1: number): void {
     // Etek üzerinde seyrek ağaçlar (yakın halka)
     const pts: [number, number, number, number][] = [];
     let seed = 29;
@@ -351,7 +335,7 @@ export class Scene3D {
       uTime: { value: 0 }, uSun: { value: new THREE.Vector3(0.35, 0.42, -0.84) }, uDeep: { value: new THREE.Color('#0b3048') }, uShallow: { value: new THREE.Color('#2aa7a6') },
       uSky: { value: this.skyColor.clone() }, uSand: { value: new THREE.Color('#d4bf8f') }, uWave: { value: 1 },
       uFogColor: { value: this.skyColor.clone() }, uFogNear: { value: 300 }, uFogFar: { value: 1200 },
-      uGridCenter: { value: new THREE.Vector2() }, uGridSize: { value: 400 }, uIsFar: { value: 0 },
+      uGridCenter: { value: new THREE.Vector2() }, uGridSize: { value: 400 }, uIsFar: { value: 0 }, uLight: { value: 1 },
       uWDX: { value: zeros() }, uWDZ: { value: zeros() }, uWK: { value: zeros() }, uWW: { value: zeros() }, uWA: { value: zeros() }, uWP: { value: zeros() },
     };
     const near = new THREE.ShaderMaterial({ uniforms, vertexShader: WATER_VERT, fragmentShader: WATER_FRAG });
@@ -456,8 +440,14 @@ export class Scene3D {
         else { cone(false, 3.4); cone(true, 2.7); }
       }
     }
+    // fener (gece): IALA renkleri — iskele kırmızı, sancak yeşil, diğerleri beyaz; çakar
+    const lc = b.type === 'port' ? 0xff3344 : b.type === 'starboard' ? 0x33ff88 : b.type === 'isolated_danger' ? 0xffffff : 0xfff3c4;
+    const lamp = glowSprite(lc, 3.2);
+    lamp.position.y = 3.3;
+    lamp.userData.flash = b.type === 'port' || b.type === 'starboard' ? 4 : b.type === 'safe_water' ? 10 : 1;
+    g.add(lamp);
     g.position.set(b.x, 0, b.y);
-    g.traverse((o) => { o.castShadow = true; });
+    g.traverse((o) => { if (!o.userData.glow) o.castShadow = true; });
     this.scene.add(g);
     this.buoyGroups.push(g);
   }
@@ -635,7 +625,7 @@ export class Scene3D {
     this.wake.instanceMatrix.needsUpdate = true;
     if (this.wake.instanceColor) this.wake.instanceColor.needsUpdate = true;
 
-    this.marine.update(m.time, dt, x, z, heading, wave, Math.abs(s.u));
+    this.marine.update(m.time, dt, x, z, heading, wave, Math.abs(s.u), this.rig.yaw);
 
     // Şamandıralar, hedef
     this.buoyGroups.forEach((g) => {
@@ -649,9 +639,10 @@ export class Scene3D {
     const pulse = 0.5 + 0.5 * Math.sin(this.time * 3);
     (this.goal.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>).material.opacity = 0.55 + 0.4 * pulse;
 
-    // Hava: gökyüzü, sis, dalga, yağmur
+    // Hava: gökyüzü, sis, dalga, yağmur; gece/alacakaranlık (Faz 4)
     const w = m.weather;
-    const target = new THREE.Color(SKY[w.keyframe.type] ?? SKY.clear);
+    const night = this.night;
+    const target = new THREE.Color(SKY[w.keyframe.type] ?? SKY.clear).lerp(NIGHT_SKY, night * 0.92);
     this.skyColor.lerp(target, Math.min(1, dt * 0.6));
     (this.scene.background as THREE.Color).copy(this.skyColor);
     const fog = this.scene.fog as THREE.Fog;
@@ -667,7 +658,8 @@ export class Scene3D {
     const gsize = Math.max(320, this.rig.distance * 3.6);
     const cellSz = gsize / 220;
     const gc = u.uGridCenter!.value as THREE.Vector2;
-    gc.set(Math.round(this.rig.target.x / cellSz) * cellSz, Math.round((this.rig.target.y - this.rig.distance * 0.35) / cellSz) * cellSz);
+    const fw = this.rig.forward;
+    gc.set(Math.round((this.rig.target.x + fw.x * this.rig.distance * 0.35) / cellSz) * cellSz, Math.round((this.rig.target.y + fw.y * this.rig.distance * 0.35) / cellSz) * cellSz);
     u.uGridSize!.value = gsize;
     u.uWave!.value += (wave - u.uWave!.value) * Math.min(1, dt * 0.5);
     (u.uSky!.value as THREE.Color).copy(this.skyColor);
@@ -676,12 +668,24 @@ export class Scene3D {
     u.uFogFar!.value = fog.far;
     if (this.farWaterMat) {
       const fu = this.farWaterMat.uniforms;
-      for (const k of ['uTime', 'uGridSize', 'uFogNear', 'uFogFar', 'uWave']) fu[k]!.value = u[k]!.value;
+      for (const k of ['uTime', 'uGridSize', 'uFogNear', 'uFogFar', 'uWave', 'uLight']) fu[k]!.value = u[k]!.value;
       (fu.uGridCenter!.value as THREE.Vector2).copy(gc);
     }
     const dim = w.keyframe.type === 'storm' ? 0.45 : w.keyframe.type === 'rain' ? 0.7 : w.keyframe.type === 'fog' ? 0.75 : 1;
-    this.sun.intensity += (3.0 * dim - this.sun.intensity) * Math.min(1, dt);
+    // gece: güneş yerine soluk mavi ay ışığı
+    this.sun.intensity += (3.0 * dim * (1 - night * 0.86) - this.sun.intensity) * Math.min(1, dt);
+    this.sun.color.set(night > 0.5 ? '#9fb6ff' : night > 0.2 ? '#ffb27a' : '#ffe2b0');
     this.hemi.color.copy(this.skyColor);
+    this.hemi.intensity = 0.75 * (1 - night * 0.55);
+    u.uLight!.value = 1 - night * 0.74;
+    // fener haleleri: gece görünür; uzaktan da seçilsin diye kamera mesafesiyle büyür; şamandıralar çakar
+    const gk = Math.min(3, Math.max(1, D / 110));
+    for (const sp of this.glows) {
+      const flash = sp.userData.flash as number | undefined;
+      const on = flash ? (this.time * flash) % 4 < (flash >= 4 ? 1.2 : 0.6) : true;
+      (sp.material as THREE.SpriteMaterial).opacity = Math.min(1, night * 1.2) * (on ? 0.9 : 0.06);
+      sp.scale.setScalar((sp.userData.base as number) * gk * (0.6 + 0.4 * night));
+    }
 
     // Kamera
     this.rig.update({ x, y: z }, heading, s.u, dt);

@@ -14,7 +14,7 @@ Durum: ✅ tamamlandı (test geçti) · 🟡 kısmen · ⬜ başlamadı.
 | REQ-006 | Dümen saat yönü = sancak (+), tersi = iskele (−) | §5, D-02 | P0 | 1 | helm.test.ts, D2 | ✅ (birim; gerçek cihaz bekliyor)
 | REQ-007 | Sabit 1/60 s simülasyon adımı, FPS'ten bağımsız | §5 | P0 | 1 | T03 (physics.test.ts) | ✅ |
 | REQ-008 | Yarı gerçekçi fizik: atalet, hıza bağlı dümen, durma mesafesi, rüzgâr/akıntı | §2, §5 | P0 | 1 | T04, physics.test.ts | ✅ (motorlu tekne; diğer gemiler Faz 2/4) |
-| REQ-009 | Hibrit kamera: küçük haritada tam görünüm, büyükte takip + mini harita | §1, §6 | P0 | 1-2 | scene3d.test.ts + tarayıcı | ✅ (3D eğik kamera, D-01) |
+| REQ-009 | Hibrit kamera: küçük haritada tam görünüm, büyükte takip + mini harita | §1, §6, D-06 | P0 | 1-2 | scene3d.test.ts + tarayıcı | ✅ (3D eğik kamera; 180° çevirme düğmesi, iki parmakla çapraz döndürme, zoom 0,3–1,8×; tek parça arazi, uzaklaştırmada dikiş yok) |
 | REQ-010 | İki parmak yakınlaştırma yalnızca harita incelemede | §6 | P1 | 2 | scene3d.test.ts (sınırlar) | 🟡 (kod ✅; gerçek dokunmatik cihaz testi bekliyor) |
 | REQ-011 | HUD: görev, mesafe, pusula, hava, hasar (üst); telgraf + hız (alt) | §6 | P0 | 1-2 | Tarayıcı | ✅ (pusula şeridi, dümen açısı göstergesi, gövde/su/sistem paneli) |
 | REQ-012 | 320 px ve notch/home bar güvenli alan desteği | §6 | P0 | 0-1 | Tarayıcı 320×568 | 🟡 (320 px ✅; notch'lu cihaz bekliyor) |
@@ -25,10 +25,10 @@ Durum: ✅ tamamlandı (test geçti) · 🟡 kısmen · ⬜ başlamadı.
 | REQ-017 | Bölgesel hasar (baş/kıç/iskele/sancak), su alma, batma | §10 | P0 | 2 | damage.test.ts | ✅ |
 | REQ-018 | Makine ve dümen arızası | §10 | P0 | 2 | T06 (damage.test.ts) | ✅ |
 | REQ-019 | Dinamik hava: açık, yağmur, sis, rüzgâr, dalga, fırtına; bölüm içinde değişebilir | §9 | P0 | 2, 4 | mission.test.ts + tarayıcı | 🟡 (zaman çizelgesi, rüzgâr/akıntı, yağmur, sis, dalga görseli ✅; fırtına senaryosu Faz 4; dalga alanı gemiyi sallar ve küçük teknede dümeni zorlar ✅) |
-| REQ-020 | COLREG kademeli müfredat, CPA/TCPA risk, açıklanabilir puan | §11, D-03 | P0 | 2→ | colreg.test.ts (T07) | 🟡 (Kural 13/14/15/17, CPA/TCPA, NPC trafik, puan ve sonuç ekranı ✅; Kural 19 kısıtlı görüş ve müfredat Faz 4; uzman incelemesi bekliyor)
-| REQ-021 | Kaptan asistanı: Kapalı/Temel/Tam; dümene müdahale etmez | §11 | P0 | 2→4 | Tarayıcı | 🟡 (riskli karşılaşmada COLREG önerisi ✅; Kapalı/Tam ayarı Faz 4)
+| REQ-020 | COLREG kademeli müfredat, CPA/TCPA risk, açıklanabilir puan | §11, D-03 | P0 | 4 | colreg.test.ts, faz4.test.ts (T07) | 🟡 (Kural 13/14/15/17/19, CPA/TCPA, NPC trafik, gece fenerleri, kısıtlı görüş, müfredat 99 bölüme dağıtıldı; uzman incelemesi bekliyor) |
+| REQ-021 | Kaptan asistanı: Kapalı/Temel/Tam; dümene müdahale etmez | §11 | P0 | 4 | Tarayıcı | ✅ (Kapalı / Temel: COLREG önerisi / Tam: + CPA-TCPA ve rotadaki engel–durma mesafesi; ayarlardan seçilir) |
 | REQ-022 | 100 puan / 1-3 yıldız; COLREG'siz görevde normalizasyon | §12 | P0 | 2 | damage.test.ts (puanlama) | ✅ |
-| REQ-023 | 100 elle tasarlanmış kariyer bölümü, müfredata uygun | §2, §8 | P0 | 5 | T11 | ⬜ |
+| REQ-023 | Kariyer bölümleri, müfredata uygun (ürün sahibi: 99 bölüm, D-07) | §2, §8, D-07 | P0 | 5 | career.test.ts (T11) | 🟡 (99 bölüm: 1–6 elle, 7–99 deterministik üretici; tamamı doğrulayıcıdan geçer; örnek bölümler otopilotla bitirildi; elle ince ayar ve oynanış testi bekliyor) |
 | REQ-024 | Sonsuz mod: seed tabanlı, çözülebilirlik doğrulaması | §7, §14 | P0 | 5 | T11 | ⬜ |
 | REQ-025 | Günlük görev: tarih+sürüm seed, çevrimiçi doğrulama | §7, §14 | P0 | 5-6 | Birim | ⬜ |
 | REQ-026 | Her seviyede en az bir ulaşılabilir rota; çözümsüz harita yayınlanmaz | §7 | P0 | 1, 5 | content.test.ts + otopilot | ✅ (BFS doğrulayıcı + gerçek fizikle otopilot bitirme testi) |
@@ -45,7 +45,7 @@ Durum: ✅ tamamlandı (test geçti) · 🟡 kısmen · ⬜ başlamadı.
 | REQ-037 | Gizlilik: GDPR/KVKK, izinler, hesap/veri silme, gizli anahtar istemcide yok | §15 | P0 | 6-7 | Manuel + inceleme | ⬜ |
 | REQ-038 | Dinamik müzik, gemi/motor/çevre sesleri, yönlü stereo, ayrı ses düzeyleri | §16 | P0 | 2 | Tarayıcı | 🟡 (WebAudio: motor, dalga, yağmur, zil, çarpma, alarm, sakin/tehlike/başarı müziği, 4 ayrı düzey ✅; yönlü stereo Faz 4) |
 | REQ-039 | Ses kapalıyken kritik uyarıların görsel karşılığı | §16 | P0 | 2 | Tarayıcı (T14) | ✅ (su alma, dümen/makine arızası, sığ su, hız uyarıları görsel) |
-| REQ-040 | Görsel: gerçekçi 3D, eğik kamera, turkuaz/koyu mavi deniz, gece ışıkları | §2 (D-01), §16 | P0 | 1-4 | Tarayıcı | 🟡 (gündüz, yağmur, sis ✅; gece Faz 4) |
+| REQ-040 | Görsel: gerçekçi 3D, eğik kamera, turkuaz/koyu mavi deniz, gece ışıkları | §2 (D-01), §16 | P0 | 1-4 | Tarayıcı | ✅ (gündüz, alacakaranlık, gece: ay ışığı, seyir fenerleri ve çakarlı şamandıra fenerleri; yağmur, sis) |
 | REQ-041 | Varlık adlandırma ve lisans envanteri | §16 | P1 | 2+ | İnceleme | ✅ (tüm görsel ve sesler kodla üretiliyor; dış varlık yok — docs/varlik-lisanslari.md) |
 | REQ-042 | Katmanlı mimari; reklam/ağ kodu simülasyona bağlanmaz | §17 | P0 | 0 | ESLint kuralı | ✅ |
 | REQ-043 | Veri şemaları (Ship, Level, Save, EventLog) + JSON Schema doğrulaması | §18 | P0 | 0 | schemas.test.ts | ✅ |

@@ -18,6 +18,12 @@ Sonuçları her madde için ✅ / ❌ ve kısa not olarak buraya işle.
 | D9 | Uzaklaştırma | İki parmakla sonuna kadar uzaklaştır | Ekranın her yeri arazi/deniz; boş gökyüzü kenarı yok | | |
 | D10 | Hızlı başlangıç | Bölümler listesinde karta dokun | Ara ekran olmadan seyir başlar | | |
 | D11 | Gemi Hangarı | Ana menü → Gemi Hangarı, gemiler arasında geç, gemiyi parmakla döndür | 3D gemi döner; kilitli gemide hangi bölümle açıldığı yazar; geri dönünce takılma yok | | |
+| D12 | İlk açılış | Uygulamayı ilk kez aç | Logo, kaptan adı sorusu, TR/EN seçimi; ad yazınca "Denize aç" açılır | | |
+| D13 | Menü | Ana menü | Kariyer haritası, "Buradasın" işareti, altta Hangar/OYNA/Ayarlar; denizci şarkısı çalıyor; 🔊 ile kapanıyor | | |
+| D14 | Dil | Üstteki EN'e dokun, bir bölüm oyna | Menü, oyun içi yazılar ve sonuç ekranı İngilizce | | |
+| D15 | Kamera | Oyunda sağdaki pusula düğmesine dokun; iki parmakla çevir; sıkıştırarak yaklaş | 180° döner; çapraz bakılır; daha yakın zoom | | |
+| D16 | Gece | 51. bölüm (geliştirici modunda haritadan seç) | Karanlık deniz, gemilerin kırmızı/yeşil/beyaz fenerleri, çakan şamandıralar | | |
+| D17 | Asistan | Ayarlar → Kaptan asistanı: Tam | Karşılaşmada CPA/TCPA ve rotadaki engel bilgisi | | |
 | D7 | Deniz canlıları | Bölüm 2 veya 6'da 2–3 dk dolaş | Ara sıra yunus sürüsü ya da balina (püskürtme, kuyruk) | | |
 | K1 | Dikey ekran | Oyun sırasında telefonu yan çevir | "Lütfen telefonu dik tutun" uyarısı | | |
 | K2 | Güvenli alan | Çentikli/Dynamic Island'lı telefonda bak | Üst ve alt göstergeler kesilmiyor | | |

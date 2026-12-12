@@ -2,15 +2,16 @@ import { clamp, headingVec, smoothFactor } from '../core/math';
 import type { Vec2 } from '../data/types';
 
 /**
- * Hibrit 3D kamera (şartname §1, §6; karar D-01): eğik bakış (~45°), kuzey her zaman yukarı.
+ * Hibrit 3D kamera (şartname §1, §6; karar D-01, D-06): eğik bakış (~45°); varsayılan kuzey yukarı,
+ * oyuncu dokunarak 180° çevirebilir ya da iki parmakla hafif çapraz döndürebilir.
  *  - Harita, gemi ekranda en az FULL_MIN_SHIP_PX boyunda kalacak şekilde sığıyorsa → tam görünüm.
  *  - Sığmıyorsa → gemiyi yumuşak takip; mini harita açılır.
- *  - İki parmakla yakınlaştırma: zoom 0.6×–1.8× (kontrolleri etkilemez).
+ *  - İki parmakla yakınlaştırma: zoom 0.3×–1.8× (kontrolleri etkilemez).
  */
 export const PITCH_DEG = 45;
 export const FOV_DEG = 46;
 export const FULL_MIN_SHIP_PX = 16;
-export const ZOOM_MIN = 0.6;
+export const ZOOM_MIN = 0.3;
 /** Tam görünüm yalnızca bu boyuttan (m) küçük haritalarda — büyük haritada gemi okunur kalsın. */
 export const FULL_MAX_MAP = 500;
 export const ZOOM_MAX = 1.8;
@@ -47,8 +48,14 @@ export function chooseMode(mapW: number, mapH: number, L: number, view: View3D):
   return { mode: 'follow', distance: followDistance(L) };
 }
 
+/** Oturum boyunca son kamera yönü korunur (bölümden bölüme). */
+let lastYaw = 0;
+
 export class CameraRig {
   mode: 'full' | 'follow' = 'follow';
+  /** Kameranın baktığı yön (°): 0 = kuzey, 180 = güney. */
+  yaw = lastYaw;
+  private yawGoal = lastYaw;
   baseDistance = 110;
   zoom = 1;
   target: Vec2 = { x: 0, y: 0 };
@@ -72,6 +79,25 @@ export class CameraRig {
     this.zoom = clamp(z, ZOOM_MIN, ZOOM_MAX);
   }
 
+  /** 180° çevir (yumuşak geçiş). Hafif çaprazdaysa en yakın ana yöne göre çevirir. */
+  flip(): void {
+    const base = Math.abs(((this.yawGoal % 180) + 180) % 180) < 1e-6 ? this.yawGoal : Math.round(this.yawGoal / 180) * 180;
+    this.yawGoal = base + 180;
+    lastYaw = this.yawGoal;
+  }
+
+  /** İki parmakla döndürme: anında uygulanır. */
+  rotateBy(deg: number): void {
+    this.yawGoal += deg;
+    this.yaw += deg;
+    lastYaw = this.yawGoal;
+  }
+
+  /** Bakış yönü birim vektörü (dünya: x doğu, y güney). */
+  get forward(): Vec2 {
+    return headingVec(this.yaw);
+  }
+
   update(ship: Vec2, headingDeg: number, speed: number, dt: number): void {
     let goal: Vec2;
     if (this.mode === 'full' && this.zoom >= 0.95) goal = { x: this.mapW / 2, y: this.mapH / 2 };
@@ -80,15 +106,17 @@ export class CameraRig {
       const ahead = Math.max(0, speed) * LOOK_AHEAD_SEC;
       goal = { x: ship.x + f.x * ahead, y: ship.y + f.y * ahead };
     }
+    this.yaw += (this.yawGoal - this.yaw) * smoothFactor(dt, 0.18);
     const k = smoothFactor(dt, FOLLOW_TAU);
     this.target.x += (goal.x - this.target.x) * k;
     this.target.y += (goal.y - this.target.y) * k;
   }
 
-  /** Kamera konumu: hedefin güneyinde ve yukarısında (kuzeye bakar). */
+  /** Kamera konumu: hedefin bakış yönünün tersinde ve yukarısında. */
   position(): { x: number; y: number; z: number } {
     const p = (PITCH_DEG * Math.PI) / 180;
     const D = this.distance;
-    return { x: this.target.x, y: D * Math.sin(p), z: this.target.y + D * Math.cos(p) };
+    const f = this.forward;
+    return { x: this.target.x - f.x * D * Math.cos(p), y: D * Math.sin(p), z: this.target.y - f.y * D * Math.cos(p) };
   }
 }

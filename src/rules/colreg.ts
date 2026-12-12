@@ -23,9 +23,12 @@ export interface Kin {
   length: number;
 }
 
-export type Encounter = 'head_on' | 'crossing_give_way' | 'crossing_stand_on' | 'overtaking' | 'being_overtaken';
+export type Encounter = 'head_on' | 'crossing_give_way' | 'crossing_stand_on' | 'overtaking' | 'being_overtaken' | 'restricted_visibility';
 
-export const RULE_OF: Record<Encounter, number> = { head_on: 14, crossing_give_way: 15, crossing_stand_on: 17, overtaking: 13, being_overtaken: 17 };
+/** Kural 19: görüş bu mesafenin altındaysa ve gemiler birbirini göremiyorsa kısıtlı görüş kuralları geçerli. */
+export const RESTRICTED_VIS_M = 800;
+
+export const RULE_OF: Record<Encounter, number> = { head_on: 14, crossing_give_way: 15, crossing_stand_on: 17, overtaking: 13, being_overtaken: 17, restricted_visibility: 19 };
 /** Risk değerlendirme ufku (s). */
 export const RISK_HORIZON = 150;
 
@@ -140,12 +143,16 @@ export class ColregJudge {
     if (r) r.collided = true;
   }
 
-  update(t: number, player: Kin, npcs: { id: string; kin: Kin }[], log: JudgeLog): void {
+  /** @param visibility görüş mesafesi (m); RESTRICTED_VIS_M altında ve hedef görüş dışındaysa Kural 19. */
+  update(t: number, player: Kin, npcs: { id: string; kin: Kin }[], log: JudgeLog, visibility = Infinity): void {
     for (const n of npcs) {
       const risk = assessRisk(player, n.kin);
       let rec = this.active.get(n.id);
       if (!rec && risk.risk && t - (this.closedAt.get(n.id) ?? -Infinity) > ColregJudge.REOPEN_COOLDOWN) {
-        const type = classify(player, n.kin);
+        // Kural 19: gemiler birbirini görmüyorsa (kısıtlı görüş) 13-17 değil 19 uygulanır; yetişilen gemi istisnası
+        const unseen = visibility < RESTRICTED_VIS_M && dist(player.pos, n.kin.pos) > visibility;
+        const seen = classify(player, n.kin);
+        const type: Encounter = unseen && seen !== 'being_overtaken' ? 'restricted_visibility' : seen;
         rec = {
           npcId: n.id, type, rule: RULE_OF[type], startT: t, h0: player.headingDeg, u0: Math.max(0.3, player.speed),
           minDist: dist(player.pos, n.kin.pos), safe: risk.safe, maxStbdTurn: 0, maxPortTurn: 0, minSpeedRatio: 1, collided: false, closed: false, lastRiskT: t,
@@ -196,6 +203,10 @@ export class ColregJudge {
     } else if (r.type === 'crossing_stand_on' || r.type === 'being_overtaken') {
       if (port && r.maxPortTurn <= -20) { outcome = 'violation'; reasonKey = 'colreg.bad.stand_on_port'; }
       else if ((stbd || slowed) && !nearMiss && r.minDist > r.safe * 0.6) { outcome = 'partial'; reasonKey = 'colreg.bad.stand_on_early'; }
+    } else if (r.type === 'restricted_visibility') {
+      // Kural 19(d)(e): baş tarafındaki gemi için iskeleye dönüşten kaçın; emniyetli hıza in, gerekirse dur
+      if (port && r.maxPortTurn <= -15) { outcome = 'violation'; reasonKey = 'colreg.bad.restricted_port'; }
+      else if (!slowed) { outcome = nearMiss ? 'violation' : 'partial'; reasonKey = 'colreg.bad.restricted_speed'; }
     } else if (r.type === 'overtaking') {
       if (nearMiss) { outcome = 'violation'; reasonKey = 'colreg.bad.overtake_close'; }
     }

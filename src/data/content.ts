@@ -2,6 +2,7 @@ import type { LevelConfig, MapConfig, ShipConfig } from './types';
 import { validateLevel, validateMap, validateShip } from './validate';
 import { WorldMap } from '../world/map';
 import { checkReachability, SAFETY_MARGIN } from '../world/reachability';
+import { CAREER_COUNT, careerId, HANDMADE_COUNT } from '../world/levelgen';
 
 /**
  * Oyun içeriğini (gemiler, haritalar, seviyeler) yükler ve doğrular.
@@ -120,8 +121,10 @@ export function checkContent(raw: RawContent, opts: { deep?: boolean } = {}): Co
     }
   }
 
+  // üretilen kariyer bölümleri (7–99) de geçerli kilit hedefidir
+  const careerIds = new Set(Array.from({ length: CAREER_COUNT - HANDMADE_COUNT }, (_, i) => careerId(HANDMADE_COUNT + 1 + i)));
   for (const s of ships) {
-    if (s.unlockRule.type === 'level' && !levelIds.has(s.unlockRule.levelId)) {
+    if (s.unlockRule.type === 'level' && !levelIds.has(s.unlockRule.levelId) && !careerIds.has(s.unlockRule.levelId)) {
       errors.push(`[ship ${s.id}] unlockRule tanımsız seviyeye bağlı: ${s.unlockRule.levelId}`);
     }
     const r = s.movement.engineOrderRatios;

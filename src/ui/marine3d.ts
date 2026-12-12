@@ -88,6 +88,7 @@ export class MarineLife {
   private splashHead = 0;
   private cur: Sighting | null = null;
   private nextAt: number;
+  private yawRad = 0;
   private n = 0;
   private m4 = new THREE.Matrix4();
   private col = new THREE.Color();
@@ -138,13 +139,15 @@ export class MarineLife {
   }
 
   /**
-   * Ekranda görünecek bir nokta arar. Kamera kuzey-yukarı ve dikey (portre) ekranda yatay alan dar,
-   * bu yüzden oyuncunun kuzeyine (ekranın üst yarısı) ve yatayda ±25 m içine yerleştirilir.
+   * Ekranda görünecek bir nokta arar. Dikey ekranda yatay alan dar; bu yüzden kameranın baktığı yönde
+   * (ekranın üst yarısı) ve yanlara ±17 m içine yerleştirilir.
    */
   private pickSpot(px: number, pz: number, minDepth: number, lead: number): { x: number; z: number } | null {
+    const fx = Math.sin(this.yawRad), fz = -Math.cos(this.yawRad), rx = -fz, rz = fx;
     for (let i = 0; i < 24; i++) {
-      const x = px + (this.rnd(10 + i) - 0.5) * 34;
-      const z = pz - (lead + 25 + this.rnd(30 + i) * 35);
+      const side = (this.rnd(10 + i) - 0.5) * 34, fwd = lead + 25 + this.rnd(30 + i) * 35;
+      const x = px + rx * side + fx * fwd;
+      const z = pz + rz * side + fz * fwd;
       if (!this.world.isInBounds({ x, y: z })) continue;
       let ok = this.world.depthAt(x, z) >= minDepth && !this.world.hardHit(x, z);
       // çevresi de derin olmalı (kıyıya burnunu sokmasın)
@@ -157,17 +160,17 @@ export class MarineLife {
   private start(t: number, px: number, pz: number, heading: number, speed: number): void {
     this.n++;
     const whale = this.rnd(1) < 0.3;
-    // tekne kuzeye gidiyorsa karşılaşma ortası, teknenin o ana kadar gideceği yerin biraz önünde olsun
-    const vn = -Math.cos((heading * Math.PI) / 180) * speed;
-    const lead = Math.max(0, -vn) * (whale ? 6 : 4);
+    // tekne ekranın yukarısına gidiyorsa karşılaşma ortası, teknenin o ana kadar gideceği yerin biraz önünde olsun
+    const hr = (heading * Math.PI) / 180;
+    const along = Math.cos(hr - this.yawRad);
+    const lead = Math.max(0, along * speed) * (whale ? 6 : 4);
     const spot = this.pickSpot(px, pz, whale ? 8 : 4, lead);
     if (!spot) {
       this.nextAt = t + 15;
       return;
     }
-    // ekranda kalsın: kuzey-güney ekseninde (teknenin yönüne yakın olanı), ±25° sapma
-    const north = Math.cos((heading * Math.PI) / 180) >= 0;
-    const dir = (north ? 0 : Math.PI) + (this.rnd(2) - 0.5) * 0.9;
+    // ekranda kalsın: ekranın dikey ekseninde (teknenin yönüne yakın olanı), ±25° sapma
+    const dir = this.yawRad + (along >= 0 ? 0 : Math.PI) + (this.rnd(2) - 0.5) * 0.9;
     const count = whale ? 1 : 3 + Math.floor(this.rnd(3) * 4);
     const members = Array.from({ length: count }, (_, i) => ({
       off: (this.rnd(40 + i) - 0.5) * 10,
@@ -186,7 +189,8 @@ export class MarineLife {
     d.s = s;
   }
 
-  update(t: number, dt: number, px: number, pz: number, heading: number, waveAmp: number, speed = 0): void {
+  update(t: number, dt: number, px: number, pz: number, heading: number, waveAmp: number, speed = 0, viewYawDeg = 0): void {
+    this.yawRad = (viewYawDeg * Math.PI) / 180;
     if (!this.cur && t >= this.nextAt) this.start(t, px, pz, heading, speed);
     for (const d of this.dolphins) d.visible = false;
     this.whale.group.visible = false;

@@ -268,7 +268,7 @@ export class Mission {
         this.log('collision', { with: 'ship', npcId: n.def.id, zone: hitZone, speed: +rel.toFixed(2), damage: +amount.toFixed(1) });
       }
     }
-    this.colreg.update(this.time, this.playerKin, this.npcs.filter((n) => n.mode !== 'waiting').map((n) => ({ id: n.def.id, kin: n.kin })), this.judgeLog);
+    this.colreg.update(this.time, this.playerKin, this.npcs.filter((n) => n.mode !== 'waiting').map((n) => ({ id: n.def.id, kin: n.kin })), this.judgeLog, this.weather.visibilityMeters);
 
     this.distanceTravelled += dist(before.pos, s.pos);
 

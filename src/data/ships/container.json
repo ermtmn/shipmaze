@@ -1,0 +1,98 @@
+{
+  "id": "container",
+  "displayName": {
+    "tr": "Konteyner Gemisi",
+    "en": "Container Ship"
+  },
+  "dimensions": {
+    "length": 160,
+    "beam": 26
+  },
+  "draft": 8.5,
+  "massClass": "very_heavy",
+  "movement": {
+    "maxSpeed": 8.2,
+    "acceleration": 0.06,
+    "deceleration": 0.045,
+    "engineOrderRatios": {
+      "stop": 0,
+      "dead_slow": 0.12,
+      "slow": 0.3,
+      "half": 0.58,
+      "full": 1
+    }
+  },
+  "rudder": {
+    "limitDeg": 35,
+    "rateDegSec": 3.0,
+    "yawGain": 0.4,
+    "yawDamping": 0.5
+  },
+  "resistance": {
+    "windArea": 1.0,
+    "currentFactor": 0.5
+  },
+  "hpByZone": {
+    "bow": 2400,
+    "stern": 2160,
+    "port": 2280,
+    "starboard": 2280
+  },
+  "floodRateByZone": {
+    "bow": 0.5,
+    "stern": 0.6,
+    "port": 0.5,
+    "starboard": 0.5
+  },
+  "systems": {
+    "engineHP": 1300,
+    "rudderHP": 1000
+  },
+  "cargoType": "containers",
+  "unlockRule": {
+    "type": "level",
+    "levelId": "career_049"
+  },
+  "upgrades": [
+    {
+      "kind": "engine",
+      "levels": [
+        {
+          "cost": 4000,
+          "multiplier": 1.03
+        },
+        {
+          "cost": 8000,
+          "multiplier": 1.06
+        }
+      ]
+    },
+    {
+      "kind": "rudder",
+      "levels": [
+        {
+          "cost": 3200,
+          "multiplier": 1.04
+        }
+      ]
+    },
+    {
+      "kind": "hull",
+      "levels": [
+        {
+          "cost": 4800,
+          "multiplier": 1.06
+        }
+      ]
+    },
+    {
+      "kind": "maintenance",
+      "levels": [
+        {
+          "cost": 2800,
+          "multiplier": 1.05
+        }
+      ]
+    }
+  ]
+}

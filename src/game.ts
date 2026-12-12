@@ -47,6 +47,8 @@ export class GameSession {
   private pinch: Map<number, { x: number; y: number }> = new Map();
   private pinchStart = 0;
   private zoomStart = 1;
+  private twistLast = 0;
+  private twistAcc = 0;
 
   constructor(o: GameOptions) {
     this.o = o;
@@ -61,7 +63,9 @@ export class GameSession {
       },
       onAstern: () => o.onToast(t('hud.astern_later')),
       onPause: () => o.onPause(),
+      onCameraFlip: () => this.scene.rig.flip(),
     });
+    this.hud.assistantMode = o.settings.assistantMode;
     o.root.replaceChildren(this.canvas, this.hud.root);
     this.scene = new Scene3D({ canvas: this.canvas, map: o.map, world: this.mission.world, level: o.level, ship: o.ship, npcs: this.mission.npcs });
     if (o.dev) {
@@ -93,6 +97,8 @@ export class GameSession {
       const [a, b] = [...this.pinch.values()];
       this.pinchStart = Math.hypot(a!.x - b!.x, a!.y - b!.y);
       this.zoomStart = this.scene.rig.zoom;
+      this.twistLast = Math.atan2(b!.y - a!.y, b!.x - a!.x);
+      this.twistAcc = 0;
     }
   };
   private onPointerMove = (e: PointerEvent) => {
@@ -102,6 +108,14 @@ export class GameSession {
       const [a, b] = [...this.pinch.values()];
       const d = Math.hypot(a!.x - b!.x, a!.y - b!.y);
       this.scene.rig.setZoom(this.zoomStart * (this.pinchStart / Math.max(10, d)));
+      // iki parmakla çevirme (D-06): 6° ölü bölgeden sonra kamera döner; parmaklar saat yönünde → sahne saat yönünde
+      const ang = Math.atan2(b!.y - a!.y, b!.x - a!.x);
+      let da = ((ang - this.twistLast) * 180) / Math.PI;
+      if (da > 180) da -= 360;
+      if (da < -180) da += 360;
+      this.twistLast = ang;
+      this.twistAcc += da;
+      if (Math.abs(this.twistAcc) > 6) this.scene.rig.rotateBy(-da);
     }
   };
   private onPointerUp = (e: PointerEvent) => {
@@ -165,13 +179,18 @@ export class GameSession {
       this.scene.update(1 / 60, this.mission, 1);
     }
     this.scene.render();
-    this.hud.update(1 / 60, this.mission, this.rudderTarget, this.order, null);
+    this.hud.update(1 / 60, this.mission, this.rudderTarget, this.order, null, this.scene.rig.yaw);
   }
 
   /** Test/önizleme için: hemen yunus ya da balina gözlemi başlat. */
   forceMarine(kind: 'dolphins' | 'whale'): void {
     const st = this.mission.state;
     this.scene.marine.forceSighting(this.mission.time, st.pos.x, st.pos.y, st.headingDeg, kind, Math.abs(st.u));
+  }
+
+  /** Ayarlardan asistan kipi değişince (oyun duraklatılmışken). */
+  setAssistantMode(m: PlayerSettings['assistantMode']): void {
+    this.hud.assistantMode = m;
   }
 
   /** Test için: dümen tekerleğini çevir (°, + saat yönü). */
@@ -205,7 +224,7 @@ export class GameSession {
       this.scene.update(dt, m, m.status === 'running' ? alpha : 1);
     }
     this.scene.render();
-    this.hud.update(dt, m, this.rudderTarget, this.order, null);
+    this.hud.update(dt, m, this.rudderTarget, this.order, null, this.scene.rig.yaw);
     // ses
     if (m.state.flood > 0 && !this.floodAlarmOn) this.floodAlarmOn = true;
     this.o.audio.alarm(this.floodAlarmOn && m.status === 'running' ? m.time + 1 : 0);

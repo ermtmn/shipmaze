@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { clampWheel, HELM_FULL_DEG, pointerAngle, unwrapDelta } from '../input/helm';
 
 /**
@@ -30,7 +31,7 @@ export class Helm {
         <ellipse cx="${C}" cy="${C - 103}" rx="6" ry="8" fill="${isTop ? '#f4d27a' : 'url(#hm-knob)'}" stroke="#3b220e" stroke-width=".8"/>
       </g>`;
     }
-    this.el.innerHTML = `<svg viewBox="-12 -12 224 224" role="slider" aria-label="Dümen" aria-valuemin="${-HELM_FULL_DEG}" aria-valuemax="${HELM_FULL_DEG}" aria-valuenow="0" tabindex="0">
+    this.el.innerHTML = `<svg viewBox="-12 -12 224 224" role="slider" aria-label="${t('helm.label')}" aria-valuemin="${-HELM_FULL_DEG}" aria-valuemax="${HELM_FULL_DEG}" aria-valuenow="0" tabindex="0">
       <defs>
         <linearGradient id="hm-spoke" x1="0" x2="1"><stop offset="0" stop-color="#5a3518"/><stop offset=".5" stop-color="#a8703b"/><stop offset="1" stop-color="#5a3518"/></linearGradient>
         <radialGradient id="hm-knob" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#c58a4c"/><stop offset="1" stop-color="#5a3518"/></radialGradient>

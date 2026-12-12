@@ -2,8 +2,9 @@ import { bearing, KNOT } from '../core/math';
 import type { EngineOrder, HullZone, MapConfig } from '../data/types';
 import type { Mission } from '../rules/mission';
 import type { CameraRig } from './camera3d';
-import { t } from './i18n';
+import { loc, t } from './i18n';
 import { Telegraph } from './telegraph';
+import { cpa, RESTRICTED_VIS_M } from '../rules/colreg';
 import { Helm } from './helm';
 
 /**
@@ -18,7 +19,11 @@ export interface HudCallbacks {
   onOrder: (o: EngineOrder) => void;
   onAstern: () => void;
   onPause: () => void;
+  /** Kamerayı 180° çevir (D-06). */
+  onCameraFlip?: () => void;
 }
+
+const esc = (v: string) => v.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 const ZONES: HullZone[] = ['bow', 'port', 'starboard', 'stern'];
 const ORDER_LABEL: Record<EngineOrder, string> = { stop: 'STOP', dead_slow: 'DEAD SLOW', slow: 'SLOW', half: 'HALF', full: 'FULL' };
@@ -60,7 +65,7 @@ export class Hud {
       ticks += `<i class="${d % 15 === 0 ? 'big' : ''}" style="left:${d * 3}px"></i>`;
       if (d % 30 === 0) {
         const n = ((d % 360) + 360) % 360;
-        const nm = ({ 0: 'K', 90: 'D', 180: 'G', 270: 'B' } as Record<number, string>)[n] ?? String(n);
+        const nm = ({ 0: t('compass.n'), 90: t('compass.e'), 180: t('compass.s'), 270: t('compass.w') } as Record<number, string>)[n] ?? String(n);
         ticks += `<em style="left:${d * 3}px">${nm}</em>`;
       }
     }
@@ -68,9 +73,10 @@ export class Hud {
       <div class="top">
         <button class="panel hud-pause" aria-label="${t('pause.title')}"><span aria-hidden="true">❚❚</span></button>
         <div class="panel mission"><b class="m-title"></b><span class="m-sub"></span></div>
-        <div class="panel tape"><div class="ticks">${ticks}</div><div class="lub"></div><div class="hdg">000°</div><div class="goal-mark" title="Hedef"></div></div>
+        <div class="panel tape"><div class="ticks">${ticks}</div><div class="lub"></div><div class="hdg">000°</div><div class="goal-mark" title="${t('hud.goal')}"></div></div>
       </div>
       <div class="mini"><canvas width="168" height="168"></canvas></div>
+      <button class="panel cam-flip" aria-label="${t('hud.camera_flip')}"><svg viewBox="-20 -20 40 40" aria-hidden="true"><g class="cam-rose"><path d="M0 -15 L5 0 L0 -3 L-5 0Z" fill="#ff6b5a"/><path d="M0 15 L5 0 L0 3 L-5 0Z" fill="#e8e2d0"/><text y="-8" text-anchor="middle" font-size="7" font-weight="800" fill="#fff" class="cam-n">N</text></g><path d="M13 -9 A15 15 0 0 1 13 9" fill="none" stroke="#c9a24a" stroke-width="2.4"/><path d="M13 9 l-4 -1 l4 4 l1 -4z" fill="#c9a24a"/></svg></button>
       <div class="panel status">
         <div class="hull" aria-label="${t('result.hull')}">${ZONES.map((z) => `<i class="hz hz-${z}"></i>`).join('')}</div>
         <div class="sys"><span class="flood-l">${t('hud.flood')}</span><div class="flood"><b></b></div><span class="sys-eng">⚙</span><span class="sys-rud">⎈</span></div>
@@ -89,10 +95,14 @@ export class Hud {
       cb.onPause();
     });
     this.minimap = this.q<HTMLCanvasElement>('.mini canvas');
+    this.q<HTMLElement>('.cam-flip').addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      cb.onCameraFlip?.();
+    });
   }
 
   setup(m: Mission, rig: CameraRig): void {
-    this.q<HTMLElement>('.m-title').textContent = m.level.title.tr;
+    this.q<HTMLElement>('.m-title').textContent = loc(m.level.title);
     this.q<HTMLElement>('.mini').style.display = rig.mode === 'follow' ? 'block' : 'none';
     this.buildMinimap(m.world.config);
     this.telegraph.setOrder(m.level.spawn.engineOrder, false);
@@ -172,6 +182,51 @@ export class Hud {
     g.restore();
   }
 
+  /** Asistan kipi (ayarlardan): off | basic | full. */
+  assistantMode: 'off' | 'basic' | 'full' = 'basic';
+
+  private assistantMessage(m: Mission): string | null {
+    if (this.assistantMode === 'off') return null;
+    const enc = m.colreg.current.slice().sort((a, b) => a.minDist - b.minDist)[0];
+    const parts: string[] = [];
+    if (enc) {
+      parts.push(esc(t(`asst.${enc.type}`)));
+      if (this.assistantMode === 'full') {
+        const n = m.npcs.find((x) => x.def.id === enc.npcId);
+        if (n) {
+          const r = cpa(m.playerKin, n.kin);
+          if (r.tcpa > 0) parts.push(`<small>${esc(t('asst.cpa', { d: Math.round(r.dcpa), t: Math.round(r.tcpa) }))}</small>`);
+        }
+      }
+    } else if (m.weather.visibilityMeters < RESTRICTED_VIS_M && Math.abs(m.state.u) > m.ship.movement.maxSpeed * 0.62) {
+      parts.push(esc(t('asst.safe_speed')));
+    }
+    if (this.assistantMode === 'full') {
+      const ob = this.obstacleAhead(m);
+      if (ob !== null) parts.push(`<small>${esc(t('asst.obstacle', { d: Math.round(ob), s: Math.round(this.stopDist(m)) }))}</small>`);
+    }
+    return parts.length ? parts.join('<br>') : null;
+  }
+
+  private stopDist(m: Mission): number {
+    const u = Math.abs(m.state.u);
+    return (u * u) / (2 * m.ship.movement.deceleration);
+  }
+
+  /** Rota üzerinde, durma mesafesinin 1,5 katı içinde engel/sığlık varsa uzaklığı (m). */
+  private obstacleAhead(m: Mission): number | null {
+    const s = m.state;
+    if (Math.abs(s.u) < 0.4) return null;
+    const range = Math.max(40, this.stopDist(m) * 1.5);
+    const f = { x: Math.sin((s.headingDeg * Math.PI) / 180), y: -Math.cos((s.headingDeg * Math.PI) / 180) };
+    const need = m.ship.draft + 0.5;
+    for (let d = m.ship.dimensions.length * 0.6; d <= range; d += 4) {
+      const x = s.pos.x + f.x * d, y = s.pos.y + f.y * d;
+      if (m.world.hardHit(x, y) || m.world.depthAt(x, y) < need) return d;
+    }
+    return null;
+  }
+
   showHint(key: string, now: number): void {
     if (key === this.lastHintKey) return;
     this.lastHintKey = key;
@@ -181,7 +236,8 @@ export class Hud {
     this.hintUntil = now + 6;
   }
 
-  update(dt: number, m: Mission, rudderTargetDeg: number, order: EngineOrder, extraWarning: string | null): void {
+  update(dt: number, m: Mission, rudderTargetDeg: number, order: EngineOrder, extraWarning: string | null, cameraYaw = 0): void {
+    this.q<SVGGElement>('.cam-rose').setAttribute('transform', `rotate(${(-cameraYaw).toFixed(1)})`);
     const s = m.state;
     for (const h of m.level.tutorialHints) if (m.time >= h.atSec && m.time < h.atSec + 6) this.showHint(h.textKey, m.time);
     if (m.time > this.hintUntil) this.q<HTMLElement>('.hint').classList.remove('show');
@@ -225,11 +281,11 @@ export class Hud {
       (s.engineHP <= 0 ? t('hud.engine_failed') : null) ??
       (gh === 'too_fast' ? t('hud.too_fast') : gh === 'wrong_heading' ? t('hud.wrong_heading') : null) ??
       (m.risk > 0.6 ? t('hud.shallow_warning') : null);
-    // Kaptan asistanı: en yakın riskli karşılaşma için COLREG önerisi
-    const enc = m.colreg.current.slice().sort((a, b) => a.minDist - b.minDist)[0];
+    // Kaptan asistanı (§11): Kapalı / Temel (COLREG önerisi) / Tam (+ CPA/TCPA ve önündeki engel analizi). Dümene karışmaz.
+    const msg = this.assistantMessage(m);
     const as = this.q<HTMLElement>('.assist');
-    as.textContent = enc ? t(`asst.${enc.type}`) : '';
-    as.classList.toggle('show', !!enc);
+    as.innerHTML = msg ?? '';
+    as.classList.toggle('show', !!msg);
     const we = this.q<HTMLElement>('.warn');
     we.textContent = warning ?? '';
     we.classList.toggle('show', !!warning);

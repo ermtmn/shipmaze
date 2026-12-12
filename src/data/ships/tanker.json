@@ -1,0 +1,98 @@
+{
+  "id": "tanker",
+  "displayName": {
+    "tr": "Tanker",
+    "en": "Tanker"
+  },
+  "dimensions": {
+    "length": 180,
+    "beam": 32
+  },
+  "draft": 11.0,
+  "massClass": "very_heavy",
+  "movement": {
+    "maxSpeed": 6.7,
+    "acceleration": 0.04,
+    "deceleration": 0.028,
+    "engineOrderRatios": {
+      "stop": 0,
+      "dead_slow": 0.12,
+      "slow": 0.3,
+      "half": 0.58,
+      "full": 1
+    }
+  },
+  "rudder": {
+    "limitDeg": 35,
+    "rateDegSec": 2.5,
+    "yawGain": 0.35,
+    "yawDamping": 0.46
+  },
+  "resistance": {
+    "windArea": 0.55,
+    "currentFactor": 0.7
+  },
+  "hpByZone": {
+    "bow": 2800,
+    "stern": 2520,
+    "port": 2660,
+    "starboard": 2660
+  },
+  "floodRateByZone": {
+    "bow": 0.5,
+    "stern": 0.6,
+    "port": 0.5,
+    "starboard": 0.5
+  },
+  "systems": {
+    "engineHP": 1500,
+    "rudderHP": 1100
+  },
+  "cargoType": "liquid_bulk",
+  "unlockRule": {
+    "type": "level",
+    "levelId": "career_069"
+  },
+  "upgrades": [
+    {
+      "kind": "engine",
+      "levels": [
+        {
+          "cost": 5000,
+          "multiplier": 1.03
+        },
+        {
+          "cost": 10000,
+          "multiplier": 1.06
+        }
+      ]
+    },
+    {
+      "kind": "rudder",
+      "levels": [
+        {
+          "cost": 4000,
+          "multiplier": 1.04
+        }
+      ]
+    },
+    {
+      "kind": "hull",
+      "levels": [
+        {
+          "cost": 6000,
+          "multiplier": 1.06
+        }
+      ]
+    },
+    {
+      "kind": "maintenance",
+      "levels": [
+        {
+          "cost": 3500,
+          "multiplier": 1.05
+        }
+      ]
+    }
+  ]
+}

@@ -155,12 +155,153 @@ function railing(edge: THREE.Vector3[][], from: number, to: number, height: numb
   return g;
 }
 
-function navLights(g: THREE.Group, x: number, y: number, z: number, mast?: { y: number; z: number }): void {
-  const lamp = (c: number, px: number, py: number, pz: number, r: number) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), new THREE.MeshBasicMaterial({ color: c })); m.position.set(px, py, pz); g.add(m); };
+let glowTex: THREE.Texture | null = null;
+/** Fener halesi dokusu (radyal parıltı), tek sefer üretilir. */
+function glowTexture(): THREE.Texture {
+  if (glowTex) return glowTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d')!;
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)');
+  gr.addColorStop(0.18, 'rgba(255,255,255,0.85)');
+  gr.addColorStop(0.45, 'rgba(255,255,255,0.22)');
+  gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 64, 64);
+  glowTex = new THREE.CanvasTexture(c);
+  return glowTex;
+}
+
+/** Gece görünen hale (sprite). userData.glow = true: sahne gece oranına göre büyüklük/opaklık verir. */
+export function glowSprite(color: number, size: number): THREE.Sprite {
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0 }));
+  sp.scale.setScalar(size);
+  sp.userData.glow = true;
+  sp.userData.base = size;
+  sp.renderOrder = 5;
+  return sp;
+}
+
+/**
+ * Seyir fenerleri (COLREG Kural 23): iskele kırmızı, sancak yeşil borda fenerleri, pruva direk feneri (beyaz),
+ * pupa feneri (beyaz); 50 m'den uzun gemide ikinci (arka, daha yüksek) direk feneri.
+ */
+function navLights(g: THREE.Group, x: number, y: number, z: number, mast?: { y: number; z: number }, stern?: { y: number; z: number }, mast2?: { y: number; z: number }): void {
   const r = Math.max(0.1, x * 0.05);
+  const halo = Math.max(1.6, 1.4 + x * 0.22);
+  const lamp = (c: number, px: number, py: number, pz: number, rr: number) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(rr, 8, 6), new THREE.MeshBasicMaterial({ color: c }));
+    m.position.set(px, py, pz);
+    g.add(m);
+    const sp = glowSprite(c, halo);
+    sp.position.set(px, py, pz);
+    g.add(sp);
+  };
   lamp(0xff3344, -x, y, z, r);
   lamp(0x33ff88, x, y, z, r);
   if (mast) lamp(0xfff6d8, 0, mast.y, mast.z, r * 1.2);
+  if (mast2) lamp(0xfff6d8, 0, mast2.y, mast2.z, r * 1.2);
+  if (stern) lamp(0xfff6d8, 0, stern.y, stern.z, r);
+}
+
+/** Büyük ticari gemi gövdesi: dolgun, düz yan, bulb benzeri dik baş, ayna kıç. */
+function bigHull(L: number, B: number, colors: HullSpec['colors'], freeK = 0.55): { g: THREE.Group; y0: number; h: HullSpec } {
+  const g = new THREE.Group();
+  const h: HullSpec = { L, B, freeboard: B * freeK * 0.45, draft: B * 0.3, sheerBow: B * 0.12, sheerStern: B * 0.02, rake: L * 0.02, transom: 0.82, fullness: 0.95, colors };
+  const { hull, deck } = buildHull(h);
+  g.add(new THREE.Mesh(hull, hullMat()));
+  g.add(new THREE.Mesh(deck, mat('#7a3b2e', { roughness: 0.9 })));
+  return { g, y0: h.freeboard, h };
+}
+
+/** Kıçta köprüüstü bloğu + baca. Döner: üst kat yüksekliği. */
+function aftHouse(g: THREE.Group, L: number, B: number, y0: number, floors: number, color: string, funnelColor: string): number {
+  const white = mat(color, { roughness: 0.5 });
+  const win = mat('#17252f', { roughness: 0.08, metalness: 0.5 });
+  const fh = 2.8;
+  const z = L * 0.36;
+  const len = Math.min(L * 0.12, 22);
+  g.add(box(B * 0.8, fh * floors, len, white, 0, y0 + (fh * floors) / 2, z));
+  for (let i = 0; i < floors; i++) g.add(box(B * 0.81, fh * 0.35, len * 0.9, win, 0, y0 + fh * (i + 0.62), z));
+  const top = y0 + fh * floors;
+  // köprüüstü kanatları
+  g.add(box(B * 1.02, 0.5, len * 0.35, white, 0, top - 0.6, z - len * 0.3));
+  g.add(box(B * 0.84, fh * 0.6, len * 0.4, win, 0, top - fh * 0.5, z - len * 0.5 + 0.1));
+  const funnel = box(B * 0.22, fh * 2.2, len * 0.45, mat(funnelColor), 0, top + fh * 1.1, z + len * 0.25);
+  g.add(funnel);
+  g.add(box(B * 0.23, fh * 0.5, len * 0.46, mat('#1c1c1c'), 0, top + fh * 2.0, z + len * 0.25));
+  g.add(cyl(0.25, fh * 2.4, mat('#d9dde0'), 0, top + fh * 1.2, z - len * 0.15, 6));
+  const radar = box(B * 0.22, 0.25, 0.6, mat('#2d3338'), 0, top + fh * 2.2, z - len * 0.15);
+  g.add(radar);
+  g.userData.radar = radar;
+  return top;
+}
+
+function cargo(L: number, B: number): THREE.Group {
+  const { g, y0 } = bigHull(L, B, { topside: '#1f4e5f', sheerStrake: '#1f4e5f', boottop: '#151515', bottom: '#8c2a2a' });
+  // ambar kapakları ve vinçler
+  const hatchM = mat('#c8a24a', { roughness: 0.7 });
+  const n = 4;
+  for (let i = 0; i < n; i++) {
+    const z = -L * 0.32 + i * L * 0.15;
+    g.add(box(B * 0.7, 1.2, L * 0.11, hatchM, 0, y0 + 0.6, z));
+    if (i < n - 1) {
+      g.add(cyl(0.45, 9, mat('#d8b23a'), 0, y0 + 4.5, z + L * 0.075, 8));
+      const boom = box(0.4, 0.4, L * 0.12, mat('#d8b23a'), 0, y0 + 7.5, z + L * 0.03);
+      boom.rotation.x = -0.45;
+      g.add(boom);
+    }
+  }
+  // baş kasarası
+  g.add(box(B * 0.85, 2.2, L * 0.06, mat('#e8e8e8'), 0, y0 + 1.1, -L * 0.44));
+  const top = aftHouse(g, L, B, y0, 4, '#f4f4f4', '#2a5f8a');
+  navLights(g, B * 0.52, top - 0.5, L * 0.3, { y: y0 + 12, z: -L * 0.4 }, { y: y0 + 2, z: L * 0.49 }, { y: top + 9, z: L * 0.33 });
+  return g;
+}
+
+function container(L: number, B: number): THREE.Group {
+  const { g, y0 } = bigHull(L, B, { topside: '#2b2f6b', sheerStrake: '#2b2f6b', boottop: '#151515', bottom: '#9a2c2c' }, 0.5);
+  // konteyner yığınları (renkli)
+  const cols = ['#c0392b', '#2471a3', '#d4ac0d', '#27ae60', '#7d3c98', '#e67e22', '#5d6d7e', '#f2f3f4'];
+  const cw = 2.44, ch = 2.6, cl = 12.2;
+  const rowsAcross = Math.floor((B * 0.88) / cw);
+  const bays = Math.floor((L * 0.6) / (cl + 0.6));
+  let k = 0;
+  for (let bay = 0; bay < bays; bay++) {
+    const z = -L * 0.38 + bay * (cl + 0.6) + cl / 2;
+    const tiers = 3 + ((bay * 7) % 3);
+    for (let tier = 0; tier < tiers; tier++) {
+      for (let r = 0; r < rowsAcross; r++) {
+        if (tier === tiers - 1 && (r + bay) % 4 === 0) continue;
+        const c = cols[(k++ * 5 + bay * 3 + tier) % cols.length]!;
+        g.add(box(cw * 0.96, ch * 0.96, cl, mat(c, { roughness: 0.75 }), (r - (rowsAcross - 1) / 2) * cw, y0 + ch / 2 + tier * ch, z));
+      }
+    }
+  }
+  const top = aftHouse(g, L, B, y0, 7, '#f4f4f4', '#c0392b');
+  navLights(g, B * 0.52, top - 0.5, L * 0.3, { y: y0 + 18, z: -L * 0.42 }, { y: y0 + 2, z: L * 0.49 }, { y: top + 9, z: L * 0.33 });
+  return g;
+}
+
+function tanker(L: number, B: number): THREE.Group {
+  const { g, y0 } = bigHull(L, B, { topside: '#2f2f33', sheerStrake: '#2f2f33', boottop: '#151515', bottom: '#9a2c2c' }, 0.42);
+  // güverte boru hattı ve tank kapakları
+  const pipeM = mat('#d6a53b', { roughness: 0.5, metalness: 0.3 });
+  for (const sx of [-0.12, 0, 0.12]) {
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, L * 0.62, 8), pipeM);
+    p.rotation.x = Math.PI / 2;
+    p.position.set(B * sx, y0 + 0.8, -L * 0.04);
+    g.add(p);
+  }
+  for (let i = 0; i < 8; i++) g.add(cyl(1.0, 0.6, mat('#c7c7c7'), (i % 2 ? 1 : -1) * B * 0.28, y0 + 0.3, -L * 0.34 + i * L * 0.085, 12));
+  // manifold ve vinç
+  g.add(box(B * 0.6, 1.6, 3, pipeM, 0, y0 + 0.8, 0));
+  g.add(cyl(0.5, 10, mat('#e8e8e8'), B * 0.3, y0 + 5, 2, 8));
+  g.add(box(B * 0.8, 1.8, L * 0.05, mat('#e8e8e8'), 0, y0 + 0.9, -L * 0.45));
+  const top = aftHouse(g, L, B, y0, 6, '#f2f2f2', '#d35400');
+  navLights(g, B * 0.52, top - 0.5, L * 0.3, { y: y0 + 14, z: -L * 0.43 }, { y: y0 + 2, z: L * 0.49 }, { y: top + 9, z: L * 0.33 });
+  return g;
 }
 
 function motorboat(L: number, B: number): THREE.Group {
@@ -185,7 +326,7 @@ function motorboat(L: number, B: number): THREE.Group {
   ob.position.z = L * 0.5 + B * 0.08;
   g.add(ob);
   g.add(railing(deckEdge, Math.round(ST * 0.55), ST - 1, B * 0.18, 0.025, mat('#c8d0d6', { metalness: 0.8, roughness: 0.25 })));
-  navLights(g, B * 0.42, y0 + 0.08, -L * 0.25);
+  navLights(g, B * 0.42, y0 + 0.08, -L * 0.25, { y: y0 + 1.6, z: -L * 0.05 }, { y: y0 + 0.4, z: L * 0.48 });
   return g;
 }
 
@@ -236,7 +377,7 @@ function fishing(L: number, B: number): THREE.Group {
   net.position.set(0, y0, -L * 0.02);
   g.add(net);
   for (const sx of [-0.25, 0.05, 0.3]) { const f = new THREE.Mesh(new THREE.SphereGeometry(B * 0.06, 8, 6), mat('#ff7a1a')); f.position.set(B * sx, y0 + B * 0.06, L * 0.29); g.add(f); }
-  navLights(g, B * 0.47, y0 + B * 0.46 + B * 0.05, L * 0.09, { y: y0 + B * 1.72, z: -L * 0.12 });
+  navLights(g, B * 0.47, y0 + B * 0.46 + B * 0.05, L * 0.09, { y: y0 + B * 1.72, z: -L * 0.12 }, { y: y0 + 0.8, z: L * 0.47 });
   return g;
 }
 
@@ -289,16 +430,17 @@ function ferry(L: number, B: number): THREE.Group {
   ramp.rotation.x = 0.25;
   g.add(ramp);
   g.userData.radar = radar;
-  navLights(g, B * 0.53, y - B * 0.1, -L * 0.1, { y: y + B * 0.36, z: -L * 0.04 });
+  navLights(g, B * 0.53, y - B * 0.1, -L * 0.1, { y: y + B * 0.36, z: -L * 0.04 }, { y: y0 + B * 0.3, z: L * 0.5 }, { y: y + B * 0.5, z: L * 0.2 });
   return g;
 }
 
 export function buildShipModel(cfg: ShipConfig): THREE.Group {
   const L = cfg.dimensions.length;
   const B = cfg.dimensions.beam;
-  const g = cfg.id === 'fishing' ? fishing(L, B) : cfg.id === 'motorboat' ? motorboat(L, B) : ferry(L, B);
+  const build = { motorboat, fishing, ferry, cargo, container, tanker }[cfg.id] ?? ferry;
+  const g = build(L, B);
   g.traverse((o) => {
-    if ((o as THREE.Mesh).isMesh) {
+    if ((o as THREE.Mesh).isMesh && !(o.userData.glow)) {
       o.castShadow = true;
       o.receiveShadow = true;
     }
