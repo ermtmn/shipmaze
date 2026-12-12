@@ -51,7 +51,7 @@ Durum: ✅ tamamlandı (test geçti) · 🟡 kısmen · ⬜ başlamadı.
 | REQ-043 | Veri şemaları (Ship, Level, Save, EventLog) + JSON Schema doğrulaması | §18 | P0 | 0 | schemas.test.ts | ✅ |
 | REQ-044 | CI: lint, tip, test, build her push'ta | §19 Faz 0, §23 | P0 | 0 | GitHub Actions | ✅ (yerelde doğrulandı) |
 | REQ-045 | HTTPS üzerinde telefon tarayıcısı prototipi | §1, §19 Faz 1 | P0 | 1 | Manuel cihaz | 🟡 (Pages iş akışı hazır; cihaz testi bekliyor) |
-| REQ-046 | Mobil motor (Unity/Godot) kararı, aynı fizik testleri | §17, §19 Faz 3 | P0 | 3 | Kabul testleri | ⬜ |
+| REQ-046 | Mobil motor kararı, aynı fizik testleri | §17, §19 Faz 3, D-05 | P0 | 3 | Kabul testleri + mobile.yml | 🟡 (Capacitor seçildi; Android APK ve iOS simülatör derlemesi CI'da; aynı kod → aynı 126 test; TestFlight için Apple secret'ları ve cihaz testi bekliyor) |
 | REQ-047 | Performans: 60 FPS hedef, 30 FPS alt sınır, ölçümle | §23 | P1 | 3, 7 | T13 | ⬜ |
 | REQ-048 | "Eğitim amaçlıdır, gerçek seyirde kullanılmaz" uyarısı; gerçek harita iddiası yok | §7, §11 | P0 | 0+ | İnceleme | 🟡 (açılış ekranında) |
 | REQ-049 | Analitik: tutorial, bölüm başarısı, retention, reklam, çökme, izin reddi | §15 | P1 | 6 | İnceleme | ⬜ |

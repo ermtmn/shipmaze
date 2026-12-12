@@ -8,6 +8,7 @@ import { DevKeyboard } from './input/devKeyboard';
 import type { Mission } from './rules/mission';
 import { scoreMission } from './rules/scoring';
 import { GameSession } from './game';
+import { initNative } from './services/native';
 import { HangarPreview } from './ui/hangar3d';
 import { t } from './ui/i18n';
 import './ui/style.css';
@@ -351,5 +352,13 @@ function endSession() {
 
 // Dikey ekran kilidi (destekleyen tarayıcılarda); desteklenmezse CSS uyarısı devrede.
 (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> })?.lock?.('portrait').catch(() => undefined);
+
+// Android geri tuşu: seyirde duraklat, menüde ana ekrana dön, ana ekranda uygulamadan çık
+void initNative(() => {
+  if (session && overlay.hidden) pauseScreen(session.mission.level);
+  else if (overlay.classList.contains('home')) void import('@capacitor/app').then(({ App }) => App.exitApp());
+  else if (session) overlay.querySelector<HTMLElement>('[data-act="resume"]')?.click();
+  else homeScreen();
+});
 
 homeScreen();

@@ -8,6 +8,7 @@
 |---|---|---|---|---|
 | D-01 | 2026-12-11 | **Görsel yön B: 3D gerçekçi, eğik kamera (~45°), kuzey hep yukarıda, kamera gemiyi izler.** Telgraf: sürüklenebilir pirinç makine telgrafı. | Şartname §2 "yarı gerçekçi modern 2D, üstten" | Ürün sahibi üç canlı taslaktan (design/gorsel-yonler.html) B'yi seçti. Gerçekçi his korunur; derinlik, sığlık, fizik ve oyun kuralları aynen geçerli. Tarayıcı sürümü Three.js (WebGL) ile çizilir. |
 | D-02 | 2026-12-12 | **Telefon eğimiyle dümen tamamen kaldırıldı; yerine ekranda parmakla çevrilen dümen tekerleği.** Kalibrasyon, sensör izni ve eğim ayarları silindi (kayıt v2, göçle). | Şartname §1/§2/§5 "telefon eğimi = dümen", §26 "sanal dümen yok" | Ürün sahibinin açık isteği ("Telefon sağ sol eğme kaldıralım… onun yerine bir dümen koyalım"). Tekerlek ±180° = tam dümen; çift dokunuş ortalar. |
+| D-05 | 2026-12-12 | **Mobil altyapı: Capacitor.** Mevcut Vite + TypeScript + Three.js oyunu iOS/Android uygulaması olarak paketlenir; iOS derlemesi ve TestFlight yüklemesi GitHub Actions macOS sunucusunda. | Şartname §17/§19 Faz 3 "Unity/Godot kararı" | Ürün sahibi seçimi. Yeniden yazma yok, tek kod tabanı, fizik/kural testleri aynen geçerli; Mac gerekmez. Risk: WebView performansı (cihazda ölçülecek, REQ-047). |
 | D-04 | 2026-12-12 | **Bölüm öncesi brifing ekranı kaldırıldı; bölüm kartına dokununca seyir başlar.** Kartta gemi, hava ve hedef süre yazar; görev ayrıntıları oyun içi ipuçlarında. | Şartname §3 adım 3 "Bölüm öncesi görev brifingi" | Ürün sahibi isteği ("Seyre başla ekranını kaldır"). |
 | D-03 | 2026-12-12 | **Trafik gemileri ve COLREG değerlendirmesi Faz 4'ten öne alındı**; dalga etkisi, Ege tipi gemi modelleri, yunus/balina eklendi. | Şartname §27 faz planı (COLREG Faz 4) | Ürün sahibi isteği. COLREG kuralları basitleştirilmiş oyun yorumudur; yayından önce denizcilik uzmanı incelemesi gerekir (R-COLREG). |
 
@@ -47,6 +48,7 @@
 | A-30 | Yunus/balina yalnızca görsel; 45–105 sn aralıkla, ≥4 m (yunus) / ≥8 m (balina) derin suda, ekranda görünecek yerde belirir | Atmosfer; oynanışı etkilemez | Oynanış testi |
 | A-31 | Harita dışında 3 km'lik kaba "etek" arazi (kenar değerini sürdürür, karada hafif tepeler, seyrek ağaç); yalnızca görsel | En uzak yakınlaştırmada ekranın kenarı boş kalmasın | Cihaz testi |
 | A-32 | Kariyerde gemiyi bölüm belirler (LevelConfig.shipIds[0]); balıkçı Bölüm 3, feribot Bölüm 4 bitince açılır. Serbest gemi seçimi (Gemi Hangarı, §3) sonraki adım | Puan/süre hedefleri gemiye göre ayarlı | Ürün sahibi kararı |
+| A-33 | Capacitor 9, iOS 16+, Android 8 (API 26)+; uygulama adı "ShipMaze"; derleme numarası = GitHub çalışma no | Capacitor varsayılanları; mağaza adı ayrıca uzun ad | Faz 7 |
 
 ## Açık noktalar (uydurulmadı, ürün sahibine sorulacak)
 
@@ -63,5 +65,5 @@
 | COLREG yanlış yorum | Eğitim değeri zarar görür | Senaryo bazlı kural motoru, uzman incelemesi, "eğitim amaçlı" uyarısı | Faz 4 |
 | Offline hile ve çift ödül | Ekonomi bozulur | Sunucu doğrulama, eventId idempotency, skor sürümleme | Faz 6 |
 | Reklam oyuncu kaybı | Retention düşer | Seyir içinde reklam yasak, frekans sınırı, ölçüm | Faz 6 |
-| Tarayıcı → mobil motor geçişinde tekrar iş | Zaman kaybı | Paylaşılan JSON şemaları, motor bağımsız test vektörleri. D-01 sonrası seçenek: Three.js sürümünü Capacitor ile paketlemek (Mac'siz iOS derlemesi için bulut derleme gerekir) | Faz 3 |
+| Tarayıcı → mobil motor geçişinde tekrar iş | Zaman kaybı | Paylaşılan JSON şemaları, motor bağımsız test vektörleri. D-05 ile çözüldü: Capacitor, tek kod tabanı; iOS bulut derlemesi GitHub Actions | ✅ |
 | 3D çizimin telefon performansı | Isınma, düşük FPS, pil | Gölge çözünürlüğü, piksel oranı ≤ 2, ağaç sayısı sınırı; gerçek cihazda FPS ölçümü (T13) | Açık — ölçülmedi |

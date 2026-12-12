@@ -7,6 +7,7 @@ import { Mission } from './rules/mission';
 import { Hud } from './ui/hud';
 import { t } from './ui/i18n';
 import { Scene3D } from './ui/scene3d';
+import { haptic, keepScreenOn } from './services/native';
 import { WorldMap } from './world/map';
 
 export interface GameOptions {
@@ -40,7 +41,7 @@ export class GameSession {
   private paused = false;
   private ended = false;
   private endTimer = 0;
-  private wakeLock: { release: () => Promise<void> } | null = null;
+  private releaseScreen: (() => void) | null = null;
   private lastImpactHandled = -Infinity;
   private floodAlarmOn = false;
   private pinch: Map<number, { x: number; y: number }> = new Map();
@@ -56,7 +57,7 @@ export class GameSession {
       onOrder: (ord) => {
         this.order = ord;
         o.audio.bell();
-        navigator.vibrate?.(12);
+        if (o.settings.vibration) haptic('tick');
       },
       onAstern: () => o.onToast(t('hud.astern_later')),
       onPause: () => o.onPause(),
@@ -119,12 +120,9 @@ export class GameSession {
   };
 
   private async requestWakeLock() {
-    try {
-      const nav = navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } };
-      this.wakeLock = (await nav.wakeLock?.request('screen')) ?? null;
-    } catch {
-      /* desteklenmiyor veya reddedildi — oyun etkilenmez */
-    }
+    // web: Screen Wake Lock; uygulama: KeepAwake eklentisi (D-05)
+    this.releaseScreen?.();
+    this.releaseScreen = await keepScreenOn();
   }
 
   start(): void {
@@ -154,7 +152,7 @@ export class GameSession {
     if (m.lastImpactAt > this.lastImpactHandled && m.lastImpactAt <= m.time) {
       this.lastImpactHandled = m.lastImpactAt;
       this.o.audio.impact(Math.min(1, Math.abs(m.prevState.u) / 5));
-      if (this.o.settings.vibration) navigator.vibrate?.(m.status === 'running' ? 120 : 300);
+      if (this.o.settings.vibration) haptic(m.status === 'running' ? 'impact' : 'heavy');
     }
   };
 
@@ -222,7 +220,8 @@ export class GameSession {
     document.removeEventListener('visibilitychange', this.onVisibility);
     if (this.o.dev) this.o.dev.onOrder = null;
     this.o.audio.stopLevel();
-    void this.wakeLock?.release().catch(() => undefined);
+    this.releaseScreen?.();
+    this.releaseScreen = null;
     this.scene.dispose();
     this.o.root.replaceChildren();
   }

@@ -1,6 +1,6 @@
 {
   "name": "shipmaze",
-  "version": "0.4.2",
+  "version": "0.5.0",
   "description": "Captain's Challenge: ShipMaze — 2D deniz seyir, labirent ve manevra oyunu (tarayıcı prototipi)",
   "scripts": {
     "dev": "vite --host",
@@ -24,6 +24,7 @@
   },
   "homepage": "https://github.com/ermtmn/shipmaze#readme",
   "devDependencies": {
+    "@capacitor/cli": "^9.2.0",
     "@eslint/js": "^10.0.1",
     "@types/three": "^0.170.0",
     "eslint": "^10.16.0",
@@ -34,6 +35,13 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "@capacitor-community/keep-awake": "^8.0.1",
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/haptics": "^9.0.0",
+    "@capacitor/ios": "^9.2.0",
+    "@capacitor/status-bar": "^9.0.2",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
     "three": "^0.170.0"
@@ -41,6 +49,6 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=24"
   }
 }

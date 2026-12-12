@@ -2,7 +2,7 @@
 
 Gerçekçi deniz haritalarında, yukarıdan görünümlü 2D seyir, labirent ve manevra oyunu.
 Ekrandaki dümen tekerleği parmakla çevrilir; hız pirinç makine telgrafıyla ayarlanır. Bölgede COLREG'e uyan başka gemiler seyreder.
-Hedef platform iOS ve Android'dir. Bu depo önce **tarayıcı prototipini** içerir (şartname Faz 0-2).
+Hedef platform iOS ve Android'dir. Aynı kod tarayıcıda (GitHub Pages) ve Capacitor ile mobil uygulama olarak (`android/`, `ios/`) çalışır.
 
 > Eğitim amaçlı bir oyundur. Haritalar gerçek coğrafyadan esinlenir ama gerçek seyir için kullanılamaz.
 
@@ -21,12 +21,12 @@ Hedef platform iOS ve Android'dir. Bu depo önce **tarayıcı prototipini** içe
 | 1 | Tarayıcı oynanabilir prototip: dümen, makine telgrafı, fizik, 3 harita/görev, hibrit kamera | ✅ |
 | 2 | Dikey kesit: 3D görünüm (karar D-01), pirinç telgraf, 3 gemi, su alma/batma/arıza, hava, ses, 100 puan/yıldız, kayıt, 5 bölüm | ✅ kod + testler · ⏳ gerçek cihaz testi ([docs/cihaz-testi.md](docs/cihaz-testi.md)) |
 | 2+ | Dümen tekerleği (D-02), dalga etkisi, Ege tipi gemiler, COLREG trafik + puan (D-03), Adalar Labirenti, yunus/balina | ✅ kod + testler · ⏳ cihaz testi |
-| 3 | Mobil motor kararı ve paketleme | ⬜ sıradaki |
+| 3 | Mobil uygulama: Capacitor (D-05), Android APK + iOS derlemesi GitHub Actions'ta ([docs/mobil-derleme.md](docs/mobil-derleme.md)) | 🟡 derleme hazır · ⏳ TestFlight secret'ları ve cihaz testi |
 | 4-7 | Denizcilik sistemleri (COLREG, 6 gemi, gece) → içerik → online → yayın | ⬜ |
 
 ## Kurulum
 
-Gerekenler: [Node.js](https://nodejs.org) 20 veya üstü (önerilen 22), Git.
+Gerekenler: [Node.js](https://nodejs.org) 24 veya üstü, Git.
 
 ```bash
 git clone https://github.com/ermtmn/shipmaze.git
