@@ -18,6 +18,7 @@ import harbor from '../src/data/maps/map_harbor.json';
 import ferryMap from '../src/data/maps/map_ferry_port.json';
 import l4 from '../src/data/levels/proto_004.json';
 import l5 from '../src/data/levels/proto_005.json';
+import ferryShipD14 from '../src/data/ships/ferry.json';
 import fishingJson from '../src/data/ships/fishing.json';
 import ferryJson from '../src/data/ships/ferry.json';
 import l6 from '../src/data/levels/proto_006.json';
@@ -248,5 +249,37 @@ describe('Bitirilebilirlik — 3 prototip görev gerçek fizik ve kurallarla tam
     expect(b.time).toBe(a.time);
     expect(b.state.pos).toEqual(a.state.pos);
     expect(b.events).toEqual(a.events);
+  });
+});
+
+describe('Sıkışma güvenlik ağı (D-14)', () => {
+  const setup = (x: number, y: number, h: number) => {
+    const m = new Mission(l5 as LevelConfig, ferryShipD14 as ShipConfig, new WorldMap(ferryMap as MapConfig), 't');
+    m.state.pos = { x, y }; m.prevState.pos = { x, y }; m.state.headingDeg = h;
+    return m;
+  };
+  const run = (m: Mission, sec: number, rudder = 0) => {
+    for (let i = 0; i < sec * 60 && m.status === 'running'; i++) m.step({ order: 'full', rudderTargetDeg: rudder }, FIXED_DT);
+  };
+  it('harita sınırı görünmez duvar gibi kilitlemez: rüzgâr sınıra itse de gemi sınır boyunca ilerler', () => {
+    const m = setup(1370, 1450, 0);
+    run(m, 30);
+    expect(m.status).toBe('running');
+    expect(m.state.pos.y).toBeLessThan(1450 - 30);
+    expect(m.rescues).toBe(0);
+    expect(m.collisions).toBe(0);
+  });
+  it('sınıra baş vurup kalan gemi 8 s sonra römorkörle geri çekilir; sonra yeniden yol alabilir', () => {
+    const m = setup(1300, 1300, 90);
+    run(m, 50);
+    expect(m.status).toBe('running');
+    expect(m.rescues).toBeGreaterThanOrEqual(1);
+    expect(m.events.some((e) => e.type === 'rescue')).toBe(true);
+    expect(m.state.pos.x).toBeLessThan(1400 - ferryShipD14.dimensions.length / 2);
+  });
+  it('makine STOP iken kurtarma yapılmaz', () => {
+    const m = setup(1300, 1300, 90);
+    for (let i = 0; i < 50 * 60; i++) m.step({ order: 'stop', rudderTargetDeg: 0 }, FIXED_DT);
+    expect(m.rescues).toBe(0);
   });
 });

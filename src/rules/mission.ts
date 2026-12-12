@@ -67,6 +67,13 @@ export interface MissionMetrics {
   maxFlood: number;
 }
 
+/** Sınıra bu kadar yaklaşınca uyarı (m). */
+const EDGE_WARN = 40;
+/** Sıkışma: bu kadar saniye boyunca … */
+const STUCK_SEC = 8;
+/** … bu mesafeden az yer değiştirme (m). */
+const STUCK_MIN_MOVE = 2;
+
 export class Mission {
   readonly level: LevelConfig;
   readonly ship: ShipConfig;
@@ -96,6 +103,18 @@ export class Mission {
   readonly npcs: NpcShip[] = [];
   /** Oyuncunun COLREG davranışını değerlendiren hakem. */
   readonly colreg = new ColregJudge();
+  /** Harita sınırına 40 m'den yakın mı (HUD uyarısı için). */
+  nearEdge = false;
+  /** Gövdenin harita sınırına en kısa uzaklığı (m). */
+  private edgeClear = Infinity;
+  /** Römorkör kurtarma sayısı ve son kurtarma anı (sıkışma güvenlik ağı, D-14). */
+  rescues = 0;
+  lastRescueAt = -Infinity;
+  /** Son güvenli konumlar (saniyede bir, en fazla 40). */
+  private crumbs: { pos: Vec2; heading: number }[] = [];
+  /** Sıkışma tespiti için saniyelik konum örnekleri. */
+  private moveSamples: Vec2[] = [];
+  private nextSampleAt = 0;
   private eventSeq = 0;
   private flooding = false;
 
@@ -174,9 +193,62 @@ export class Mission {
     for (const p of this.hull) {
       const w = hullPointWorld(p, pos, heading);
       const hit = this.world.hardHit(w.x, w.y);
-      if (hit) return { point: p, kind: hit.kind };
+      if (hit && hit.kind !== 'edge') return { point: p, kind: hit.kind }; // sınır ayrı ele alınır (edgePush)
     }
     return null;
+  }
+
+  /** Gövde noktaları haritanın dışına taşarsa gemiyi içeri kaydırır; dışa doğru hız bileşeni söner. */
+  private edgePush(s: ShipState): void {
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const p of this.hull) {
+      const w = hullPointWorld(p, s.pos, s.headingDeg);
+      minX = Math.min(minX, w.x); maxX = Math.max(maxX, w.x); minY = Math.min(minY, w.y); maxY = Math.max(maxY, w.y);
+    }
+    const W = this.world.width, H = this.world.height;
+    this.edgeClear = Math.min(minX, minY, W - maxX, H - maxY);
+    this.nearEdge = this.edgeClear < EDGE_WARN;
+    const dx = Math.max(0, -minX) - Math.max(0, maxX - W);
+    const dy = Math.max(0, -minY) - Math.max(0, maxY - H);
+    if (dx === 0 && dy === 0) return;
+    s.pos = { x: s.pos.x + dx, y: s.pos.y + dy };
+    // Baş sınıra dönükse ilerleme yavaşça söner (duvara "yapışma" yok, boyunca kayabilir)
+    const f = headingVec(s.headingDeg);
+    if (f.x * -dx + f.y * -dy > 0 && s.u > 0) s.u *= 0.96;
+  }
+
+  /**
+   * Makine çalışırken gemi 8 s boyunca 2 m'den az yer değiştirirse (bir engele/sınıra kenetlenme),
+   * römorkör gemiyi son güvenli konumlardan birine, en az bir boy geriye çeker. Puan: çarpışma gibi sayılır.
+   */
+  private trackStuck(input: MissionInput, minClear: number): void {
+    if (this.time < this.nextSampleAt) return;
+    this.nextSampleAt = this.time + 1;
+    const s = this.state;
+    const safe = minClear > 1 && this.edgeClear > 12 && !this.hullHit(s.pos, s.headingDeg);
+    if (safe) {
+      this.crumbs.push({ pos: { ...s.pos }, heading: s.headingDeg });
+      if (this.crumbs.length > 40) this.crumbs.shift();
+    }
+    this.moveSamples.push({ ...s.pos });
+    if (this.moveSamples.length > STUCK_SEC + 1) this.moveSamples.shift();
+    const engineOn = input.order !== 'stop' && s.engineHP > 0;
+    if (!engineOn) { this.moveSamples = [{ ...s.pos }]; return; }
+    if (this.moveSamples.length <= STUCK_SEC) return;
+    const maxMove = Math.max(...this.moveSamples.map((p) => dist(p, s.pos)));
+    if (maxMove >= STUCK_MIN_MOVE) return;
+    const back = Math.max(25, this.ship.dimensions.length);
+    let target: { pos: Vec2; heading: number } | undefined;
+    for (let i = this.crumbs.length - 1; i >= 0; i--) if (dist(this.crumbs[i]!.pos, s.pos) >= back) { target = this.crumbs[i]; break; }
+    target ??= this.crumbs[0] ?? { pos: { ...this.level.spawn }, heading: this.level.spawn.headingDeg };
+    s.pos = { ...target.pos };
+    s.headingDeg = target.heading;
+    s.u = 0; s.r = 0;
+    this.prevState = { ...this.prevState, pos: { ...s.pos }, headingDeg: s.headingDeg };
+    this.rescues++;
+    this.lastRescueAt = this.time;
+    this.moveSamples = [{ ...s.pos }];
+    this.log('rescue', { x: Math.round(s.pos.x), y: Math.round(s.pos.y) });
   }
 
   /** Bölgelerin sızıntı oranı: hasar %30'u geçince başlar, bölge tamamen kırıksa 1.5. */
@@ -218,6 +290,9 @@ export class Mission {
     this.time += dt;
     this.metrics.rudderWork += Math.abs(s.rudderDeg - before.rudder);
     this.metrics.fuel += Math.pow(s.engineHP > 0 ? Math.abs(orderRatio(this.ship, input.order)) : 0, 1.5) * dt;
+
+    // --- Harita sınırı: görünmez duvar değil, gemiyi içeri iten yumuşak sınır (D-14) ---
+    this.edgePush(s);
 
     // --- Sert çarpışma ---
     const hit = this.hullHit(s.pos, s.headingDeg);
@@ -311,6 +386,9 @@ export class Mission {
     const nearShallow = minClear < RISK_CLEARANCE;
     this.risk = clamp(Math.max(nearShallow ? 1 - minClear / RISK_CLEARANCE : 0, ahead && ahead.kind !== 'edge' ? 1 : 0, s.flood * 1.5), 0, 1);
     if (nearShallow || (ahead && ahead.kind !== 'edge' && Math.abs(s.u) > IMPACT_DAMAGE_THRESHOLD)) this.metrics.riskSeconds += dt;
+
+    // --- Sıkışma güvenlik ağı (D-14) ---
+    this.trackStuck(input, minClear);
 
     // --- Hedef ---
     const g = this.level.goal;

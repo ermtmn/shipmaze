@@ -286,11 +286,13 @@ export class Hud {
     const gh = m.goalHint();
     const warning =
       extraWarning ??
+      (m.time - m.lastRescueAt < 5 ? t('hud.rescued') : null) ??
       (s.flood > 0 ? t('hud.flooding') : null) ??
       (s.rudderJammed ? t('hud.rudder_jammed') : null) ??
       (s.engineHP <= 0 ? t('hud.engine_failed') : null) ??
       (gh === 'too_fast' ? t('hud.too_fast') : gh === 'wrong_heading' ? t('hud.wrong_heading') : null) ??
-      (m.risk > 0.6 ? t('hud.shallow_warning') : null);
+      (m.risk > 0.6 ? t('hud.shallow_warning') : null) ??
+      (m.nearEdge ? t('hud.edge') : null);
     // Kaptan asistanı (§11): Kapalı / Temel (COLREG önerisi) / Tam (+ CPA/TCPA ve önündeki engel analizi). Dümene karışmaz.
     const msg = this.assistantMessage(m);
     const as = this.q<HTMLElement>('.assist');

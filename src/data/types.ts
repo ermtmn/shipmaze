@@ -263,7 +263,8 @@ export type EventType =
   | 'colreg_violation'
   | 'goal_reached'
   | 'level_failed'
-  | 'level_complete';
+  | 'level_complete'
+  | 'rescue';
 
 export interface EventLogEntry {
   eventId: string;

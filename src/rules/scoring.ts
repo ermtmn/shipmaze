@@ -41,7 +41,7 @@ export function scoreMission(m: Mission): ScoreResult {
 
   // Güvenli seyir: çarpışma başına −30 %, riskli seyir süresi oranı kadar düşüş
   const riskShare = t > 0 ? m.metrics.riskSeconds / t : 0;
-  const safety = clamp(1 - m.collisions * 0.3 - riskShare * 1.5, 0, 1);
+  const safety = clamp(1 - (m.collisions + m.rescues) * 0.3 - riskShare * 1.5, 0, 1);
 
   // Hasar: ortalama gövde sağlığı × (1 − su), sistem arızası −30 %
   const zones = Object.keys(m.ship.hpByZone) as HullZone[];
@@ -90,7 +90,7 @@ export function scoreMission(m: Mission): ScoreResult {
   });
 
   const total = ok ? Math.round(lines.reduce((a, l) => a + l.points, 0)) : 0;
-  const criticalViolation = m.collisions > 0 || m.state.flood > 0 || m.state.rudderJammed || m.state.engineHP <= 0 || m.colreg.records.some((r) => r.outcome === 'violation');
+  const criticalViolation = m.collisions > 0 || m.rescues > 0 || m.state.flood > 0 || m.state.rudderJammed || m.state.engineHP <= 0 || m.colreg.records.some((r) => r.outcome === 'violation');
   let stars: 0 | 1 | 2 | 3 = 0;
   if (ok) {
     if (total >= STAR_THRESHOLDS[2] && !criticalViolation) stars = 3;

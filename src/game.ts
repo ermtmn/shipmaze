@@ -42,6 +42,7 @@ export class GameSession {
   private ended = false;
   private endTimer = 0;
   private releaseScreen: (() => void) | null = null;
+  private rescuesHandled = 0;
   private lastImpactHandled = -Infinity;
   private floodAlarmOn = false;
   private pinch: Map<number, { x: number; y: number }> = new Map();
@@ -167,6 +168,12 @@ export class GameSession {
       this.lastImpactHandled = m.lastImpactAt;
       this.o.audio.impact(Math.min(1, Math.abs(m.prevState.u) / 5));
       if (this.o.settings.vibration) haptic(m.status === 'running' ? 'impact' : 'heavy');
+    }
+    // Römorkör kurtarması: makineyi STOP'a al ki gemi aynı yere yeniden dayanmasın (D-14)
+    if (m.rescues > this.rescuesHandled) {
+      this.rescuesHandled = m.rescues;
+      this.setOrder('stop');
+      if (this.o.settings.vibration) haptic('impact');
     }
   };
 
