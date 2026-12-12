@@ -52,6 +52,8 @@ Durum: ✅ tamamlandı (test geçti) · 🟡 kısmen · ⬜ başlamadı.
 | REQ-044 | CI: lint, tip, test, build her push'ta | §19 Faz 0, §23 | P0 | 0 | GitHub Actions | ✅ (yerelde doğrulandı) |
 | REQ-045 | HTTPS üzerinde telefon tarayıcısı prototipi | §1, §19 Faz 1 | P0 | 1 | Manuel cihaz | 🟡 (Pages iş akışı hazır; cihaz testi bekliyor) |
 | REQ-048 | Makine telgrafında geri yol (ASTERN 4 kademe): ileriden tornistan hızlı durdurur, geri yolda dümen ters ve zayıf | §5 ("ileride geri yol"), D-09 | P0 | 4 | astern.test.ts | ✅ |
+| REQ-049 | Ana menüden geri bildirim: e-posta uygulaması support@azaleasan.com adresine hazır konu + teknik bilgiyle açılır | D-10 | P1 | 5 | feedback.test.ts + cihaz D22 | ✅ (sunucu gerekmez; adres kopyalanabilir) |
+| REQ-050 | Tek seferlik puanlama isteği: ilk bölüm bitince; mağazanın kendi penceresi; ödül yok | D-10, mağaza kuralları | P1 | 5 | save.test.ts + cihaz D23 | ✅ ("Pek değil" geri bildirime yönlendirir) |
 | REQ-046 | Mobil motor kararı, aynı fizik testleri | §17, §19 Faz 3, D-05 | P0 | 3 | Kabul testleri + mobile.yml | 🟡 (Capacitor seçildi; Android APK ve iOS simülatör derlemesi CI'da; aynı kod → aynı 126 test; TestFlight için Apple secret'ları ve cihaz testi bekliyor) |
 | REQ-047 | Performans: 60 FPS hedef, 30 FPS alt sınır, ölçümle | §23 | P1 | 3, 7 | T13 | ⬜ |
 | REQ-048 | "Eğitim amaçlıdır, gerçek seyirde kullanılmaz" uyarısı; gerçek harita iddiası yok | §7, §11 | P0 | 0+ | İnceleme | 🟡 (açılış ekranında) |

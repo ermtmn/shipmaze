@@ -219,6 +219,8 @@ export interface SaveGame {
   endless: { bestStreak: number; bestScore: number; runs: number };
   /** Günlük görev: son oynanan gün (YYYY-AA-GG) ve o günün en iyisi. */
   daily: { date: string; best: number; stars: 0 | 1 | 2 | 3 };
+  /** Tek seferlik istemler (kayıt v5): puanlama isteği gösterildi mi. */
+  prompts: { rateShown: boolean };
   /** Her yerel değişiklikte +1; çakışma çözümünde kullanılır. */
   localRevision: number;
   completedLevels: string[];

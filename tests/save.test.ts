@@ -47,7 +47,7 @@ describe('Kayıt göçü (migration)', () => {
       settings: { ...createNewSave('x').settings, vibration: false, tilt: { neutralDeg: 12.5, sensitivity: 1.8, deadZoneDeg: 2, calibrated: true } },
     };
     const s = migrateSave(v1);
-    expect(s.schemaVersion).toBe(4);
+    expect(s.schemaVersion).toBe(5);
     expect('tilt' in s.settings).toBe(false);
     expect(s.settings.vibration).toBe(false);
     expect(s.stars).toEqual({ proto_001: 3, proto_002: 2 });
@@ -59,7 +59,7 @@ describe('Kayıt göçü (migration)', () => {
     const v2: Record<string, unknown> = { ...createNewSave('v2-oyuncu'), schemaVersion: 2, completedLevels: ['proto_001'], stars: { proto_001: 2 } };
     delete v2.playerName;
     const s = migrateSave(v2);
-    expect(s.schemaVersion).toBe(4);
+    expect(s.schemaVersion).toBe(5);
     expect(s.playerName).toBe('');
     expect(s.completedLevels).toEqual(['proto_001']);
     expect(s.stars).toEqual({ proto_001: 2 });
@@ -70,10 +70,19 @@ describe('Kayıt göçü (migration)', () => {
     delete v3.endless;
     delete v3.daily;
     const s = migrateSave(v3);
-    expect(s.schemaVersion).toBe(4);
+    expect(s.schemaVersion).toBe(5);
     expect(s.playerName).toBe('Erman');
     expect(s.endless).toEqual({ bestStreak: 0, bestScore: 0, runs: 0 });
     expect(s.daily.date).toBe('');
+  });
+
+  it('v4 kaydı v5\'e yükselir: puanlama isteği henüz gösterilmemiş sayılır', () => {
+    const v4: Record<string, unknown> = { ...createNewSave('v4'), schemaVersion: 4, completedLevels: ['proto_001'] };
+    delete v4.prompts;
+    const s = migrateSave(v4);
+    expect(s.schemaVersion).toBe(5);
+    expect(s.prompts).toEqual({ rateShown: false });
+    expect(s.completedLevels).toEqual(['proto_001']);
   });
 
   it('gelecek sürüm kaydını reddeder (veri kaybı yerine hata)', () => {

@@ -28,6 +28,8 @@ Sonuçları her madde için ✅ / ❌ ve kısa not olarak buraya işle.
 | D19 | Kariyer haritası | Ana menüde haritayı yukarı kaydır | Adalar, kumsal, orman, kayalar, tekneler, fenerler; 51–70 gece bölgesi karanlık | | |
 | D20 | Sonsuz Deniz | Menüde 🌊 Sonsuz Deniz → bitir → Devam et | Her etap farklı harita, giderek zorlaşır; en iyi seri menüde görünür | | |
 | D21 | Günlük Görev | Menüde 📅 Günlük Görev; ertesi gün tekrar | Aynı gün hep aynı görev; ertesi gün yenisi | | |
+| D22 | Geri bildirim | Menüde ✉️ → Hata bildir | E-posta uygulaması support@azaleasan.com, konu ve teknik bilgiyle açılır | | |
+| D23 | Puanlama isteği | Yeni kurulumda Bölüm 1'i bitir | Bir kez "beğendin mi?" penceresi; Evet → App Store / Play puanlama penceresi; tekrar çıkmaz | | |
 | D7 | Deniz canlıları | Bölüm 2 veya 6'da 2–3 dk dolaş | Ara sıra yunus sürüsü ya da balina (püskürtme, kuyruk) | | |
 | K1 | Dikey ekran | Oyun sırasında telefonu yan çevir | "Lütfen telefonu dik tutun" uyarısı | | |
 | K2 | Güvenli alan | Çentikli/Dynamic Island'lı telefonda bak | Üst ve alt göstergeler kesilmiyor | | |

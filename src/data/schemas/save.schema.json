@@ -20,7 +20,8 @@
     "settings",
     "pendingSyncEvents",
     "endless",
-    "daily"
+    "daily",
+    "prompts"
   ],
   "definitions": {
     "shipId": {
@@ -41,7 +42,7 @@
   },
   "properties": {
     "schemaVersion": {
-      "const": 4
+      "const": 5
     },
     "playerId": {
       "type": "string",
@@ -279,6 +280,18 @@
             2,
             3
           ]
+        }
+      }
+    },
+    "prompts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rateShown"
+      ],
+      "properties": {
+        "rateShown": {
+          "type": "boolean"
         }
       }
     }

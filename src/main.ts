@@ -10,7 +10,7 @@ import { DevKeyboard } from './input/devKeyboard';
 import type { Mission } from './rules/mission';
 import { scoreMission } from './rules/scoring';
 import { GameSession } from './game';
-import { initNative } from './services/native';
+import { deviceSummary, initNative, openMail, requestStoreReview, SUPPORT_EMAIL } from './services/native';
 import { HangarPreview } from './ui/hangar3d';
 import { getLanguage, loc, setLanguage, t, type Lang } from './ui/i18n';
 import { careerChart } from './ui/careerChart';
@@ -273,7 +273,7 @@ function homeScreen() {
     `<div class="menu-screen">
       <header class="menu-top">
         <div class="captain-chip"><span class="cap-hat">⚓</span><span><b>${esc(t('menu.captain', { name: save.playerName }))}</b><small>★ ${t('menu.stars_total', { n: starsTotal })}</small></span></div>
-        <div class="menu-top-r">${langToggle()}<button class="icon-btn" data-act="music" aria-label="${t('menu.music')}" aria-pressed="${musicOn}">${musicOn ? '🔊' : '🔇'}</button></div>
+        <div class="menu-top-r">${langToggle()}<button class="icon-btn" data-act="feedback" aria-label="${t('fb.title')}">✉️</button><button class="icon-btn" data-act="music" aria-label="${t('menu.music')}" aria-pressed="${musicOn}">${musicOn ? '🔊' : '🔇'}</button></div>
       </header>
       ${logoSVG('logo logo-menu')}
       <div class="menu-progress"><b>${t('menu.progress', { n: cur, total: CAREER_COUNT })}</b><span>${esc(allDone ? t('menu.all_done') : t('menu.next', { title: loc(curMeta.title) }))} · ${esc(loc(shipById(curMeta.shipId).displayName))}</span></div>
@@ -326,6 +326,66 @@ function homeScreen() {
   on('daily', () => { audio.unlock(); startDaily(); });
   on('settings', () => settingsScreen(homeScreen));
   on('hangar', () => hangarScreen());
+  on('feedback', () => feedbackScreen(homeScreen));
+}
+
+/** Geri bildirim: oyuncunun e-posta uygulamasını hazır konu ve teknik bilgiyle açar (support@azaleasan.com). */
+function feedbackScreen(back: () => void, preset?: 'bug' | 'idea' | 'other') {
+  audio.startMenuMusic();
+  const cats = (['bug', 'idea', 'other'] as const).map((c) => `<button class="btn ${c === preset ? 'primary' : ''}" data-fb="${c}">${t(`fb.cat.${c}`)}</button>`).join('');
+  show(
+    `<h2>${t('fb.title')}</h2>
+     <p>${t('fb.intro')}</p>
+     <div class="fb-cats">${cats}</div>
+     <p class="muted small">${t('fb.fallback')} <b class="fb-mail">${SUPPORT_EMAIL}</b> <button class="link-btn" data-act="copy">${t('fb.copy')}</button></p>
+     <button class="btn ghost" data-act="back">←</button>`,
+    session ? 'dim' : '',
+  );
+  overlay.querySelectorAll<HTMLElement>('[data-fb]').forEach((b) =>
+    b.addEventListener('click', async () => {
+      const cat = b.dataset.fb as 'bug' | 'idea' | 'other';
+      const dev = await deviceSummary();
+      const body = `${t('fb.body_hint')}\n\n\n\n---\n${t('fb.meta')}\n${t('menu.captain', { name: save.playerName })}\nShipMaze v${GAME_VERSION}\n${t('menu.progress', { n: currentOrder(), total: CAREER_COUNT })}\n${getLanguage().toUpperCase()} · ${dev}`;
+      await openMail(`[ShipMaze] ${t(`fb.cat.${cat}`)} · v${GAME_VERSION}`, body);
+      showToast(t('fb.opened'));
+    }),
+  );
+  on('copy', () => {
+    void navigator.clipboard?.writeText(SUPPORT_EMAIL).then(() => showToast(t('fb.copied')), () => undefined);
+  });
+  on('back', back);
+}
+
+/**
+ * Tek seferlik puanlama isteği (ilk bölüm bitince). Ödül verilmez — App Store ve Google Play,
+ * puan karşılığı ödülü yasaklar. "Beğendim" mağazanın kendi penceresini açar; "Pek değil" geri bildirime gider.
+ */
+function maybeAskRating() {
+  if (save.prompts.rateShown || !save.completedLevels.length) return;
+  save.prompts = { rateShown: true };
+  persist();
+  const modal = document.createElement('div');
+  modal.className = 'rate-modal';
+  modal.innerHTML = `<div class="rate-card">
+      <div class="rate-stars">★★★★★</div>
+      <h3>${t('rate.title', { name: esc(save.playerName) })}</h3>
+      <p>${t('rate.text')}</p>
+      <button class="btn primary" data-rate="yes">${t('rate.yes')}</button>
+      <button class="btn" data-rate="no">${t('rate.no')}</button>
+      <button class="btn ghost" data-rate="later">${t('rate.later')}</button>
+    </div>`;
+  overlay.appendChild(modal);
+  const close = () => modal.remove();
+  modal.querySelector('[data-rate="yes"]')!.addEventListener('click', async () => {
+    close();
+    const shown = await requestStoreReview();
+    showToast(shown ? t('rate.thanks') : t('rate.thanks_web'));
+  });
+  modal.querySelector('[data-rate="no"]')!.addEventListener('click', () => {
+    close();
+    feedbackScreen(homeScreen, 'idea');
+  });
+  modal.querySelector('[data-rate="later"]')!.addEventListener('click', close);
 }
 
 /** Gemi açılma koşulu, oyuncunun anlayacağı dille. */
@@ -587,6 +647,7 @@ function resultScreen(m: Mission) {
   on('next', () => playLevel(next!));
   on('retry', () => startLevel(lv.order));
   on('levels', homeScreen);
+  if (ok) setTimeout(maybeAskRating, 900);
 }
 
 /** Sonsuz Deniz / Günlük Görev sonuç ekranı. */

@@ -9,7 +9,7 @@ import { validateSave } from '../validate';
  *   2) MIGRATIONS'a (eski → yeni) bir adım eklenir,
  *   3) tests/save.test.ts'ye eski sürüm örneği (fixture) eklenir.
  */
-export const SAVE_SCHEMA_VERSION = 4;
+export const SAVE_SCHEMA_VERSION = 5;
 
 export const DEFAULT_SETTINGS: PlayerSettings = {
   language: 'tr',
@@ -27,6 +27,7 @@ export function createNewSave(playerId: string): SaveGame {
     playerName: '',
     endless: { bestStreak: 0, bestScore: 0, runs: 0 },
     daily: { date: '', best: 0, stars: 0 },
+    prompts: { rateShown: false },
     localRevision: 0,
     completedLevels: [],
     stars: {},
@@ -65,6 +66,8 @@ const MIGRATIONS: Record<number, (s: AnySave) => AnySave> = {
   2: (s) => ({ ...s, schemaVersion: 3, playerName: '' }),
   /** v3 → v4: Sonsuz Deniz ve Günlük Görev kayıtları. */
   3: (s) => ({ ...s, schemaVersion: 4, endless: { bestStreak: 0, bestScore: 0, runs: 0 }, daily: { date: '', best: 0, stars: 0 } }),
+  /** v4 → v5: tek seferlik puanlama isteği. Zaten 1. bölümü bitirmiş oyuncuya da bir kez gösterilir. */
+  4: (s) => ({ ...s, schemaVersion: 5, prompts: { rateShown: false } }),
 };
 
 export class SaveMigrationError extends Error {}

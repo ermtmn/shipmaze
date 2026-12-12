@@ -58,3 +58,54 @@ export async function keepScreenOn(): Promise<() => void> {
     return () => undefined;
   }
 }
+
+export const SUPPORT_EMAIL = 'support@azaleasan.com';
+
+/** Cihaz özeti (geri bildirim e-postasına eklenir; kişisel veri yok). */
+export async function deviceSummary(): Promise<string> {
+  if (isNative()) {
+    try {
+      const { Device } = await import('@capacitor/device');
+      const i = await Device.getInfo();
+      return `${i.manufacturer} ${i.model} · ${i.operatingSystem} ${i.osVersion}`;
+    } catch {
+      /* düşer */
+    }
+  }
+  return `${platform()} · ${navigator.userAgent.slice(0, 120)}`;
+}
+
+/** Kullanıcının e-posta uygulamasını hazır konu ve gövdeyle açar. Sunucu gerekmez. */
+export function mailtoUrl(subject: string, body: string): string {
+  return `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
+export async function openMail(subject: string, body: string): Promise<void> {
+  const url = mailtoUrl(subject, body);
+  if (isNative()) {
+    try {
+      const { AppLauncher } = await import('@capacitor/app-launcher');
+      await AppLauncher.openUrl({ url });
+      return;
+    } catch {
+      /* web yoluna düş */
+    }
+  }
+  window.location.href = url;
+}
+
+/**
+ * Mağazanın kendi puanlama penceresi (iOS SKStoreReviewController, Android In-App Review).
+ * Sistem gösterip göstermeyeceğine kendi karar verir; ödül bağlanmaz (mağaza kuralları).
+ * Tarayıcıda yoktur: false döner.
+ */
+export async function requestStoreReview(): Promise<boolean> {
+  if (!isNative()) return false;
+  try {
+    const { InAppReview } = await import('@capacitor-community/in-app-review');
+    await InAppReview.requestReview();
+    return true;
+  } catch {
+    return false;
+  }
+}
