@@ -14,6 +14,9 @@ Sonuçları her madde için ✅ / ❌ ve kısa not olarak buraya işle.
 | D4 | Çoklu dokunuş | Bir parmak dümende, diğeri telgrafta | İkisi birlikte çalışır, sayfa kaymaz | | |
 | D5 | Dalga | Bölüm 6 (orta dalga) | Tekne yalpalıyor, baş-kıç vuruyor | | |
 | D6 | Trafik | Bölüm 2 ve 6 | Diğer gemiler görünür; karşılaşmada mavi "Kaptan" önerisi; sonuçta COLREG listesi | | |
+| D8 | Gösterge yeri | Bölüm 1 başlangıcı | Dümen/hız göstergesi dümen ile telgraf arasında, tekneyi örtmüyor | | |
+| D9 | Uzaklaştırma | İki parmakla sonuna kadar uzaklaştır | Ekranın her yeri arazi/deniz; boş gökyüzü kenarı yok | | |
+| D10 | Hızlı başlangıç | Bölümler listesinde karta dokun | Ara ekran olmadan seyir başlar | | |
 | D7 | Deniz canlıları | Bölüm 2 veya 6'da 2–3 dk dolaş | Ara sıra yunus sürüsü ya da balina (püskürtme, kuyruk) | | |
 | K1 | Dikey ekran | Oyun sırasında telefonu yan çevir | "Lütfen telefonu dik tutun" uyarısı | | |
 | K2 | Güvenli alan | Çentikli/Dynamic Island'lı telefonda bak | Üst ve alt göstergeler kesilmiyor | | |

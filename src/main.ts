@@ -165,7 +165,7 @@ function levelSelect() {
       const ship = shipById(lv.shipIds[0]!);
       return `<button class="level-card ${save.completedLevels.includes(lv.id) ? 'done' : ''}" data-level="${esc(lv.id)}" ${open ? '' : 'disabled'}>
         <span class="lv-num">${open ? lv.order : '🔒'}</span>
-        <span class="lv-main"><span class="lv-title">${esc(lv.title.tr)}</span><span class="lv-ship">${esc(ship.displayName.tr)}${open ? '' : ` · ${t('levels.locked')}`}</span></span>
+        <span class="lv-main"><span class="lv-title">${esc(lv.title.tr)}</span><span class="lv-ship">${esc(ship.displayName.tr)} · ${t(`weather.${lv.weatherTimeline[0]!.type}`)} · ${lv.timeTarget.parSec} sn${open ? '' : ` · ${t('levels.locked')}`}</span></span>
         <span class="lv-meta">${stars(st)}${best !== undefined ? `<small>${best}</small>` : ''}</span>
       </button>`;
     })
@@ -174,33 +174,14 @@ function levelSelect() {
   overlay.querySelectorAll<HTMLElement>('[data-level]').forEach((b) =>
     b.addEventListener('click', () => {
       audio.unlock();
-      briefing(content.levels.find((l) => l.id === b.dataset.level)!);
+      // D-04: brifing ekranı yok; bölüm seçilince seyir başlar
+      const lv = content.levels.find((l) => l.id === b.dataset.level)!;
+      const ship = shipById(lv.shipIds[0]!);
+      if (!shipUnlocked(ship)) showToast(`${ship.displayName.tr}: ${t('levels.locked')}`);
+      else startLevel(lv);
     }),
   );
   on('home', homeScreen);
-}
-
-function briefing(level: LevelConfig) {
-  const ship = shipById(level.shipIds[0]!);
-  const w = level.weatherTimeline[0]!;
-  const later = level.weatherTimeline.slice(1).map((k) => t(`weather.${k.type}`)).join(' → ');
-  const goalText = level.goal.type === 'dock' ? t('brief.goal.dock') : t('brief.goal.reach_zone');
-  const current = level.currents.length ? ` · akıntı ${level.currents.map((c) => `${(c.speed / KNOT).toFixed(1)} kn`).join(', ')}` : '';
-  const locked = !shipUnlocked(ship);
-  show(
-    `<p class="muted">${t('app.levels')} ${level.order}</p>
-     <h2>${esc(level.title.tr)}</h2>
-     <dl class="brief">
-       <dt>${t('brief.goal')}</dt><dd>${goalText}</dd>
-       <dt>${t('brief.ship')}</dt><dd>${esc(ship.displayName.tr)} · ${ship.dimensions.length} m · su çekimi ${ship.draft} m · en çok ${(ship.movement.maxSpeed / KNOT).toFixed(0)} kn</dd>
-       <dt>${t('brief.weather')}</dt><dd>${t(`weather.${w.type}`)} · rüzgâr ${w.windSpeed} m/s${current}${later ? ` · sonra: ${later}` : ''}</dd>
-       <dt>${t('brief.target_time')}</dt><dd>${level.timeTarget.parSec} sn (altın ${level.timeTarget.goldSec} sn)</dd>
-     </dl>
-     ${locked ? `<p class="err">${esc(ship.displayName.tr)}: ${t('levels.locked')}</p>` : `<button class="btn primary" data-act="go">${t('brief.start')}</button>`}
-     <button class="btn ghost" data-act="back">←</button>`,
-  );
-  on('go', () => startLevel(level));
-  on('back', levelSelect);
 }
 
 function startLevel(level: LevelConfig) {
@@ -301,7 +282,7 @@ function resultScreen(m: Mission) {
      <button class="btn ghost" data-act="levels">${t('result.levels')}</button>`,
     'dim',
   );
-  on('next', () => briefing(next!));
+  on('next', () => startLevel(next!));
   on('retry', () => startLevel(lv));
   on('levels', levelSelect);
 }

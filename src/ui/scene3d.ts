@@ -6,7 +6,7 @@ import type { Buoy, LevelConfig, MapConfig, ShipConfig } from '../data/types';
 import type { Mission } from '../rules/mission';
 import type { NpcShip } from '../rules/traffic';
 import type { WorldMap } from '../world/map';
-import { buildHeightField, heightAt, type HeightField } from '../world/terrain';
+import { buildHeightField, heightAt, sampleHeight, type HeightField } from '../world/terrain';
 import { CameraRig, FOV_DEG } from './camera3d';
 import { MarineLife } from './marine3d';
 import { buildShipModel } from './ships3d';
@@ -173,6 +173,7 @@ export class Scene3D {
 
     this.field = buildHeightField(o.world);
     this.buildTerrain();
+    this.buildSkirt();
     this.waterMat = this.buildWater();
     this.buildPiers();
     this.buildRocks();
@@ -203,22 +204,14 @@ export class Scene3D {
     geo.translate(f.originX + w / 2, 0, f.originZ + h / 2);
     const pos = geo.attributes.position as THREE.BufferAttribute;
     const colors = new Float32Array(pos.count * 3);
-    const sand = new THREE.Color('#dccb9b'), g1 = new THREE.Color('#5a7a42'), g2 = new THREE.Color('#41612f'), forest = new THREE.Color('#28451f'), rock = new THREE.Color('#7d776b'), bed = new THREE.Color('#d4bf8f'), tmp = new THREE.Color();
-    const ss = (a: number, b: number, v: number) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
-    const inRock = (x: number, z: number) => this.o.world.areas.some((a) => a.kind === 'rock' && x >= a.bounds.minX - 1 && x <= a.bounds.maxX + 1 && z >= a.bounds.minY - 1 && z <= a.bounds.maxY + 1);
+    const tmp = new THREE.Color();
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), z = pos.getZ(i);
       // PlaneGeometry köşe sırası ızgara ile aynı (satır = z)
       const hgt = f.heights[i]!;
       pos.setY(i, Math.max(hgt, -8));
       const gx = heightAt(f, x + f.cell, z) - heightAt(f, x - f.cell, z), gz = heightAt(f, x, z + f.cell) - heightAt(f, x, z - f.cell);
-      const slope = Math.hypot(gx, gz) / (2 * f.cell);
-      const n = fbm(x * 0.03, z * 0.03, 3), n2 = vnoise(x * 0.3, z * 0.3);
-      tmp.copy(g1).lerp(g2, n).lerp(forest, ss(0.5, 0.62, n) * 0.75);
-      tmp.lerp(rock, Math.max(ss(0.6, 1.0, slope), ss(14, 18, hgt), inRock(x, z) ? 1 : 0));
-      tmp.lerp(sand, 1 - ss(0.6, 1.7, hgt));
-      if (hgt < 0) tmp.copy(bed);
-      tmp.multiplyScalar(0.9 + n2 * 0.2);
+      this.terrainColor(x, z, hgt, Math.hypot(gx, gz) / (2 * f.cell), tmp);
       colors[i * 3] = tmp.r;
       colors[i * 3 + 1] = tmp.g;
       colors[i * 3 + 2] = tmp.b;
@@ -228,6 +221,120 @@ export class Scene3D {
     const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
     mesh.receiveShadow = mesh.castShadow = true;
     this.scene.add(mesh);
+  }
+
+  private readonly tc = {
+    sand: new THREE.Color('#dccb9b'), g1: new THREE.Color('#5a7a42'), g2: new THREE.Color('#41612f'), forest: new THREE.Color('#28451f'),
+    rock: new THREE.Color('#7d776b'), bed: new THREE.Color('#d4bf8f'),
+  };
+
+  private terrainColor(x: number, z: number, hgt: number, slope: number, out: THREE.Color): THREE.Color {
+    const c = this.tc;
+    const ss = (a: number, b: number, v: number) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
+    const inRock = this.o.world.areas.some((a) => a.kind === 'rock' && x >= a.bounds.minX - 1 && x <= a.bounds.maxX + 1 && z >= a.bounds.minY - 1 && z <= a.bounds.maxY + 1);
+    const n = fbm(x * 0.03, z * 0.03, 3), n2 = vnoise(x * 0.3, z * 0.3);
+    out.copy(c.g1).lerp(c.g2, n).lerp(c.forest, ss(0.5, 0.62, n) * 0.75);
+    out.lerp(c.rock, Math.max(ss(0.6, 1.0, slope), ss(14, 18, hgt), inRock ? 1 : 0));
+    out.lerp(c.sand, 1 - ss(0.6, 1.7, hgt));
+    if (hgt < 0) out.copy(c.bed);
+    return out.multiplyScalar(0.9 + n2 * 0.2);
+  }
+
+  /** Harita dışındaki görsel yükseklik: kenar değerini sürdürür, karada uzaklaştıkça tepeler yükselir. */
+  private skirtHeight(x: number, z: number): number {
+    const f = this.field;
+    const x0 = f.originX, x1 = f.originX + (f.cols - 1) * f.cell, z0 = f.originZ, z1 = f.originZ + (f.rows - 1) * f.cell;
+    const base = sampleHeight(this.o.world, x, z);
+    if (base <= 0) return Math.max(base, -8);
+    // ayrıntılı arazinin kenarından uzaklık: kenarda 0 → dikiş yerinde basamak oluşmaz
+    const dOut = Math.hypot(Math.max(0, x0 - x, x - x1), Math.max(0, z0 - z, z - z1));
+    const hills = fbm(x * 0.006 + 3, z * 0.006 + 7, 4);
+    return base + Math.min(dOut * 0.03, 25) * (0.35 + hills);
+  }
+
+  /**
+   * Uzaklaştırınca ekranın kenarında boşluk kalmasın diye ayrıntılı arazinin çevresine kaba bir "etek" arazi.
+   * Iç çizgileri ayrıntılı ızgaranın kenarına hizalı; içerisi 30 m aşağıda (ayrıntılı arazinin altında gizli).
+   */
+  private buildSkirt(): void {
+    const f = this.field;
+    const x0 = f.originX, x1 = f.originX + (f.cols - 1) * f.cell;
+    const z0 = f.originZ, z1 = f.originZ + (f.rows - 1) * f.cell;
+    const M = 3000, step = 45;
+    const axis = (a0: number, a1: number): number[] => {
+      const out: number[] = [];
+      for (let v = a0 - M; v < a0; v += step * (v < a0 - 600 ? 2 : 1)) out.push(v);
+      out.push(a0, a0 + f.cell * 2, a1 - f.cell * 2, a1);
+      const tail: number[] = [];
+      for (let v = a1 + M; v > a1; v -= step * (v > a1 + 600 ? 2 : 1)) tail.push(v);
+      return out.concat(tail.reverse());
+    };
+    const xs = axis(x0, x1), zs = axis(z0, z1);
+    const nx = xs.length, nz = zs.length;
+    const pos = new Float32Array(nx * nz * 3), col = new Float32Array(nx * nz * 3);
+    const tmp = new THREE.Color();
+    const inside = (x: number, z: number) => x > x0 + 1e-3 && x < x1 - 1e-3 && z > z0 + 1e-3 && z < z1 - 1e-3;
+    const onEdge = (x: number, z: number) => x >= x0 - 1e-3 && x <= x1 + 1e-3 && z >= z0 - 1e-3 && z <= z1 + 1e-3 && !inside(x, z);
+    const hAt = (x: number, z: number) => (onEdge(x, z) ? Math.max(heightAt(f, x, z), -8) : this.skirtHeight(x, z));
+    for (let j = 0; j < nz; j++) {
+      for (let i = 0; i < nx; i++) {
+        const x = xs[i]!, z = zs[j]!, k = (j * nx + i) * 3;
+        const hgt = inside(x, z) ? Math.max(heightAt(f, x, z), -8) - 30 : hAt(x, z);
+        pos[k] = x; pos[k + 1] = hgt; pos[k + 2] = z;
+        const e = 6;
+        const slope = Math.hypot(this.skirtHeight(x + e, z) - this.skirtHeight(x - e, z), this.skirtHeight(x, z + e) - this.skirtHeight(x, z - e)) / (2 * e);
+        // renk için yükseklik sınırlı: yüksek tepeler kaya rengine dönüp kararmasın
+        this.terrainColor(x, z, hgt > 0 ? Math.min(hgt, 9) : hgt, Math.min(slope, 0.4), tmp);
+        col[k] = tmp.r; col[k + 1] = tmp.g; col[k + 2] = tmp.b;
+      }
+    }
+    const idx: number[] = [];
+    for (let j = 0; j < nz - 1; j++) {
+      for (let i = 0; i < nx - 1; i++) {
+        const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1;
+        idx.push(a, c, b, b, c, d);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    geo.setIndex(idx);
+    // Normaller geometriden değil yükseklik fonksiyonundan: kenardaki gizli basamak gölge çizgisi bırakmasın
+    const nrm = new Float32Array(nx * nz * 3);
+    const g = (x: number, z: number) => (x >= x0 && x <= x1 && z >= z0 && z <= z1 ? Math.max(heightAt(f, x, z), -8) : this.skirtHeight(x, z));
+    for (let j = 0; j < nz; j++) {
+      for (let i = 0; i < nx; i++) {
+        const x = xs[i]!, z = zs[j]!, e = 4, k = (j * nx + i) * 3;
+        const dx = (g(x + e, z) - g(x - e, z)) / (2 * e), dz = (g(x, z + e) - g(x, z - e)) / (2 * e);
+        const l = Math.hypot(dx, 1, dz);
+        nrm[k] = -dx / l; nrm[k + 1] = 1 / l; nrm[k + 2] = -dz / l;
+      }
+    }
+    geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
+    this.scene.add(mesh);
+
+    // Etek üzerinde seyrek ağaçlar (yakın halka)
+    const pts: [number, number, number, number][] = [];
+    let seed = 29;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const R = 700;
+    for (let k = 0; k < 12000 && pts.length < 1400; k++) {
+      const x = x0 - R + rnd() * (x1 - x0 + 2 * R), z = z0 - R + rnd() * (z1 - z0 + 2 * R);
+      if (x > x0 && x < x1 && z > z0 && z < z1) continue;
+      const h = this.skirtHeight(x, z);
+      if (h < 2.2 || h > 45 || fbm(x * 0.03, z * 0.03, 3) < 0.46) continue;
+      pts.push([x, h, z, 0.8 + rnd() * 0.7]);
+    }
+    const crowns = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2.7, 0).scale(1, 1.25, 1), new THREE.MeshStandardMaterial({ color: '#2f5a2a', roughness: 1 }), pts.length);
+    const q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), tint = new THREE.Color();
+    pts.forEach(([x, h, z, s2], i) => {
+      sc.set(s2, s2, s2);
+      p.set(x, h + 3.6 * s2, z);
+      crowns.setMatrixAt(i, this.m4.compose(p, q, sc));
+      crowns.setColorAt(i, tint.set('#2f5a2a').multiplyScalar(0.75 + hash2(i, 7) * 0.45));
+    });
+    this.scene.add(crowns);
   }
 
   private buildWater(): THREE.ShaderMaterial {
@@ -252,7 +359,7 @@ export class Scene3D {
     const far = new THREE.ShaderMaterial({ uniforms: { ...uniforms, uIsFar: { value: 1 } }, vertexShader: WATER_VERT, fragmentShader: WATER_FRAG });
     const grid = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 220, 220).rotateX(-Math.PI / 2), near);
     grid.frustumCulled = false;
-    const big = Math.max(this.o.map.size.w, this.o.map.size.h) * 6;
+    const big = Math.max(this.o.map.size.w, this.o.map.size.h) * 6 + 7000;
     const farMesh = new THREE.Mesh(new THREE.PlaneGeometry(big, big).rotateX(-Math.PI / 2).translate(this.o.map.size.w / 2, 0, this.o.map.size.h / 2), far);
     this.scene.add(grid, farMesh);
     this.farWaterMat = far;

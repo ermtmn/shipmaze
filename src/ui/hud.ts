@@ -82,7 +82,8 @@ export class Hud {
       <div class="bottom"></div>`;
     this.helm = new Helm(() => undefined);
     this.telegraph = new Telegraph({ onOrder: cb.onOrder, onAstern: cb.onAstern });
-    this.q<HTMLElement>('.bottom').append(this.helm.el, this.telegraph.el);
+    // gösterge dümen ile telgraf arasına oturur (tekneyi örtmez)
+    this.q<HTMLElement>('.bottom').append(this.helm.el, this.q<HTMLElement>('.instr'), this.telegraph.el);
     this.q<HTMLElement>('.hud-pause').addEventListener('pointerdown', (e) => {
       e.preventDefault();
       cb.onPause();

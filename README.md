@@ -62,7 +62,7 @@ Bilgisayarda denemek için geliştirici modu: `?dev=1` (klavye: ← → dümen, 
 
 ```
 src/
-  main.ts     ekran akışı (açılış, izin, kalibrasyon, bölümler, brifing, sonuç)
+  main.ts     ekran akışı (açılış, bölümler, sonuç)
   game.ts     bölüm oturumu: döngü + giriş + çizim + HUD
   core/       sabit zaman adımı (loop.ts), matematik, dalga alanı (waves.ts), sürüm
   input/      dümen tekerleği matematiği (helm.ts), geliştirici klavyesi

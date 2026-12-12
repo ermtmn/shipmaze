@@ -7,14 +7,8 @@ const tr = {
 
 
 
-  'brief.start': 'Seyre başla',
-  'brief.ship': 'Gemi',
-  'brief.goal': 'Hedef',
-  'brief.weather': 'Hava',
-  'brief.target_time': 'Hedef süre',
   'brief.goal.reach_zone': 'İşaretli varış bölgesine ulaş.',
   'brief.goal.dock': 'İskeleye yanaş: bölgeye yavaş ve doğru yönde gir.',
-  'brief.risks': 'Dikkat',
 
   'hud.dist': 'Kalan',
   'hud.speed': 'Hız',

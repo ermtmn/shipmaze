@@ -8,6 +8,7 @@
 |---|---|---|---|---|
 | D-01 | 2026-12-11 | **Görsel yön B: 3D gerçekçi, eğik kamera (~45°), kuzey hep yukarıda, kamera gemiyi izler.** Telgraf: sürüklenebilir pirinç makine telgrafı. | Şartname §2 "yarı gerçekçi modern 2D, üstten" | Ürün sahibi üç canlı taslaktan (design/gorsel-yonler.html) B'yi seçti. Gerçekçi his korunur; derinlik, sığlık, fizik ve oyun kuralları aynen geçerli. Tarayıcı sürümü Three.js (WebGL) ile çizilir. |
 | D-02 | 2026-12-12 | **Telefon eğimiyle dümen tamamen kaldırıldı; yerine ekranda parmakla çevrilen dümen tekerleği.** Kalibrasyon, sensör izni ve eğim ayarları silindi (kayıt v2, göçle). | Şartname §1/§2/§5 "telefon eğimi = dümen", §26 "sanal dümen yok" | Ürün sahibinin açık isteği ("Telefon sağ sol eğme kaldıralım… onun yerine bir dümen koyalım"). Tekerlek ±180° = tam dümen; çift dokunuş ortalar. |
+| D-04 | 2026-12-12 | **Bölüm öncesi brifing ekranı kaldırıldı; bölüm kartına dokununca seyir başlar.** Kartta gemi, hava ve hedef süre yazar; görev ayrıntıları oyun içi ipuçlarında. | Şartname §3 adım 3 "Bölüm öncesi görev brifingi" | Ürün sahibi isteği ("Seyre başla ekranını kaldır"). |
 | D-03 | 2026-12-12 | **Trafik gemileri ve COLREG değerlendirmesi Faz 4'ten öne alındı**; dalga etkisi, Ege tipi gemi modelleri, yunus/balina eklendi. | Şartname §27 faz planı (COLREG Faz 4) | Ürün sahibi isteği. COLREG kuralları basitleştirilmiş oyun yorumudur; yayından önce denizcilik uzmanı incelemesi gerekir (R-COLREG). |
 
 ## Varsayımlar
@@ -44,6 +45,8 @@
 | A-28 | COLREG: risk = TCPA 0–150 s ve DCPA < 1,5·L+40 m. Sınıflandırma Kural 13 (yetişme >112,5°), 14 (karşı karşıya ±6°), 15/17 (kesişme). Uygun: karşı karşıya/yol verirken ≥15° sancağa ya da belirgin yavaşlama; yol hakkında rota/hız korunur | Açıklanabilir, deterministik puan (§11); uzman incelemesi gerekir | Uzman incelemesi |
 | A-29 | NPC gemiler COLREG'e uyar: yol vermeleri gerekirse sancağa 40/25/15° kaçınır (derinlik ve kara kontrolüyle), güvenli yön yoksa yavaşlar/durur; risk geçince rotaya döner; varışta demirli bekler | Oyuncunun kurala uygun davranışı görmesi; NPC karaya oturmaz | Oynanış testi |
 | A-30 | Yunus/balina yalnızca görsel; 45–105 sn aralıkla, ≥4 m (yunus) / ≥8 m (balina) derin suda, ekranda görünecek yerde belirir | Atmosfer; oynanışı etkilemez | Oynanış testi |
+| A-31 | Harita dışında 3 km'lik kaba "etek" arazi (kenar değerini sürdürür, karada hafif tepeler, seyrek ağaç); yalnızca görsel | En uzak yakınlaştırmada ekranın kenarı boş kalmasın | Cihaz testi |
+| A-32 | Kariyerde gemiyi bölüm belirler (LevelConfig.shipIds[0]); balıkçı Bölüm 3, feribot Bölüm 4 bitince açılır. Serbest gemi seçimi (Gemi Hangarı, §3) sonraki adım | Puan/süre hedefleri gemiye göre ayarlı | Ürün sahibi kararı |
 
 ## Açık noktalar (uydurulmadı, ürün sahibine sorulacak)
 
