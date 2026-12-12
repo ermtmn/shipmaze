@@ -11,7 +11,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "validate": "vitest run tests/content.test.ts tests/mission.test.ts",
-    "check": "npm run lint && npm run typecheck && npm test && npm run build"
+    "check": "npm run lint && npm run typecheck && npm test && npm run build",
+    "postinstall": "node tools/patch-plugins.mjs"
   },
   "repository": {
     "type": "git",
