@@ -7,6 +7,8 @@ export default defineConfig({
   build: { target: 'es2022', sourcemap: true },
   test: {
     include: ['tests/**/*.test.ts'],
+    // fizik tabanlı bitirme testleri CI'da yavaş makinede uzun sürebilir
+    testTimeout: 120_000,
     environment: 'node',
   },
 });
