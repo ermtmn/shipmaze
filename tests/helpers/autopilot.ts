@@ -10,7 +10,7 @@ import { checkReachability } from '../../src/world/reachability';
  * Seviyenin gerçek fizikle ve gerçek görev kurallarıyla bitirilebildiğini kanıtlar.
  * Oyuncuya sunulmaz (oyunda otomatik dümen yok — şartname §11).
  */
-export function autopilotRun(level: LevelConfig, mapCfg: MapConfig, ship: ShipConfig, opts: { cruise?: EngineOrder; clearance?: number; maxSec?: number } = {}) {
+export function autopilotRun(level: LevelConfig, mapCfg: MapConfig, ship: ShipConfig, opts: { cruise?: EngineOrder; clearance?: number; maxSec?: number; catalog?: Partial<Record<string, ShipConfig>> } = {}) {
   const world = new WorldMap(mapCfg);
   // Mümkün olan en geniş emniyet payıyla rota ara (dar koylarda pay küçülür)
   const route = [opts.clearance ?? Math.max(14, ship.dimensions.beam * 1.5), 14, 8, 4]
@@ -18,7 +18,7 @@ export function autopilotRun(level: LevelConfig, mapCfg: MapConfig, ship: ShipCo
     .find((r) => r.reachable);
   if (!route) throw new Error(`${level.id}: otopilot için güvenli rota bulunamadı`);
   const path = route.path;
-  const m = new Mission(level, ship, world, 'autopilot');
+  const m = new Mission(level, ship, world, 'autopilot', opts.catalog);
   let near = 0;
   const maxSteps = Math.round((opts.maxSec ?? 600) / FIXED_DT);
 
@@ -36,10 +36,42 @@ export function autopilotRun(level: LevelConfig, mapCfg: MapConfig, ship: ShipCo
     const prev = m.prevState.pos;
     const moved = dist(prev, p);
     const course = moved > 0.005 && m.state.u > 0.8 ? bearing(prev, p) : m.state.headingDeg;
-    const err = angleDiff(course, bearing(p, tgt));
+    let want = bearing(p, tgt);
+    // COLREG: yol veren durumdaysa sancağa kaç ve yavaşla (Kural 14/15/13); rotasını koruyorsa sürdür (Kural 17)
+    const giveWay = m.colreg.current.some((r) => r.type === 'head_on' || r.type === 'crossing_give_way');
+    // yetişen gemi: dar geçitte sollamak yerine öndeki açılana kadar yavaşla (Kural 13: yetişen uzak durur)
+    const overtaking = m.colreg.current.some((r) => r.type === 'overtaking');
+    // önde yakın gemi varsa dur (test otopilotu basit bir gözcü kullanır)
+    const ahead = m.npcs.find((n) => {
+      const d = dist(p, n.state.pos);
+      const rel = Math.abs(angleDiff(m.state.headingDeg, bearing(p, n.state.pos)));
+      return d < (ship.dimensions.length + n.cfg.dimensions.length) * 1.5 + 25 && rel < 45;
+    });
+    // duran gemiyi yandan dolaş, hareket edene yol ver
+    const blocked = !!ahead && ahead.state.u > 0.5;
+    if (ahead && !blocked) {
+      for (const off of [30, -30, 50, -50]) {
+        const h = ((m.state.headingDeg + off) * Math.PI) / 180;
+        const okSide = [12, 25, 40].every((d) => { const x = p.x + Math.sin(h) * d, y = p.y - Math.cos(h) * d; return !world.hardHit(x, y) && world.depthAt(x, y) > ship.draft + 1; });
+        if (okSide) { want = m.state.headingDeg + off; break; }
+      }
+    }
+    if (giveWay) {
+      // kaçış yönü güvenli mi? değilse rotada kal, yavaşla
+      const L = ship.dimensions.length;
+      const ok = [L * 2, L * 4, 40].every((d) => {
+        const h = ((want + 25) * Math.PI) / 180;
+        const x = p.x + Math.sin(h) * d, y = p.y - Math.cos(h) * d;
+        return !world.hardHit(x, y) && world.depthAt(x, y) > ship.draft + 1.5;
+      });
+      if (ok) want += 25;
+    }
+    const err = angleDiff(course, want);
     const toGoal = dist(p, level.goal.zone);
     let order: EngineOrder = opts.cruise ?? 'half';
-    if (Math.abs(err) > 60) order = 'slow';
+    if (Math.abs(err) > 60 || giveWay) order = 'slow';
+    if (overtaking) order = 'dead_slow';
+    if (blocked) order = 'stop';
     // yavaşlama mesafeleri gemi boyu ve durma mesafesiyle ölçeklenir
     const L = ship.dimensions.length;
     const stopDist = (ship.movement.maxSpeed * 0.6) ** 2 / (2 * ship.movement.deceleration);

@@ -4,41 +4,123 @@
   "title": "LevelConfig",
   "type": "object",
   "additionalProperties": false,
-  "required": ["id", "order", "title", "mapId", "shipIds", "spawn", "goal", "weatherTimeline", "currents", "trafficScenario", "timeTarget", "scoringProfile", "tutorialHints"],
+  "required": [
+    "id",
+    "order",
+    "title",
+    "mapId",
+    "shipIds",
+    "spawn",
+    "goal",
+    "weatherTimeline",
+    "currents",
+    "trafficScenario",
+    "timeTarget",
+    "scoringProfile",
+    "tutorialHints"
+  ],
   "definitions": {
-    "deg": { "type": "number", "minimum": 0, "exclusiveMaximum": 360 },
+    "deg": {
+      "type": "number",
+      "minimum": 0,
+      "exclusiveMaximum": 360
+    },
     "zone": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["x", "y", "radius"],
-      "properties": { "x": { "type": "number" }, "y": { "type": "number" }, "radius": { "type": "number", "exclusiveMinimum": 0 } }
+      "required": [
+        "x",
+        "y",
+        "radius"
+      ],
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "radius": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
     }
   },
   "properties": {
-    "id": { "type": "string", "pattern": "^(career|endless|daily|proto)_[a-z0-9_]+$" },
-    "order": { "type": "integer", "minimum": 1 },
+    "id": {
+      "type": "string",
+      "pattern": "^(career|endless|daily|proto)_[a-z0-9_]+$"
+    },
+    "order": {
+      "type": "integer",
+      "minimum": 1
+    },
     "title": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["tr", "en"],
-      "properties": { "tr": { "type": "string", "minLength": 1 }, "en": { "type": "string", "minLength": 1 } }
+      "required": [
+        "tr",
+        "en"
+      ],
+      "properties": {
+        "tr": {
+          "type": "string",
+          "minLength": 1
+        },
+        "en": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
     },
-    "mapId": { "type": "string", "pattern": "^map_[a-z0-9_]+$" },
+    "mapId": {
+      "type": "string",
+      "pattern": "^map_[a-z0-9_]+$"
+    },
     "shipIds": {
       "type": "array",
       "minItems": 1,
       "uniqueItems": true,
-      "items": { "enum": ["motorboat", "fishing", "ferry", "cargo", "container", "tanker"] }
+      "items": {
+        "enum": [
+          "motorboat",
+          "fishing",
+          "ferry",
+          "cargo",
+          "container",
+          "tanker"
+        ]
+      }
     },
     "spawn": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["x", "y", "headingDeg", "engineOrder"],
+      "required": [
+        "x",
+        "y",
+        "headingDeg",
+        "engineOrder"
+      ],
       "properties": {
-        "x": { "type": "number" },
-        "y": { "type": "number" },
-        "headingDeg": { "$ref": "#/definitions/deg" },
-        "engineOrder": { "enum": ["stop", "dead_slow", "slow", "half", "full"] }
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "headingDeg": {
+          "$ref": "#/definitions/deg"
+        },
+        "engineOrder": {
+          "enum": [
+            "stop",
+            "dead_slow",
+            "slow",
+            "half",
+            "full"
+          ]
+        }
       }
     },
     "goal": {
@@ -46,23 +128,52 @@
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["type", "zone"],
+          "required": [
+            "type",
+            "zone"
+          ],
           "properties": {
-            "type": { "const": "reach_zone" },
-            "zone": { "$ref": "#/definitions/zone" },
-            "maxSpeedOnArrival": { "type": "number", "exclusiveMinimum": 0 }
+            "type": {
+              "const": "reach_zone"
+            },
+            "zone": {
+              "$ref": "#/definitions/zone"
+            },
+            "maxSpeedOnArrival": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
           }
         },
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["type", "zone", "headingDeg", "headingToleranceDeg", "maxSpeedOnArrival"],
+          "required": [
+            "type",
+            "zone",
+            "headingDeg",
+            "headingToleranceDeg",
+            "maxSpeedOnArrival"
+          ],
           "properties": {
-            "type": { "const": "dock" },
-            "zone": { "$ref": "#/definitions/zone" },
-            "headingDeg": { "$ref": "#/definitions/deg" },
-            "headingToleranceDeg": { "type": "number", "exclusiveMinimum": 0, "maximum": 90 },
-            "maxSpeedOnArrival": { "type": "number", "exclusiveMinimum": 0 }
+            "type": {
+              "const": "dock"
+            },
+            "zone": {
+              "$ref": "#/definitions/zone"
+            },
+            "headingDeg": {
+              "$ref": "#/definitions/deg"
+            },
+            "headingToleranceDeg": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 90
+            },
+            "maxSpeedOnArrival": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
           }
         }
       ]
@@ -73,16 +184,61 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["atSec", "type", "intensity", "direction", "windSpeed", "transitionDuration", "visibilityMeters", "waveState"],
+        "required": [
+          "atSec",
+          "type",
+          "intensity",
+          "direction",
+          "windSpeed",
+          "transitionDuration",
+          "visibilityMeters",
+          "waveState"
+        ],
         "properties": {
-          "atSec": { "type": "number", "minimum": 0 },
-          "type": { "enum": ["clear", "rain", "fog", "strong_wind", "rough_sea", "storm"] },
-          "intensity": { "type": "number", "minimum": 0, "maximum": 1 },
-          "direction": { "$ref": "#/definitions/deg" },
-          "windSpeed": { "type": "number", "minimum": 0, "maximum": 40 },
-          "transitionDuration": { "type": "number", "minimum": 0 },
-          "visibilityMeters": { "type": "number", "exclusiveMinimum": 0 },
-          "waveState": { "enum": ["calm", "slight", "moderate", "rough", "very_rough"] }
+          "atSec": {
+            "type": "number",
+            "minimum": 0
+          },
+          "type": {
+            "enum": [
+              "clear",
+              "rain",
+              "fog",
+              "strong_wind",
+              "rough_sea",
+              "storm"
+            ]
+          },
+          "intensity": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "direction": {
+            "$ref": "#/definitions/deg"
+          },
+          "windSpeed": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 40
+          },
+          "transitionDuration": {
+            "type": "number",
+            "minimum": 0
+          },
+          "visibilityMeters": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "waveState": {
+            "enum": [
+              "calm",
+              "slight",
+              "moderate",
+              "rough",
+              "very_rough"
+            ]
+          }
         }
       }
     },
@@ -91,43 +247,167 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["direction", "speed"],
+        "required": [
+          "direction",
+          "speed"
+        ],
         "properties": {
-          "direction": { "$ref": "#/definitions/deg" },
-          "speed": { "type": "number", "minimum": 0, "maximum": 5 },
+          "direction": {
+            "$ref": "#/definitions/deg"
+          },
+          "speed": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 5
+          },
           "area": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["x", "y", "w", "h"],
-            "properties": { "x": { "type": "number" }, "y": { "type": "number" }, "w": { "type": "number", "exclusiveMinimum": 0 }, "h": { "type": "number", "exclusiveMinimum": 0 } }
+            "required": [
+              "x",
+              "y",
+              "w",
+              "h"
+            ],
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "w": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "h": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            }
           }
         }
       }
     },
-    "trafficScenario": { "type": ["string", "null"] },
+    "trafficScenario": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "timeTarget": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["parSec", "goldSec", "failAfterSec"],
+      "required": [
+        "parSec",
+        "goldSec",
+        "failAfterSec"
+      ],
       "properties": {
-        "parSec": { "type": "number", "exclusiveMinimum": 0 },
-        "goldSec": { "type": "number", "exclusiveMinimum": 0 },
-        "failAfterSec": { "type": ["number", "null"], "exclusiveMinimum": 0 }
+        "parSec": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "goldSec": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "failAfterSec": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0
+        }
       }
     },
     "scoringProfile": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["includesColreg"],
-      "properties": { "includesColreg": { "type": "boolean" } }
+      "required": [
+        "includesColreg"
+      ],
+      "properties": {
+        "includesColreg": {
+          "type": "boolean"
+        }
+      }
     },
     "tutorialHints": {
       "type": "array",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["atSec", "textKey"],
-        "properties": { "atSec": { "type": "number", "minimum": 0 }, "textKey": { "type": "string", "minLength": 1 } }
+        "required": [
+          "atSec",
+          "textKey"
+        ],
+        "properties": {
+          "atSec": {
+            "type": "number",
+            "minimum": 0
+          },
+          "textKey": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "traffic": {
+      "type": "array",
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "shipId",
+          "route",
+          "speed",
+          "loop",
+          "startDelaySec"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9_]+$"
+          },
+          "shipId": {
+            "enum": [
+              "motorboat",
+              "fishing",
+              "ferry",
+              "cargo",
+              "container",
+              "tanker"
+            ]
+          },
+          "route": {
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "number"
+              }
+            }
+          },
+          "speed": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 15
+          },
+          "loop": {
+            "type": "boolean"
+          },
+          "startDelaySec": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
       }
     }
   }

@@ -7,11 +7,11 @@ Durum: ✅ tamamlandı (test geçti) · 🟡 kısmen · ⬜ başlamadı.
 | REQ-ID | Açıklama | Şartname | Öncelik | Faz | Test | Durum |
 |---|---|---|---|---|---|---|
 | REQ-001 | Dikey (portrait) ekran zorunlu; yatayda oyun gizlenir | §1, §6 | P0 | 0-1 | Manuel: telefonu yan çevir | 🟡 (CSS uyarısı + orientation.lock denemesi; cihazda doğrulanacak) |
-| REQ-002 | Dümen yalnızca telefon eğimiyle; sanal joystick/dümen yok | §1, §2, §26 | P0 | 1 | T02, manuel | ✅ (ekranda dümen kontrolü yok; yalnızca gösterge) |
+| REQ-002 | ~~Dümen yalnızca telefon eğimiyle~~ → **Dümen ekranda çevrilen dümen tekerleğiyle** (D-02) | §1, §2, D-02 | P0 | 1 | helm.test.ts, D1–D4 | ✅ (SVG pirinç göbekli tahta dümen; çift dokunuş ortalar; gerçek cihaz testi bekliyor)
 | REQ-003 | Ekranda makine telgrafı: Stop, Dead Slow, Slow, Half, Full | §5 | P0 | 1-2 | Tarayıcı testi (sürükle/dokun) | ✅ (pirinç telgraf, cevap ibresi, zil; D-01) |
-| REQ-004 | Eğim izni (iOS), HTTPS, nötr kalibrasyon, filtre, dead zone, açı sınırı | §5 | P0 | 1 | tilt.test.ts, T01, T02 | 🟡 (kod + birim testi ✅; gerçek iPhone/Android testi bekliyor) |
-| REQ-005 | Sensör yoksa açık hata; klavye yalnızca geliştirici modunda | §5 | P0 | 1 | T01, tarayıcı testi | ✅ (reddedilme/desteksiz/https-dışı mesajları; klavye yalnız ?dev=1) |
-| REQ-006 | Sağa eğim = sancak (+), sola = iskele (−); ters kontrol testi | §5 | P0 | 1 | T02 | 🟡 (birim + emüle sensör ✅; gerçek cihaz bekliyor) |
+| REQ-004 | ~~Eğim izni, kalibrasyon~~ | §5 | — | — | — | ⛔ Geçersiz (D-02)
+| REQ-005 | Klavye yalnızca geliştirici modunda (←→ dümen tekerleği, ↑↓/1–5 makine) | §5 | P0 | 1 | Tarayıcı testi | ✅ (sensör hatası ekranları D-02 ile kaldırıldı)
+| REQ-006 | Dümen saat yönü = sancak (+), tersi = iskele (−) | §5, D-02 | P0 | 1 | helm.test.ts, D2 | ✅ (birim; gerçek cihaz bekliyor)
 | REQ-007 | Sabit 1/60 s simülasyon adımı, FPS'ten bağımsız | §5 | P0 | 1 | T03 (physics.test.ts) | ✅ |
 | REQ-008 | Yarı gerçekçi fizik: atalet, hıza bağlı dümen, durma mesafesi, rüzgâr/akıntı | §2, §5 | P0 | 1 | T04, physics.test.ts | ✅ (motorlu tekne; diğer gemiler Faz 2/4) |
 | REQ-009 | Hibrit kamera: küçük haritada tam görünüm, büyükte takip + mini harita | §1, §6 | P0 | 1-2 | scene3d.test.ts + tarayıcı | ✅ (3D eğik kamera, D-01) |
@@ -24,9 +24,9 @@ Durum: ✅ tamamlandı (test geçti) · 🟡 kısmen · ⬜ başlamadı.
 | REQ-016 | Karaya oturma: derinlik < draft + güvenlik payı | §10 | P0 | 1-2 | T05 (mission.test.ts) | ✅ (hız-açı ayrıntısı Faz 2) |
 | REQ-017 | Bölgesel hasar (baş/kıç/iskele/sancak), su alma, batma | §10 | P0 | 2 | damage.test.ts | ✅ |
 | REQ-018 | Makine ve dümen arızası | §10 | P0 | 2 | T06 (damage.test.ts) | ✅ |
-| REQ-019 | Dinamik hava: açık, yağmur, sis, rüzgâr, dalga, fırtına; bölüm içinde değişebilir | §9 | P0 | 2, 4 | mission.test.ts + tarayıcı | 🟡 (zaman çizelgesi, rüzgâr/akıntı, yağmur, sis, dalga görseli ✅; fırtına senaryosu Faz 4) |
-| REQ-020 | COLREG kademeli müfredat, CPA/TCPA risk, açıklanabilir puan | §11 | P0 | 4 | T07 | ⬜ |
-| REQ-021 | Kaptan asistanı: Kapalı/Temel/Tam; dümene müdahale etmez | §11 | P0 | 4 | Birim | 🟡 (ayar alanı kayıtta) |
+| REQ-019 | Dinamik hava: açık, yağmur, sis, rüzgâr, dalga, fırtına; bölüm içinde değişebilir | §9 | P0 | 2, 4 | mission.test.ts + tarayıcı | 🟡 (zaman çizelgesi, rüzgâr/akıntı, yağmur, sis, dalga görseli ✅; fırtına senaryosu Faz 4; dalga alanı gemiyi sallar ve küçük teknede dümeni zorlar ✅) |
+| REQ-020 | COLREG kademeli müfredat, CPA/TCPA risk, açıklanabilir puan | §11, D-03 | P0 | 2→ | colreg.test.ts (T07) | 🟡 (Kural 13/14/15/17, CPA/TCPA, NPC trafik, puan ve sonuç ekranı ✅; Kural 19 kısıtlı görüş ve müfredat Faz 4; uzman incelemesi bekliyor)
+| REQ-021 | Kaptan asistanı: Kapalı/Temel/Tam; dümene müdahale etmez | §11 | P0 | 2→4 | Tarayıcı | 🟡 (riskli karşılaşmada COLREG önerisi ✅; Kapalı/Tam ayarı Faz 4)
 | REQ-022 | 100 puan / 1-3 yıldız; COLREG'siz görevde normalizasyon | §12 | P0 | 2 | damage.test.ts (puanlama) | ✅ |
 | REQ-023 | 100 elle tasarlanmış kariyer bölümü, müfredata uygun | §2, §8 | P0 | 5 | T11 | ⬜ |
 | REQ-024 | Sonsuz mod: seed tabanlı, çözülebilirlik doğrulaması | §7, §14 | P0 | 5 | T11 | ⬜ |
@@ -67,7 +67,7 @@ Durum: ✅ tamamlandı (test geçti) · 🟡 kısmen · ⬜ başlamadı.
 | T04 Büyük gemi durma mesafesi | REQ-008, 014 | 2 | ✅ feribot > balıkçı > motorlu tekne (gerçek veri) |
 | T05 Sığlıkta karaya oturma | REQ-016 | 1 | ✅ mission.test.ts |
 | T06 Dümen hasarı | REQ-018 | 2 | ✅ damage.test.ts |
-| T07 COLREG kesişme | REQ-020 | 4 | Birim/senaryo |
+| T07 COLREG kesişme | REQ-020 | COLREG kademeli müfredat, CPA/TCPA risk, açıklanabilir puan | §11, D-03 | P0 | 2→ | colreg.test.ts (T07) | 🟡 (Kural 13/14/15/17, CPA/TCPA, NPC trafik, puan ve sonuç ekranı ✅; Kural 19 kısıtlı görüş ve müfredat Faz 4; uzman incelemesi bekliyor)
 | T08 Offline oynanış | REQ-029 | 2 | E2E |
 | T09 Offline→online eşitleme | REQ-031, 035 | 6 | Entegrasyon |
 | T10 Reklam akışı | REQ-034 | 6 | Birim + manuel |

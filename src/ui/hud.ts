@@ -4,12 +4,13 @@ import type { Mission } from '../rules/mission';
 import type { CameraRig } from './camera3d';
 import { t } from './i18n';
 import { Telegraph } from './telegraph';
+import { Helm } from './helm';
 
 /**
  * Oyun içi köprüüstü göstergeleri (şartname §6; karar D-01):
  *  üst: görev + kalan mesafe + hava, kayan pusula şeridi; sağ üst: yuvarlak mini harita (takip modunda)
  *  sol: gövde hasarı (4 bölge), su alma, makine/dümen durumu
- *  alt: dümen açısı göstergesi (yalnızca gösterge), hız, pirinç makine telgrafı
+ *  alt: tahta dümen (D-02, çevrilerek kullanılır) ve pirinç makine telgrafı; ortada dümen açısı göstergesi ve hız
  * Ses kapalıyken de tüm kritik uyarılar görseldir (T14).
  */
 
@@ -43,6 +44,7 @@ function rudderSVG(): string {
 export class Hud {
   readonly root: HTMLDivElement;
   readonly telegraph: Telegraph;
+  readonly helm: Helm;
   private q = <T extends Element>(sel: string) => this.root.querySelector(sel) as T;
   private miniBase: ImageData | null = null;
   private miniScale = 1;
@@ -75,11 +77,12 @@ export class Hud {
       </div>
       <div class="hint"></div>
       <div class="warn" role="alert"></div>
-      <div class="bottom">
-        <div class="panel instr"><div class="rudder">${rudderSVG()}</div><div class="speed">0.0<small>kn</small></div><div class="order">STOP</div></div>
-      </div>`;
+      <div class="assist" role="status" aria-live="polite"></div>
+      <div class="panel instr"><div class="rudder">${rudderSVG()}</div><div class="speed">0.0<small>kn</small></div><div class="order">STOP</div></div>
+      <div class="bottom"></div>`;
+    this.helm = new Helm(() => undefined);
     this.telegraph = new Telegraph({ onOrder: cb.onOrder, onAstern: cb.onAstern });
-    this.q<HTMLElement>('.bottom').append(this.telegraph.el);
+    this.q<HTMLElement>('.bottom').append(this.helm.el, this.telegraph.el);
     this.q<HTMLElement>('.hud-pause').addEventListener('pointerdown', (e) => {
       e.preventDefault();
       cb.onPause();
@@ -92,6 +95,7 @@ export class Hud {
     this.q<HTMLElement>('.mini').style.display = rig.mode === 'follow' ? 'block' : 'none';
     this.buildMinimap(m.world.config);
     this.telegraph.setOrder(m.level.spawn.engineOrder, false);
+    this.helm.set(0);
     this.lastHintKey = '';
   }
 
@@ -134,6 +138,23 @@ export class Hud {
     g.beginPath();
     g.arc(ox + z.x * k, oy + z.y * k, Math.max(4, z.radius * k), 0, Math.PI * 2);
     g.fill();
+    for (const n of m.npcs) {
+      g.save();
+      g.translate(ox + n.state.pos.x * k, oy + n.state.pos.y * k);
+      g.rotate((n.state.headingDeg * Math.PI) / 180);
+      const danger = m.colreg.current.some((r) => r.npcId === n.def.id);
+      g.fillStyle = danger ? '#ff5a4e' : '#9fd0ff';
+      g.strokeStyle = '#000';
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(0, -6);
+      g.lineTo(3.5, 4.5);
+      g.lineTo(-3.5, 4.5);
+      g.closePath();
+      g.fill();
+      g.stroke();
+      g.restore();
+    }
     g.save();
     g.translate(ox + m.state.pos.x * k, oy + m.state.pos.y * k);
     g.rotate((m.state.headingDeg * Math.PI) / 180);
@@ -192,6 +213,7 @@ export class Hud {
     this.q<HTMLElement>('.order').textContent = ORDER_LABEL[order];
     const rpm = s.engineHP > 0 ? Math.abs(s.u) / m.ship.movement.maxSpeed : 0;
     this.telegraph.update(dt, rpm, m.ship.movement.engineOrderRatios);
+    this.helm.update(dt);
 
     // Görsel uyarılar (sesten bağımsız, T14) — öncelik sırası
     const gh = m.goalHint();
@@ -202,6 +224,11 @@ export class Hud {
       (s.engineHP <= 0 ? t('hud.engine_failed') : null) ??
       (gh === 'too_fast' ? t('hud.too_fast') : gh === 'wrong_heading' ? t('hud.wrong_heading') : null) ??
       (m.risk > 0.6 ? t('hud.shallow_warning') : null);
+    // Kaptan asistanı: en yakın riskli karşılaşma için COLREG önerisi
+    const enc = m.colreg.current.slice().sort((a, b) => a.minDist - b.minDist)[0];
+    const as = this.q<HTMLElement>('.assist');
+    as.textContent = enc ? t(`asst.${enc.type}`) : '';
+    as.classList.toggle('show', !!enc);
     const we = this.q<HTMLElement>('.warn');
     we.textContent = warning ?? '';
     we.classList.toggle('show', !!warning);

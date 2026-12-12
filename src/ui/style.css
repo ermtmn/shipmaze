@@ -89,9 +89,6 @@ dl.brief { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin
 dl.brief dt { opacity: 0.65; }
 dl.brief dd { margin: 0; }
 
-.calib-gauge { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; margin-top: 8px; }
-.calib-gauge .rudder-bar { height: 22px; }
-.calib-readout { text-align: center; font-variant-numeric: tabular-nums; }
 .slider { display: grid; grid-template-columns: auto 1fr 32px; gap: 10px; align-items: center; font-size: 14px; }
 .slider input { width: 100%; }
 
@@ -149,23 +146,40 @@ dl.brief dd { margin: 0; }
 }
 .hud .hint.show { opacity: 1; transform: none; }
 .hud .warn {
-  position: absolute; left: 50%; bottom: calc(196px + var(--safe-bottom)); transform: translateX(-50%); max-width: calc(100% - 24px);
+  position: absolute; left: 50%; bottom: calc(266px + var(--safe-bottom)); transform: translateX(-50%); max-width: calc(100% - 24px);
   background: rgb(120 70 0 / .92); border: 1px solid #ffb347; color: #fff; font-weight: 800; font-size: 14px; padding: 8px 12px; border-radius: 10px;
   display: none; text-align: center; pointer-events: none;
 }
 .hud .warn.show { display: block; }
+.hud .assist {
+  position: absolute; left: 50%; bottom: calc(312px + var(--safe-bottom)); transform: translateX(-50%); width: min(340px, calc(100% - 24px));
+  background: rgb(10 30 52 / .9); border: 1px solid #6fb3ff; border-left: 4px solid #6fb3ff; color: #e8f3ff; font-weight: 700; font-size: 13.5px; line-height: 1.3;
+  padding: 7px 10px; border-radius: 10px; display: none; pointer-events: none;
+}
+.hud .assist::before { content: "⚓ Kaptan: "; color: #9fd0ff; }
+.hud .assist.show { display: block; }
+.events.colreg li[data-o="violation"] b { color: #ff7b6e; }
+.events.colreg li[data-o="partial"] b { color: #ffc56e; }
+.events.colreg li[data-o="compliant"] b { color: #7be08a; }
 .hud .warn.critical { background: rgb(150 20 40 / .95); border-color: #ff8a9a; animation: pulse 0.8s infinite; }
 .hud.danger::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 60px rgb(220 40 60 / .45); }
 .hud .bottom {
-  position: absolute; left: 6px; right: 6px; bottom: calc(6px + var(--safe-bottom));
-  display: grid; grid-template-columns: minmax(0, 1fr) 172px; gap: 6px; align-items: end;
+  position: absolute; left: 4px; right: 4px; bottom: calc(4px + var(--safe-bottom));
+  display: flex; justify-content: space-between; align-items: flex-end; pointer-events: none;
 }
-.hud .instr { padding: 6px 8px; display: flex; flex-direction: column; align-items: center; gap: 1px; pointer-events: none; }
-.hud .rudder svg { width: 150px; max-width: 100%; height: 76px; display: block; }
-.hud .speed { font: 800 30px/1 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; color: #ffcf6b; text-shadow: 0 0 10px rgb(255 180 60 / .35); }
+.hud .bottom > * { pointer-events: auto; }
+.hud .instr {
+  position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(150px + var(--safe-bottom)); width: 150px;
+  padding: 4px 6px 5px; display: flex; flex-direction: column; align-items: center; gap: 0; pointer-events: none;
+}
+.hud .rudder svg { width: 130px; height: 66px; display: block; }
+.hud .speed { font: 800 24px/1 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; color: #ffcf6b; text-shadow: 0 0 10px rgb(255 180 60 / .35); }
 .hud .speed small { font-size: 12px; font-weight: 600; opacity: .8; margin-left: 2px; }
 .hud .order { font-size: 11px; letter-spacing: .12em; opacity: .85; font-weight: 700; }
-.tele { width: 172px; height: 172px; touch-action: none; cursor: grab; }
+.tele { width: 160px; height: 160px; touch-action: none; cursor: grab; }
+.helm { width: 168px; height: 168px; touch-action: none; cursor: grab; }
+.helm svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.helm svg:focus-visible { outline: 2px solid #ffd166; border-radius: 50%; }
 .tele svg { width: 100%; height: 100%; display: block; overflow: visible; }
 .tele svg:focus-visible { outline: 2px solid #ffd166; border-radius: 50%; }
 @keyframes pulse { 50% { opacity: .65; } }
@@ -208,8 +222,9 @@ dl.brief dd { margin: 0; }
 }
 
 @media (max-width: 350px) {
-  .hud .bottom { grid-template-columns: minmax(0, 1fr) 146px; }
-  .tele { width: 146px; height: 146px; }
-  .hud .speed { font-size: 24px; }
-  .hud .rudder svg { height: 64px; }
+  .tele { width: 140px; height: 140px; }
+  .helm { width: 146px; height: 146px; }
+  .hud .instr { bottom: calc(132px + var(--safe-bottom)); width: 120px; }
+  .hud .rudder svg { width: 108px; height: 55px; }
+  .hud .speed { font-size: 20px; }
 }

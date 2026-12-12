@@ -1,0 +1,161 @@
+{
+  "id": "proto_006",
+  "order": 6,
+  "title": {
+    "tr": "Adalar Labirenti",
+    "en": "Island Maze"
+  },
+  "mapId": "map_archipelago",
+  "shipIds": [
+    "motorboat"
+  ],
+  "spawn": {
+    "x": 440,
+    "y": 1345,
+    "headingDeg": 0,
+    "engineOrder": "stop"
+  },
+  "goal": {
+    "type": "dock",
+    "zone": {
+      "x": 460,
+      "y": 80,
+      "radius": 18
+    },
+    "headingDeg": 0,
+    "headingToleranceDeg": 30,
+    "maxSpeedOnArrival": 1.8
+  },
+  "weatherTimeline": [
+    {
+      "atSec": 0,
+      "type": "clear",
+      "intensity": 0.3,
+      "direction": 290,
+      "windSpeed": 7,
+      "transitionDuration": 0,
+      "visibilityMeters": 9000,
+      "waveState": "moderate"
+    }
+  ],
+  "currents": [
+    {
+      "direction": 100,
+      "speed": 0.35,
+      "area": {
+        "x": 0,
+        "y": 700,
+        "w": 900,
+        "h": 200
+      }
+    }
+  ],
+  "trafficScenario": "head_on+crossing+overtaking",
+  "traffic": [
+    {
+      "id": "ferry_ew",
+      "shipId": "ferry",
+      "route": [
+        [
+          175,
+          795
+        ],
+        [
+          420,
+          800
+        ],
+        [
+          715,
+          800
+        ]
+      ],
+      "speed": 4.5,
+      "loop": false,
+      "startDelaySec": 80
+    },
+    {
+      "id": "fisher_gap",
+      "shipId": "fishing",
+      "route": [
+        [
+          378,
+          250
+        ],
+        [
+          378,
+          470
+        ],
+        [
+          400,
+          560
+        ],
+        [
+          520,
+          585
+        ],
+        [
+          690,
+          565
+        ]
+      ],
+      "speed": 3.2,
+      "loop": false,
+      "startDelaySec": 165
+    },
+    {
+      "id": "fisher_slow",
+      "shipId": "fishing",
+      "route": [
+        [
+          428,
+          1300
+        ],
+        [
+          428,
+          1180
+        ],
+        [
+          440,
+          1060
+        ],
+        [
+          520,
+          1020
+        ],
+        [
+          760,
+          1025
+        ]
+      ],
+      "speed": 1.6,
+      "loop": false,
+      "startDelaySec": 0
+    }
+  ],
+  "timeTarget": {
+    "parSec": 300,
+    "goldSec": 230,
+    "failAfterSec": 900
+  },
+  "scoringProfile": {
+    "includesColreg": true
+  },
+  "tutorialHints": [
+    {
+      "atSec": 0,
+      "textKey": "hint.maze"
+    },
+    {
+      "atSec": 8,
+      "textKey": "hint.overtaking"
+    },
+    {
+      "atSec": 50,
+      "textKey": "hint.colreg_crossing"
+    },
+    {
+      "atSec": 100,
+      "textKey": "hint.colreg_head_on"
+    }
+  ]
+}

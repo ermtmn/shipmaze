@@ -18,10 +18,12 @@ import l4 from '../src/data/levels/proto_004.json';
 import l5 from '../src/data/levels/proto_005.json';
 import fishingJson from '../src/data/ships/fishing.json';
 import ferryJson from '../src/data/ships/ferry.json';
+import l6 from '../src/data/levels/proto_006.json';
+import archi from '../src/data/maps/map_archipelago.json';
 
 const boat = motorboatJson as ShipConfig;
 const lv1 = l1 as LevelConfig;
-const lv2 = l2 as LevelConfig;
+const lv2 = l2 as unknown as LevelConfig;
 const lv3 = l3 as LevelConfig;
 const covemap = cove as MapConfig;
 
@@ -181,10 +183,13 @@ describe('Bitirilebilirlik — 3 prototip görev gerçek fizik ve kurallarla tam
   const extra: [string, LevelConfig, MapConfig, ShipConfig][] = [
     ['proto_004 Yağmurda Dönüş (balıkçı)', l4 as LevelConfig, strait as MapConfig, fishingJson as ShipConfig],
     ['proto_005 Feribotla İskeleye (feribot)', l5 as LevelConfig, ferryMap as MapConfig, ferryJson as ShipConfig],
+    ["proto_006 Adalar Labirenti (trafik + COLREG)", l6 as unknown as LevelConfig, archi as MapConfig, motorboatJson as ShipConfig],
   ];
+  const catalog = { motorboat: motorboatJson as ShipConfig, fishing: fishingJson as ShipConfig, ferry: ferryJson as ShipConfig };
   for (const [name, lv, map, ship] of extra) {
     it(name, () => {
-      const m = autopilotRun(lv, map, ship, { maxSec: 1200 });
+      // Trafikli bölümde bitirilebilirlik haritaya göre ölçülür; trafik davranışı ayrıca test edilir (aşağıda)
+      const m = autopilotRun(lv, map, ship, { maxSec: 1200, catalog: lv.traffic?.length ? undefined : catalog });
       const fail = m.events.find((e) => e.type === 'level_failed');
       expect(fail?.details, `başarısız: ${JSON.stringify(fail)} t=${m.time.toFixed(1)}`).toBeUndefined();
       expect(m.status).toBe('success');
@@ -194,7 +199,7 @@ describe('Bitirilebilirlik — 3 prototip görev gerçek fizik ve kurallarla tam
   }
   for (const [name, lv, map] of cases) {
     it(name, () => {
-      const m = autopilotRun(lv, map, boat);
+      const m = autopilotRun(lv, map, boat, { catalog: { fishing: fishingJson as ShipConfig, ferry: ferryJson as ShipConfig } });
       const fail = m.events.find((e) => e.type === 'level_failed');
       expect(fail?.details, `başarısız: ${JSON.stringify(fail)} t=${m.time.toFixed(1)}`).toBeUndefined();
       expect(m.status).toBe('success');
@@ -203,6 +208,25 @@ describe('Bitirilebilirlik — 3 prototip görev gerçek fizik ve kurallarla tam
       expect(m.time).toBeLessThan(300);
     });
   }
+
+  it('trafik gemileri rotalarını karaya oturmadan, harita dışına çıkmadan tamamlar', () => {
+    for (const [lv, map] of [[lv2, strait as MapConfig], [l6 as unknown as LevelConfig, archi as MapConfig]] as const) {
+      const m = new Mission(lv, boat, new WorldMap(map), 'npc', catalog);
+      const w = new WorldMap(map);
+      let minClear = Infinity;
+      for (let i = 0; i < 60 * 600 && m.status === 'running'; i++) {
+        m.step({ order: 'stop', rudderTargetDeg: 0 }, FIXED_DT);
+        for (const n of m.npcs) {
+          if (n.mode === 'waiting') continue;
+          expect(w.isInBounds(n.state.pos), `${n.def.id} harita dışında`).toBe(true);
+          expect(w.hardHit(n.state.pos.x, n.state.pos.y), `${n.def.id} engelde`).toBeNull();
+          minClear = Math.min(minClear, w.depthAt(n.state.pos.x, n.state.pos.y) - n.cfg.draft);
+        }
+      }
+      expect(minClear).toBeGreaterThan(0.3);
+      for (const n of m.npcs) expect(['done', 'route', 'avoid'], n.def.id).toContain(n.mode);
+    }
+  });
 
   it('aynı girdilerle iki koşu birebir aynı sonucu verir (deterministik replay)', () => {
     const a = autopilotRun(lv2, strait as MapConfig, boat);

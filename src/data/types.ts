@@ -107,6 +107,20 @@ export type GoalConfig =
   | { type: 'reach_zone'; zone: { x: number; y: number; radius: number }; maxSpeedOnArrival?: number }
   | { type: 'dock'; zone: { x: number; y: number; radius: number }; headingDeg: number; headingToleranceDeg: number; maxSpeedOnArrival: number };
 
+/** Bölümdeki trafik gemisi (NPC): rota noktaları arasında seyreder, COLREG'e göre davranır (şartname §11). */
+export interface TrafficShip {
+  id: string;
+  shipId: ShipId;
+  /** Harita koordinatında rota noktaları (m). */
+  route: [number, number][];
+  /** İstenen seyir hızı (m/s). */
+  speed: number;
+  /** Rota sonunda başa dön. */
+  loop: boolean;
+  /** Bölüm başından bu kadar saniye sonra harekete geçer. */
+  startDelaySec: number;
+}
+
 export interface LevelConfig {
   id: string;
   /** Sıralama numarası (kariyer 1..100). */
@@ -118,8 +132,10 @@ export interface LevelConfig {
   goal: GoalConfig;
   weatherTimeline: WeatherKeyframe[];
   currents: CurrentField[];
-  /** Faz 4'te doldurulacak COLREG senaryo kimliği; yoksa null. */
+  /** COLREG senaryo etiketi (müfredat takibi için); yoksa null. */
   trafficScenario: string | null;
+  /** Trafik gemileri (isteğe bağlı). */
+  traffic?: TrafficShip[];
   timeTarget: { parSec: number; goldSec: number; failAfterSec: number | null };
   scoringProfile: { includesColreg: boolean };
   tutorialHints: { atSec: number; textKey: string }[];
@@ -166,7 +182,6 @@ export type AssistantMode = 'off' | 'basic' | 'full';
 
 export interface PlayerSettings {
   language: 'tr' | 'en';
-  tilt: { neutralDeg: number; sensitivity: number; deadZoneDeg: number; calibrated: boolean };
   volumes: { music: number; sfx: number; ambient: number; assistant: number };
   vibration: boolean;
   largeText: boolean;

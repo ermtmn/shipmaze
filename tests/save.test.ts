@@ -26,7 +26,7 @@ describe('Kayıt göçü (migration)', () => {
     expect(migrateSave(structuredClone(s))).toEqual(s);
   });
 
-  it('v0 prototip kaydını v1e yükseltir ve ilerlemeyi korur', () => {
+  it('v0 prototip kaydını güncel sürüme yükseltir ve ilerlemeyi korur', () => {
     const v0 = { playerId: 'eski', completedLevels: ['proto_001', 'proto_001', 7], coins: 120.9 };
     const s = migrateSave(v0);
     expect(s.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
@@ -34,6 +34,25 @@ describe('Kayıt göçü (migration)', () => {
     expect(s.completedLevels).toEqual(['proto_001']);
     expect(s.currencies.coins).toBe(120);
     expect(s.unlockedShips).toContain('motorboat');
+  });
+
+  it('v1 kaydı (eğim ayarlı) v2\'ye yükselir: eğim silinir, ilerleme ve ayarlar korunur', () => {
+    const v1 = {
+      ...createNewSave('eski-oyuncu'),
+      schemaVersion: 1,
+      completedLevels: ['proto_001', 'proto_002'],
+      stars: { proto_001: 3, proto_002: 2 },
+      bestScores: { proto_001: 94 },
+      unlockedShips: ['motorboat', 'fishing'],
+      settings: { ...createNewSave('x').settings, vibration: false, tilt: { neutralDeg: 12.5, sensitivity: 1.8, deadZoneDeg: 2, calibrated: true } },
+    };
+    const s = migrateSave(v1);
+    expect(s.schemaVersion).toBe(2);
+    expect('tilt' in s.settings).toBe(false);
+    expect(s.settings.vibration).toBe(false);
+    expect(s.stars).toEqual({ proto_001: 3, proto_002: 2 });
+    expect(s.bestScores.proto_001).toBe(94);
+    expect(s.unlockedShips).toEqual(['motorboat', 'fishing']);
   });
 
   it('gelecek sürüm kaydını reddeder (veri kaybı yerine hata)', () => {

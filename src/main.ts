@@ -5,8 +5,6 @@ import { loadContent } from './data/content';
 import { loadSave, writeSave, type KeyValueStore } from './data/save/save';
 import type { LevelConfig, SaveGame, ShipConfig } from './data/types';
 import { DevKeyboard } from './input/devKeyboard';
-import { TiltSensor } from './input/sensor';
-import { rudderTargetFromTilt, TiltFilter } from './input/tilt';
 import type { Mission } from './rules/mission';
 import { scoreMission } from './rules/scoring';
 import { GameSession } from './game';
@@ -49,12 +47,10 @@ function persist() {
   }
 }
 
-const sensor = new TiltSensor();
 const audio = new GameAudio(save.settings.volumes);
 const dev = DEV ? new DevKeyboard() : null;
 dev?.attach();
 let session: GameSession | null = null;
-let calibRaf = 0;
 let toastTimer = 0;
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -68,7 +64,6 @@ function showToast(msg: string) {
 }
 
 function show(html: string, cls = ''): HTMLElement {
-  cancelAnimationFrame(calibRaf);
   overlay.className = `screen ${cls}`;
   overlay.innerHTML = `<div class="screen-card">${html}</div>`;
   overlay.hidden = false;
@@ -125,88 +120,13 @@ function homeScreen() {
      </svg>
      ${errors}${recovered}
      <button class="btn primary" data-act="play">${t('app.play')}</button>
-     <button class="btn" data-act="calib">${t('app.calibrate')}</button>
-     <button class="btn ghost" data-act="settings">${t('app.settings')}</button>
+     <button class="btn" data-act="settings">${t('app.settings')}</button>
      ${DEV ? `<p class="dev-note">${t('app.devmode')}</p>` : ''}
      <p class="muted">v${GAME_VERSION} · ${t('app.disclaimer')}</p>`,
     'home',
   );
-  on('play', () => void ensureSensor(() => (save.settings.tilt.calibrated ? levelSelect() : calibrationScreen(levelSelect))));
-  on('calib', () => void ensureSensor(() => calibrationScreen(homeScreen)));
+  on('play', levelSelect);
   on('settings', () => settingsScreen(homeScreen));
-}
-
-/** Sensörü bir dokunuş içinden başlatır (iOS izin şartı). Başarısızsa sahte başarı göstermez. */
-async function ensureSensor(next: () => void) {
-  if (sensor.status === 'active') return next();
-  show(`<h2>${t('sensor.title')}</h2><p>${t('sensor.requesting')}</p>`);
-  const status = await sensor.start();
-  if (status === 'active') return next();
-  const msg = status === 'denied' ? t('sensor.denied') : status === 'insecure' ? t('sensor.insecure') : t('sensor.unsupported');
-  show(
-    `<h2>${t('sensor.title')}</h2>
-     <p class="err">${msg}</p>
-     <button class="btn primary" data-act="retry">${t('sensor.retry')}</button>
-     ${DEV ? `<button class="btn" data-act="dev">${t('sensor.dev_continue')}</button>` : ''}
-     <button class="btn ghost" data-act="home">←</button>`,
-  );
-  on('retry', () => void ensureSensor(next));
-  on('dev', next);
-  on('home', homeScreen);
-}
-
-function currentRawTilt(): number {
-  return dev && sensor.status !== 'active' ? dev.tilt : sensor.rawTilt;
-}
-
-function calibrationScreen(next: () => void) {
-  const tilt = save.settings.tilt;
-  show(
-    `<h2>${t('calib.title')}</h2>
-     <p>${t('calib.body')}</p>
-     <div class="calib-gauge" aria-hidden="true">
-       <span class="rudder-port">${t('hud.port')}</span>
-       <div class="rudder-bar"><div class="rudder-center"></div><div class="rudder-actual" id="calib-needle"></div></div>
-       <span class="rudder-stbd">${t('hud.stbd')}</span>
-     </div>
-     <p class="calib-readout" id="calib-readout">—</p>
-     <button class="btn primary" data-act="set">${t('calib.set')}</button>
-     <p class="muted small">${t('calib.check')}</p>
-     <label class="slider">${t('calib.sensitivity')} <input type="range" id="sens" min="0.8" max="2.5" step="0.1" value="${tilt.sensitivity}"><span id="sens-val">${tilt.sensitivity.toFixed(1)}</span></label>
-     <button class="btn" data-act="done" ${tilt.calibrated ? '' : 'disabled'}>${t('calib.done')}</button>`,
-  );
-  const needle = overlay.querySelector<HTMLElement>('#calib-needle')!;
-  const readout = overlay.querySelector<HTMLElement>('#calib-readout')!;
-  const sens = overlay.querySelector<HTMLInputElement>('#sens')!;
-  const sensVal = overlay.querySelector<HTMLElement>('#sens-val')!;
-  const done = overlay.querySelector<HTMLButtonElement>('[data-act="done"]')!;
-  const filter = new TiltFilter();
-  let last = performance.now();
-  const loop = (now: number) => {
-    const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
-    last = now;
-    if (dev && sensor.status !== 'active') dev.update(dt);
-    const f = filter.update(currentRawTilt(), dt);
-    const r = rudderTargetFromTilt(f, tilt, 35);
-    needle.style.left = `${50 + (r / 35) * 50}%`;
-    readout.textContent = `${r === 0 ? '0°' : `${Math.abs(Math.round(r))}° ${r > 0 ? t('hud.stbd') : t('hud.port')}`}  (eğim ${f.toFixed(1)}°)`;
-    calibRaf = requestAnimationFrame(loop);
-  };
-  calibRaf = requestAnimationFrame(loop);
-  on('set', () => {
-    tilt.neutralDeg = Math.round((filter.value ?? currentRawTilt()) * 10) / 10;
-    tilt.calibrated = true;
-    done.disabled = false;
-    persist();
-  });
-  sens.addEventListener('input', () => {
-    tilt.sensitivity = Number(sens.value);
-    sensVal.textContent = tilt.sensitivity.toFixed(1);
-  });
-  on('done', () => {
-    persist();
-    next();
-  });
 }
 
 function settingsScreen(back: () => void) {
@@ -294,8 +214,8 @@ function startLevel(level: LevelConfig) {
       level,
       ship,
       map,
+      catalog: Object.fromEntries(content.ships.map((s) => [s.id, s])),
       settings: save.settings,
-      sensor,
       audio,
       dev,
       onEnd: (m) => resultScreen(m),
@@ -318,7 +238,6 @@ function pauseScreen(level: LevelConfig) {
     `<h2>${t('pause.title')}</h2>
      <button class="btn primary" data-act="resume">${t('pause.resume')}</button>
      <button class="btn" data-act="restart">${t('pause.restart')}</button>
-     <button class="btn" data-act="calib">${t('pause.calibrate')}</button>
      <button class="btn" data-act="settings">${t('pause.settings')}</button>
      <button class="btn ghost" data-act="levels">${t('pause.levels')}</button>`,
     'dim',
@@ -329,7 +248,6 @@ function pauseScreen(level: LevelConfig) {
   };
   on('resume', resume);
   on('restart', () => startLevel(level));
-  on('calib', () => calibrationScreen(resume));
   on('settings', () => settingsScreen(() => pauseScreen(level)));
   on('levels', levelSelect);
 }
@@ -341,7 +259,15 @@ function eventLine(e: Mission['events'][number]): string | null {
   if (e.type === 'grounding') return `${at} · ${t('ev.grounding')}: derinlik ${d.depth} m < su çekimi ${d.draft} m`;
   if (e.type === 'system_failure') return `${at} · ${t('ev.system_failure')}: ${t(`sys.${d.system}`)}`;
   if (e.type === 'damage' && d.flooding) return `${at} · ${t('ev.damage')}`;
+  if (e.type === 'colreg_violation') return `${at} · ${t('ev.colreg')}: ${t(String(d.reason))}`;
   return null;
+}
+
+function colregList(m: Mission): string {
+  const recs = m.colreg.records.filter((r) => r.closed);
+  if (!recs.length) return '';
+  const li = recs.map((r) => `<li data-o="${r.outcome}">${r.startT.toFixed(0)} sn · ${esc(t(`enc.${r.type}`))} — <b>${esc(t(`outcome.${r.outcome}`))}</b>: ${esc(t(r.reasonKey ?? ''))} (en yakın ${Math.round(r.minDist)} m)</li>`);
+  return `<details class="events colreg" open><summary>COLREG (${recs.length})</summary><ul>${li.join('')}</ul></details>`;
 }
 
 function resultScreen(m: Mission) {
@@ -368,6 +294,7 @@ function resultScreen(m: Mission) {
      <div class="score-head">${stars(score.stars)}<span class="score-total">${score.total}<small>/100</small></span></div>
      ${opened.map((s) => `<p class="unlock">⚓ ${t('result.new_ship')}: <b>${esc(s.displayName.tr)}</b></p>`).join('')}
      <div class="breakdown" aria-label="${t('result.breakdown')}">${lines}</div>
+     ${colregList(m)}
      ${evs.length ? `<details class="events"><summary>${t('result.events')} (${evs.length})</summary><ul>${evs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
      ${ok && next ? `<button class="btn primary" data-act="next">${t('result.next')}</button>` : ''}
      <button class="btn ${ok && next ? '' : 'primary'}" data-act="retry">${t('result.retry')}</button>

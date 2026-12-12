@@ -7,6 +7,8 @@
 | ID | Tarih | Karar | Önceki | Gerekçe |
 |---|---|---|---|---|
 | D-01 | 2026-12-11 | **Görsel yön B: 3D gerçekçi, eğik kamera (~45°), kuzey hep yukarıda, kamera gemiyi izler.** Telgraf: sürüklenebilir pirinç makine telgrafı. | Şartname §2 "yarı gerçekçi modern 2D, üstten" | Ürün sahibi üç canlı taslaktan (design/gorsel-yonler.html) B'yi seçti. Gerçekçi his korunur; derinlik, sığlık, fizik ve oyun kuralları aynen geçerli. Tarayıcı sürümü Three.js (WebGL) ile çizilir. |
+| D-02 | 2026-12-12 | **Telefon eğimiyle dümen tamamen kaldırıldı; yerine ekranda parmakla çevrilen dümen tekerleği.** Kalibrasyon, sensör izni ve eğim ayarları silindi (kayıt v2, göçle). | Şartname §1/§2/§5 "telefon eğimi = dümen", §26 "sanal dümen yok" | Ürün sahibinin açık isteği ("Telefon sağ sol eğme kaldıralım… onun yerine bir dümen koyalım"). Tekerlek ±180° = tam dümen; çift dokunuş ortalar. |
+| D-03 | 2026-12-12 | **Trafik gemileri ve COLREG değerlendirmesi Faz 4'ten öne alındı**; dalga etkisi, Ege tipi gemi modelleri, yunus/balina eklendi. | Şartname §27 faz planı (COLREG Faz 4) | Ürün sahibi isteği. COLREG kuralları basitleştirilmiş oyun yorumudur; yayından önce denizcilik uzmanı incelemesi gerekir (R-COLREG). |
 
 ## Varsayımlar
 
@@ -15,7 +17,7 @@
 | A-01 | İç hesaplar SI biriminde (m, m/s, s, derece); arayüzde hız knot | Fizik formülleri ve testler tek birimle sade kalır | Faz 1 |
 | A-02 | Dünya koordinatı: +x doğu, +y güney; heading 0° = kuzey, saat yönünde | Ekran koordinatıyla aynı, denizcilik heading'i ile uyumlu | Faz 1 |
 | A-03 | Tarayıcı prototipi: Vite + TypeScript; çizim Faz 1'de Canvas 2D, Faz 2'den itibaren Three.js 3D (D-01) | Fizik/kural kodu motor bağımsız kalır, Faz 3'te taşınması kolay | Faz 3 motor kararı |
-| A-04 | Prototip GitHub Pages'te yayınlanır (HTTPS) | Eğim sensörü yalnızca güvenli bağlamda açılır | Faz 1 |
+| A-04 | Prototip GitHub Pages'te yayınlanır (HTTPS) | Telefondan kolay erişim (D-02 sonrası sensör izni gerekmez) | Faz 1 |
 | A-05 | Uygulama kimliği `com.azaleasan.shipmaze` | Geliştiricinin diğer uygulamalarıyla aynı düzen | Faz 3 |
 | A-06 | Motorlu tekne değerleri (8 m, 0.7 m draft, 11 m/s ≈ 21 kn) başlangıç tahmini | Gerçek sertifika hedeflenmez (§4) | Faz 1-2 oynanış testi |
 | A-07 | Yükseltme çarpanı en fazla 1.15, kademe en fazla 5 | "Pay-to-win yok" kararını veri düzeyinde korumak | Faz 5 ekonomi testi |
@@ -26,17 +28,22 @@
 | A-12 | Faz 1'de karaya oturma bölümü bitirir | Şartname geri yolu ileriye bırakıyor (§5); geri yol yokken oturan tekne kurtarılamaz. Geri yol eklenince düşük hızlı oturma kurtarılabilir olabilir | Ürün sahibi / Faz 2 |
 | A-13 | Güvenlik payı 0,3 m; yanaşma bölgesine giriş hızı ≤ 1,8 m/s (≈3,5 kn) | Motorlu tekne D.SLOW ile yanaşabilsin | Faz 2 oynanış testi |
 | A-14 | Kaya ve iskele/mendirek dik kenarlı (yanı derin → sert çarpışma); kara kıyısı eğimli (önce karaya oturma) | Çarpışma ile karaya oturma oyuncu için ayırt edilebilir olsun | Faz 2 |
-| A-15 | Eğim = asin(sin γ · cos β) (yerçekimi vektöründen yan eğim), ham gamma yerine | Telefon dike yaklaştığında gamma kararsızlaşır; bu formül her tutuşta tutarlı | Gerçek cihaz testi (T02) |
+| A-15 | (Geçersiz — D-02 ile eğim kaldırıldı) | — | — |
 | A-16 | Varsayılan hassasiyet 1,5, ölü bölge 2°, filtre 0,08 s; kalibrasyon ekranında hassasiyet 0,8–2,5 ayarlanabilir | Başlangıç değeri; his testi gerekir | Cihaz testi |
 | A-17 | Hibrit kamera (3D): harita, gemi ekranda yeterince büyük kalacak şekilde sığıyorsa tam görünüm; değilse takip. İki parmakla yakınlaştırma 0,6×–1,8× | Şartname §1, §6; 320 px ekranda da okunur | Cihaz testi |
 | A-18 | Çarpışma hasarı = 6·v² (v > 0,4 m/s), karaya oturma = 4·v²; hiçbir bölge 0'a inince kritik hasar | Basit, deterministik, test edilebilir (§10) | Faz 2 hasar modeli |
 | A-19 | Bölümler sırayla açılır (önceki bitince); gemiler bölüm bitince açılır (balıkçı: 3. bölüm, feribot: 4. bölüm). Geliştirici modunda hepsi açık | Şartname §13-14 | Faz 5 ekonomi |
 | A-20 | Puan formülü: güvenli seyir (çarpışma −%30, tehlikeli yakınlık süresi), hasar (gövde × (1−su), arıza −%30), manevra (dümen hareketi/mesafe + yanaşma hızı/yönü), süre (altın/hedef), yakıt (∫oran^1,5). Yıldız 50/75/90; 3 yıldız için çarpışma, su alma ve arıza olmamalı | §12 açıklanabilir puan; eşikler testle ayarlanacak | Oynanış testi |
 | A-21 | Su alma: bölge hasarı %30'u geçince başlar; kırık bölge en hızlı su alır. Su, hızı (en çok −%50) düşürür ve su çekimini (en çok +%35) artırır; su %100 → batma | §10: zamanla artan su alma, batma eşiği | Faz 4 |
-| A-22 | Darbe şiddeti engel türüne göre: şamandıra ×0,3, iskele ×1, kaya ×1,2; gemi kütle sınıfına göre ×1/1,6/4/8. Kıç darbesinin %60'ı dümene, %40'ı makineye geçer; dümen sağlığı %25 altına inince sıkışır | Deterministik, test edilebilir hasar (§10) | Faz 4 |
+| A-22 | Darbe şiddeti engel türüne göre: şamandıra ×0,15 (D-03 ile 0,3'ten düşürüldü), iskele ×1, kaya ×1,2; gemi kütle sınıfına göre ×1/1,6/4/8. Kıç darbesinin %60'ı dümene, %40'ı makineye geçer; dümen sağlığı %25 altına inince sıkışır | Deterministik, test edilebilir hasar (§10) | Faz 4 |
 | A-23 | Balıkçı 14 m / 1,8 m su çekimi / 10 kn; feribot 70 m / 3,4 m / 14 kn (oynanış değerleri, gerçek gemi sertifikası değil) | §4 | Oynanış testi |
 | A-24 | Tam görünüm yalnızca ≤ 500 m haritalarda; takipte kamera mesafesi gemi boyunun 13 katı (en az 110 m) | Büyük gemide çevre görünür, küçük haritada her şey tek ekranda | Cihaz testi |
 | A-25 | Tüm sesler WebAudio ile üretilir; müzik: sakin pad + tehlikede nabız + başarı arpeji | Lisans riski yok; Faz 3'te gerçek ses kayıtları değerlendirilebilir | Faz 3 |
+| A-26 | Dümen tekerleği ±180° = dümen sınırı (doğrusal), 3° ölü bölge | Tek el başparmakla tam dümen yarım turda; ince ayar mümkün | Cihaz testi (D1–D4) |
+| A-27 | Dalga alanı 4 sinüs bileşeni; deniz durumuna göre genlik: sakin 0,06 · hafif 0,22 · orta 0,5 · dalgalı 0,95 · çok dalgalı 1,6 m; 0–5 m derinlikte sönümlenir. Aynı alan su yüzeyini ve gemi yalpa/baş-kıç vurmasını sürer; küçük gemide dalga dümeni de etkiler (yaw, hız kaybı) | Görsel ve fizik tutarlı; küçük teknede dalga hissedilir | Oynanış testi |
+| A-28 | COLREG: risk = TCPA 0–150 s ve DCPA < 1,5·L+40 m. Sınıflandırma Kural 13 (yetişme >112,5°), 14 (karşı karşıya ±6°), 15/17 (kesişme). Uygun: karşı karşıya/yol verirken ≥15° sancağa ya da belirgin yavaşlama; yol hakkında rota/hız korunur | Açıklanabilir, deterministik puan (§11); uzman incelemesi gerekir | Uzman incelemesi |
+| A-29 | NPC gemiler COLREG'e uyar: yol vermeleri gerekirse sancağa 40/25/15° kaçınır (derinlik ve kara kontrolüyle), güvenli yön yoksa yavaşlar/durur; risk geçince rotaya döner; varışta demirli bekler | Oyuncunun kurala uygun davranışı görmesi; NPC karaya oturmaz | Oynanış testi |
+| A-30 | Yunus/balina yalnızca görsel; 45–105 sn aralıkla, ≥4 m (yunus) / ≥8 m (balina) derin suda, ekranda görünecek yerde belirir | Atmosfer; oynanışı etkilemez | Oynanış testi |
 
 ## Açık noktalar (uydurulmadı, ürün sahibine sorulacak)
 

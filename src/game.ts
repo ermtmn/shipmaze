@@ -2,8 +2,7 @@ import type { GameAudio } from './audio/audio';
 import { FixedStepper } from './core/loop';
 import { ENGINE_ORDERS, type EngineOrder, type LevelConfig, type MapConfig, type PlayerSettings, type ShipConfig } from './data/types';
 import type { DevKeyboard } from './input/devKeyboard';
-import type { TiltSensor } from './input/sensor';
-import { rudderTargetFromTilt, TiltFilter } from './input/tilt';
+import { rudderFromHelm } from './input/helm';
 import { Mission } from './rules/mission';
 import { Hud } from './ui/hud';
 import { t } from './ui/i18n';
@@ -15,8 +14,9 @@ export interface GameOptions {
   level: LevelConfig;
   ship: ShipConfig;
   map: MapConfig;
+  /** Trafik gemileri için id → gemi yapılandırması. */
+  catalog?: Partial<Record<string, ShipConfig>>;
   settings: PlayerSettings;
-  sensor: TiltSensor;
   audio: GameAudio;
   /** Yalnızca ?dev=1 ise verilir. */
   dev: DevKeyboard | null;
@@ -33,7 +33,6 @@ export class GameSession {
   private scene: Scene3D;
   private hud: Hud;
   private stepper = new FixedStepper();
-  private filter = new TiltFilter();
   private order: EngineOrder;
   private rudderTarget = 0;
   private raf = 0;
@@ -50,7 +49,7 @@ export class GameSession {
 
   constructor(o: GameOptions) {
     this.o = o;
-    this.mission = new Mission(o.level, o.ship, new WorldMap(o.map), crypto.randomUUID?.() ?? String(Date.now()));
+    this.mission = new Mission(o.level, o.ship, new WorldMap(o.map), crypto.randomUUID?.() ?? String(Date.now()), o.catalog);
     this.order = o.level.spawn.engineOrder;
     this.canvas.className = 'game-canvas';
     this.hud = new Hud({
@@ -63,9 +62,8 @@ export class GameSession {
       onPause: () => o.onPause(),
     });
     o.root.replaceChildren(this.canvas, this.hud.root);
-    this.scene = new Scene3D({ canvas: this.canvas, map: o.map, world: this.mission.world, level: o.level, ship: o.ship });
+    this.scene = new Scene3D({ canvas: this.canvas, map: o.map, world: this.mission.world, level: o.level, ship: o.ship, npcs: this.mission.npcs });
     if (o.dev) {
-      o.dev.tilt = 0;
       o.dev.onOrder = (d) => {
         const next = typeof d === 'string' ? d : ENGINE_ORDERS[Math.max(0, Math.min(ENGINE_ORDERS.length - 1, ENGINE_ORDERS.indexOf(this.order) + d))]!;
         if (next !== this.order) {
@@ -87,7 +85,7 @@ export class GameSession {
     void this.requestWakeLock();
   }
 
-  // İki parmakla yakınlaştırma: yalnızca sahne üzerinde, HUD ve eğim kontrolünü etkilemez (§6).
+  // İki parmakla yakınlaştırma: yalnızca sahne üzerinde, HUD, dümen ve telgrafı etkilemez (§6).
   private onPointerDown = (e: PointerEvent) => {
     this.pinch.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (this.pinch.size === 2) {
@@ -149,9 +147,8 @@ export class GameSession {
   }
 
   private step = (dt: number) => {
-    const raw = this.o.dev ? this.o.dev.update(dt) : this.o.sensor.rawTilt;
-    const filtered = this.filter.update(raw, dt);
-    this.rudderTarget = rudderTargetFromTilt(filtered, this.o.settings.tilt, this.o.ship.rudder.limitDeg);
+    if (this.o.dev) this.hud.helm.rotateBy(this.o.dev.helmDelta(dt));
+    this.rudderTarget = rudderFromHelm(this.hud.helm.angle, this.o.ship.rudder.limitDeg);
     this.mission.step({ order: this.order, rudderTargetDeg: this.rudderTarget }, dt);
     const m = this.mission;
     if (m.lastImpactAt > this.lastImpactHandled && m.lastImpactAt <= m.time) {
@@ -171,6 +168,17 @@ export class GameSession {
     }
     this.scene.render();
     this.hud.update(1 / 60, this.mission, this.rudderTarget, this.order, null);
+  }
+
+  /** Test/önizleme için: hemen yunus ya da balina gözlemi başlat. */
+  forceMarine(kind: 'dolphins' | 'whale'): void {
+    const st = this.mission.state;
+    this.scene.marine.forceSighting(this.mission.time, st.pos.x, st.pos.y, st.headingDeg, kind, Math.abs(st.u));
+  }
+
+  /** Test için: dümen tekerleğini çevir (°, + saat yönü). */
+  setHelm(deg: number): void {
+    this.hud.helm.set(deg);
   }
 
   /** Test için: makine kademesini telgraf üzerinden ayarla. */
@@ -199,8 +207,7 @@ export class GameSession {
       this.scene.update(dt, m, m.status === 'running' ? alpha : 1);
     }
     this.scene.render();
-    const sensorLost = !this.o.dev && this.o.sensor.isStale() ? t('hud.sensor_lost') : null;
-    this.hud.update(dt, m, this.rudderTarget, this.order, sensorLost);
+    this.hud.update(dt, m, this.rudderTarget, this.order, null);
     // ses
     if (m.state.flood > 0 && !this.floodAlarmOn) this.floodAlarmOn = true;
     this.o.audio.alarm(this.floodAlarmOn && m.status === 'running' ? m.time + 1 : 0);

@@ -1,66 +1,190 @@
 {
   "$id": "save.schema.json",
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "SaveGame (schemaVersion 1)",
+  "title": "SaveGame (schemaVersion 2)",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schemaVersion", "playerId", "localRevision", "completedLevels", "stars", "bestScores", "currencies", "unlockedShips", "upgrades", "xp", "achievements", "settings", "pendingSyncEvents"],
+  "required": [
+    "schemaVersion",
+    "playerId",
+    "localRevision",
+    "completedLevels",
+    "stars",
+    "bestScores",
+    "currencies",
+    "unlockedShips",
+    "upgrades",
+    "xp",
+    "achievements",
+    "settings",
+    "pendingSyncEvents"
+  ],
   "definitions": {
-    "shipId": { "enum": ["motorboat", "fishing", "ferry", "cargo", "container", "tanker"] },
-    "vol": { "type": "number", "minimum": 0, "maximum": 1 }
+    "shipId": {
+      "enum": [
+        "motorboat",
+        "fishing",
+        "ferry",
+        "cargo",
+        "container",
+        "tanker"
+      ]
+    },
+    "vol": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    }
   },
   "properties": {
-    "schemaVersion": { "const": 1 },
-    "playerId": { "type": "string", "minLength": 1 },
-    "localRevision": { "type": "integer", "minimum": 0 },
-    "completedLevels": { "type": "array", "uniqueItems": true, "items": { "type": "string" } },
-    "stars": { "type": "object", "additionalProperties": { "enum": [0, 1, 2, 3] } },
-    "bestScores": { "type": "object", "additionalProperties": { "type": "number", "minimum": 0, "maximum": 100 } },
+    "schemaVersion": {
+      "const": 2
+    },
+    "playerId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "localRevision": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "completedLevels": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string"
+      }
+    },
+    "stars": {
+      "type": "object",
+      "additionalProperties": {
+        "enum": [
+          0,
+          1,
+          2,
+          3
+        ]
+      }
+    },
+    "bestScores": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 100
+      }
+    },
     "currencies": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["coins"],
-      "properties": { "coins": { "type": "integer", "minimum": 0 } }
-    },
-    "unlockedShips": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/definitions/shipId" } },
-    "upgrades": {
-      "type": "object",
-      "propertyNames": { "$ref": "#/definitions/shipId" },
-      "additionalProperties": {
-        "type": "object",
-        "propertyNames": { "enum": ["engine", "rudder", "hull", "maintenance"] },
-        "additionalProperties": { "type": "integer", "minimum": 0, "maximum": 5 }
+      "required": [
+        "coins"
+      ],
+      "properties": {
+        "coins": {
+          "type": "integer",
+          "minimum": 0
+        }
       }
     },
-    "xp": { "type": "integer", "minimum": 0 },
-    "achievements": { "type": "array", "uniqueItems": true, "items": { "type": "string" } },
+    "unlockedShips": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/definitions/shipId"
+      }
+    },
+    "upgrades": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/definitions/shipId"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "propertyNames": {
+          "enum": [
+            "engine",
+            "rudder",
+            "hull",
+            "maintenance"
+          ]
+        },
+        "additionalProperties": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        }
+      }
+    },
+    "xp": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "achievements": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string"
+      }
+    },
     "settings": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["language", "tilt", "volumes", "vibration", "largeText", "colorBlindShapes", "assistantMode"],
+      "required": [
+        "language",
+        "volumes",
+        "vibration",
+        "largeText",
+        "colorBlindShapes",
+        "assistantMode"
+      ],
       "properties": {
-        "language": { "enum": ["tr", "en"] },
-        "tilt": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["neutralDeg", "sensitivity", "deadZoneDeg", "calibrated"],
-          "properties": {
-            "neutralDeg": { "type": "number", "minimum": -90, "maximum": 90 },
-            "sensitivity": { "type": "number", "exclusiveMinimum": 0, "maximum": 5 },
-            "deadZoneDeg": { "type": "number", "minimum": 0, "maximum": 15 },
-            "calibrated": { "type": "boolean" }
-          }
+        "language": {
+          "enum": [
+            "tr",
+            "en"
+          ]
         },
         "volumes": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["music", "sfx", "ambient", "assistant"],
-          "properties": { "music": { "$ref": "#/definitions/vol" }, "sfx": { "$ref": "#/definitions/vol" }, "ambient": { "$ref": "#/definitions/vol" }, "assistant": { "$ref": "#/definitions/vol" } }
+          "required": [
+            "music",
+            "sfx",
+            "ambient",
+            "assistant"
+          ],
+          "properties": {
+            "music": {
+              "$ref": "#/definitions/vol"
+            },
+            "sfx": {
+              "$ref": "#/definitions/vol"
+            },
+            "ambient": {
+              "$ref": "#/definitions/vol"
+            },
+            "assistant": {
+              "$ref": "#/definitions/vol"
+            }
+          }
         },
-        "vibration": { "type": "boolean" },
-        "largeText": { "type": "boolean" },
-        "colorBlindShapes": { "type": "boolean" },
-        "assistantMode": { "enum": ["off", "basic", "full"] }
+        "vibration": {
+          "type": "boolean"
+        },
+        "largeText": {
+          "type": "boolean"
+        },
+        "colorBlindShapes": {
+          "type": "boolean"
+        },
+        "assistantMode": {
+          "enum": [
+            "off",
+            "basic",
+            "full"
+          ]
+        }
       }
     },
     "pendingSyncEvents": {
@@ -68,13 +192,36 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["eventId", "type", "createdAt", "gameVersion", "payload"],
+        "required": [
+          "eventId",
+          "type",
+          "createdAt",
+          "gameVersion",
+          "payload"
+        ],
         "properties": {
-          "eventId": { "type": "string", "minLength": 8 },
-          "type": { "enum": ["level_complete", "reward_granted", "purchase", "settings_changed"] },
-          "createdAt": { "type": "string", "format": "date-time" },
-          "gameVersion": { "type": "string" },
-          "payload": { "type": "object" }
+          "eventId": {
+            "type": "string",
+            "minLength": 8
+          },
+          "type": {
+            "enum": [
+              "level_complete",
+              "reward_granted",
+              "purchase",
+              "settings_changed"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "gameVersion": {
+            "type": "string"
+          },
+          "payload": {
+            "type": "object"
+          }
         }
       }
     }

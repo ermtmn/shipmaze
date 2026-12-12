@@ -1,6 +1,6 @@
-# Gerçek cihaz test listesi (Faz 1)
+# Gerçek cihaz test listesi
 
-Otomatik testler ve emüle edilmiş sensörle yapılan tarayıcı testi geçti. Aşağıdaki maddeler **yalnızca gerçek telefonda** doğrulanabilir.
+Otomatik testler ve tarayıcı testi (iPhone boyutu, 3x) geçti. Aşağıdaki maddeler **yalnızca gerçek telefonda** doğrulanabilir.
 Sonuçları her madde için ✅ / ❌ ve kısa not olarak buraya işle.
 
 **Adres:** https://ermtmn.github.io/shipmaze/ (GitHub → Settings → Pages → Source: GitHub Actions açık olmalı)
@@ -8,12 +8,13 @@ Sonuçları her madde için ✅ / ❌ ve kısa not olarak buraya işle.
 
 | # | Test | Adımlar | Beklenen | iPhone | Android |
 |---|---|---|---|---|---|
-| T01 | İzin reddi | İlk açılışta **Oyna** → izin sorusunda **İzin Verme** | Açıklayıcı mesaj, çökme yok, **Tekrar dene** butonu | | |
-| T01b | İzin verme | Sayfayı yeniden aç → Oyna → **İzin Ver** | Kalibrasyon ekranı açılır, gösterge eğimle hareket eder | | |
-| T02 | Yön | Kalibrasyonda nötr ayarla, telefonu **sağa** eğ | Gösterge **SANCAK** (yeşil) tarafına gider | | |
-| T02b | Yön | Telefonu **sola** eğ | Gösterge **İSKELE** (kırmızı) tarafına gider | | |
-| T02c | Nötr | Rahat tutuşta bekle | Dümen 0°, titremiyor | | |
-| T02d | Oyunda yön | Bölüm 1, HALF, sağa eğ | Tekne **sağa** (saat yönü) döner | | |
+| D1 | Dümen | Bölüm 1, HALF, dümeni parmakla **saat yönünde** çevir | Dümen göstergesi **SANCAK**, tekne sağa döner | | |
+| D2 | Dümen | Dümeni **ters yönde** çevir | **İSKELE**, tekne sola döner | | |
+| D3 | Ortalama | Dümene **çift dokun** | Dümen 0°'ye döner | | |
+| D4 | Çoklu dokunuş | Bir parmak dümende, diğeri telgrafta | İkisi birlikte çalışır, sayfa kaymaz | | |
+| D5 | Dalga | Bölüm 6 (orta dalga) | Tekne yalpalıyor, baş-kıç vuruyor | | |
+| D6 | Trafik | Bölüm 2 ve 6 | Diğer gemiler görünür; karşılaşmada mavi "Kaptan" önerisi; sonuçta COLREG listesi | | |
+| D7 | Deniz canlıları | Bölüm 2 veya 6'da 2–3 dk dolaş | Ara sıra yunus sürüsü ya da balina (püskürtme, kuyruk) | | |
 | K1 | Dikey ekran | Oyun sırasında telefonu yan çevir | "Lütfen telefonu dik tutun" uyarısı | | |
 | K2 | Güvenli alan | Çentikli/Dynamic Island'lı telefonda bak | Üst ve alt göstergeler kesilmiyor | | |
 | K3 | Telgraf | Kolu sürükle ve kademelere dokun | Kol kademeye oturur, zil çalar, ibre gecikmeli gelir | | |
@@ -29,9 +30,9 @@ Sonuçları her madde için ✅ / ❌ ve kısa not olarak buraya işle.
 | K7 | Duraklatma | Oyun sırasında uygulamadan çık / geri dön | Oyun duraklamış olarak bekler | | |
 | K8 | Ekran açık | 1 dk dokunmadan oyna | Ekran kararmıyor (destekleyen tarayıcılarda) | | |
 | K9 | Akıcılık | Bölüm 2'de tam yol | Takılma yok; mümkünse FPS gözlemi | | |
-| K10 | His | Hassasiyet 1,5 uygun mu? | Not: daha düşük/yüksek tercih | | |
+| K10 | His | Dümen yarım tur = tam dümen uygun mu? | Not: daha hızlı/yavaş tercih | | |
 
 ## Geliştirici modu (yalnızca bilgisayarda test için)
 
-`https://ermtmn.github.io/shipmaze/?dev=1` → sensör yoksa **Klavye ile devam et**. ← → dümen (eğim emülasyonu), ↑ ↓ veya 1–5 makine.
-Bu mod oyunculara sunulmaz; nihai oynanış yalnızca eğimle yapılır (şartname §5).
+`https://ermtmn.github.io/shipmaze/?dev=1` → ← → dümen tekerleğini çevirir, ↑ ↓ veya 1–5 makine.
+Bu mod oyunculara sunulmaz.

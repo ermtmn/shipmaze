@@ -167,6 +167,6 @@ describe('Engel türüne göre darbe', () => {
     const b = run(lvBuoy), r = run(lvRock);
     expect(b.with).toBe('buoy');
     expect(r.with).toBe('rock');
-    expect(b.perV2).toBeLessThan(r.perV2 / 3);
+    expect(b.perV2).toBeLessThan(r.perV2 / 5);
   });
 });

@@ -86,6 +86,26 @@ export function checkContent(raw: RawContent, opts: { deep?: boolean } = {}): Co
       errors.push(`[level ${lv.id}] başlangıç veya hedef harita dışında`);
       continue;
     }
+    // Trafik rotaları: harita içinde ve gemi su çekimine yetecek derinlikte
+    for (const tr of lv.traffic ?? []) {
+      const tcfg = shipById.get(tr.shipId);
+      if (!tcfg) { errors.push(`[level ${lv.id}] trafik ${tr.id}: tanımsız gemi ${tr.shipId}`); continue; }
+      const need = tcfg.draft + SAFETY_MARGIN + 0.5;
+      const pts = tr.loop ? [...tr.route, tr.route[0]!] : tr.route;
+      let bad = false;
+      for (let i = 0; i < pts.length - 1 && !bad; i++) {
+        const [ax, ay] = pts[i]!, [bx, by] = pts[i + 1]!;
+        const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / 8));
+        for (let k = 0; k <= n; k++) {
+          const x = ax + ((bx - ax) * k) / n, y = ay + ((by - ay) * k) / n;
+          if (!world.isInBounds({ x, y }) || world.hardHit(x, y) || world.depthAt(x, y) < need) {
+            errors.push(`[level ${lv.id}] trafik ${tr.id}: rota (${x.toFixed(0)}, ${y.toFixed(0)}) noktasında geçilemez`);
+            bad = true;
+            break;
+          }
+        }
+      }
+    }
     for (const sid of lv.shipIds) {
       const ship = shipById.get(sid);
       if (!ship) continue;

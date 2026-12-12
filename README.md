@@ -1,7 +1,7 @@
 # Captain's Challenge: ShipMaze
 
 Gerçekçi deniz haritalarında, yukarıdan görünümlü 2D seyir, labirent ve manevra oyunu.
-Telefonu sağa/sola eğerek dümen kullanılır; hız ekrandaki makine telgrafıyla ayarlanır.
+Ekrandaki dümen tekerleği parmakla çevrilir; hız pirinç makine telgrafıyla ayarlanır. Bölgede COLREG'e uyan başka gemiler seyreder.
 Hedef platform iOS ve Android'dir. Bu depo önce **tarayıcı prototipini** içerir (şartname Faz 0-2).
 
 > Eğitim amaçlı bir oyundur. Haritalar gerçek coğrafyadan esinlenir ama gerçek seyir için kullanılamaz.
@@ -18,8 +18,9 @@ Hedef platform iOS ve Android'dir. Bu depo önce **tarayıcı prototipini** içe
 | Faz | Kapsam | Durum |
 |---|---|---|
 | 0 | İskelet, veri şemaları, testler, CI | ✅ |
-| 1 | Tarayıcı oynanabilir prototip: eğimle dümen, makine telgrafı, fizik, 3 harita/görev, hibrit kamera | ✅ |
+| 1 | Tarayıcı oynanabilir prototip: dümen, makine telgrafı, fizik, 3 harita/görev, hibrit kamera | ✅ |
 | 2 | Dikey kesit: 3D görünüm (karar D-01), pirinç telgraf, 3 gemi, su alma/batma/arıza, hava, ses, 100 puan/yıldız, kayıt, 5 bölüm | ✅ kod + testler · ⏳ gerçek cihaz testi ([docs/cihaz-testi.md](docs/cihaz-testi.md)) |
+| 2+ | Dümen tekerleği (D-02), dalga etkisi, Ege tipi gemiler, COLREG trafik + puan (D-03), Adalar Labirenti, yunus/balina | ✅ kod + testler · ⏳ cihaz testi |
 | 3 | Mobil motor kararı ve paketleme | ⬜ sıradaki |
 | 4-7 | Denizcilik sistemleri (COLREG, 6 gemi, gece) → içerik → online → yayın | ⬜ |
 
@@ -38,7 +39,7 @@ npm run dev     # geliştirme sunucusu → http://localhost:5173
 
 | Komut | Ne yapar |
 |---|---|
-| `npm run dev` | Geliştirme sunucusu (aynı Wi-Fi'deki telefondan da açılır, ama eğim için HTTPS gerekir) |
+| `npm run dev` | Geliştirme sunucusu (aynı Wi-Fi'deki telefondan da açılır) |
 | `npm test` | Tüm birim testleri (Vitest) |
 | `npm run validate` | Yalnızca oyun içeriği doğrulayıcı (gemi + seviye JSON'ları) |
 | `npm run lint` | ESLint (katman kuralları dahil) |
@@ -46,16 +47,16 @@ npm run dev     # geliştirme sunucusu → http://localhost:5173
 | `npm run build` | Üretim derlemesi → `dist/` |
 | `npm run check` | lint + tip + test + build, sırayla |
 
-## Telefonda test (HTTPS)
+## Telefonda test
 
-Telefon eğim sensörü yalnızca HTTPS sayfalarda açılır. En kolay yol:
+En kolay yol:
 
 1. GitHub'da **Settings → Pages → Source: GitHub Actions** seçeneğini bir kez açın.
 2. `main` dalına her gönderimde prototip otomatik yayınlanır: https://ermtmn.github.io/shipmaze/
-3. iPhone'da Safari, Android'de Chrome ile açın. **Oyna**'ya dokununca iPhone hareket sensörü izni ister.
+3. iPhone'da Safari, Android'de Chrome ile açın. İzin gerekmez.
 4. Kontrol listesi: [docs/cihaz-testi.md](docs/cihaz-testi.md)
 
-Bilgisayarda denemek için geliştirici modu: `?dev=1` (sensör yoksa klavye: ← → dümen, ↑ ↓ / 1–5 makine). Bu mod oyunculara sunulmaz.
+Bilgisayarda denemek için geliştirici modu: `?dev=1` (klavye: ← → dümen, ↑ ↓ / 1–5 makine). Bu mod oyunculara sunulmaz.
 
 ## Klasör yapısı
 
@@ -63,11 +64,12 @@ Bilgisayarda denemek için geliştirici modu: `?dev=1` (sensör yoksa klavye: �
 src/
   main.ts     ekran akışı (açılış, izin, kalibrasyon, bölümler, brifing, sonuç)
   game.ts     bölüm oturumu: döngü + giriş + çizim + HUD
-  core/       sabit zaman adımı (loop.ts), matematik, sürüm
-  input/      eğim → dümen (tilt.ts), sensör izni (sensor.ts), geliştirici klavyesi
+  core/       sabit zaman adımı (loop.ts), matematik, dalga alanı (waves.ts), sürüm
+  input/      dümen tekerleği matematiği (helm.ts), geliştirici klavyesi
   world/      harita derinlik/çarpışma (map.ts), geçilebilirlik (reachability.ts), 3D yükseklik alanı (terrain.ts)
   ships/      gemi fiziği ve gövde noktaları (physics.ts)
-  rules/      görev kuralları + hasar/su alma (mission.ts), puanlama (scoring.ts), hava/akıntı (weather.ts)
+  rules/      görev kuralları + hasar/su alma (mission.ts), puanlama (scoring.ts), hava/akıntı (weather.ts),
+              COLREG hakemi (colreg.ts), COLREG'e uyan trafik gemileri (traffic.ts)
   ui/         3D sahne (scene3d, ships3d), hibrit 3D kamera, HUD, pirinç telgraf, metinler, stil
   audio/      WebAudio ile üretilen motor, ortam, zil ve müzik
   audio/      müzik ve efektler

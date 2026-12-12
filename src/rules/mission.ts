@@ -1,4 +1,4 @@
-import { angleDiff, clamp, dist } from '../core/math';
+import { angleDiff, bearing, clamp, dist, headingVec } from '../core/math';
 import type { EngineOrder, EventLogEntry, EventType, HullZone, LevelConfig, ShipConfig, Vec2 } from '../data/types';
 import {
   cloneShipState,
@@ -13,6 +13,9 @@ import {
 import type { WorldMap } from '../world/map';
 import { SAFETY_MARGIN } from '../world/reachability';
 import { currentAt, weatherAt, type WeatherNow } from './weather';
+import { shipWaveMotion, shoalFactor, waveField, WAVE_AMP, type ShipWaveMotion } from '../core/waves';
+import { ColregJudge, type Kin } from './colreg';
+import { insideHull, NpcShip } from './traffic';
 
 /**
  * Bir bölümün kuralları (şartname §3, §10): fizik adımı + çarpışma + karaya oturma + su alma/batma
@@ -39,7 +42,7 @@ export const RISK_CLEARANCE = 1.0;
 
 const MASS_FACTOR: Record<ShipConfig['massClass'], number> = { light: 1, medium: 1.6, heavy: 4, very_heavy: 8 };
 /** Engel türüne göre darbe şiddeti: şamandıra hafif, kaya ve iskele sert. */
-const OBSTACLE_FACTOR: Record<string, number> = { buoy: 0.3, pier: 1, rock: 1.2, land: 1 };
+const OBSTACLE_FACTOR: Record<string, number> = { buoy: 0.15, pier: 1, rock: 1.2, land: 1 };
 
 export type MissionStatus = 'running' | 'success' | 'failed';
 export type FailReason = 'grounding' | 'sinking' | 'timeout';
@@ -86,10 +89,19 @@ export class Mission {
   metrics: MissionMetrics = { riskSeconds: 0, rudderWork: 0, fuel: 0, arrivalSpeed: null, arrivalHeadingError: null, maxFlood: 0 };
   /** Anlık risk (HUD ve dinamik müzik için): 0 güvenli … 1 tehlikeli. */
   risk = 0;
+  /** Son adımın dalga hareketi (görsel ile aynı dalga alanı). */
+  waveMotion: ShipWaveMotion = { heave: 0, pitch: 0, roll: 0 };
+  /** Trafik gemileri (COLREG'e göre davranır). */
+  readonly npcs: NpcShip[] = [];
+  /** Oyuncunun COLREG davranışını değerlendiren hakem. */
+  readonly colreg = new ColregJudge();
   private eventSeq = 0;
   private flooding = false;
 
-  constructor(level: LevelConfig, ship: ShipConfig, world: WorldMap, sessionId = 'local') {
+  /**
+   * @param catalog trafik gemilerinin ShipConfig'leri (id → config). Verilmezse trafik oluşturulmaz.
+   */
+  constructor(level: LevelConfig, ship: ShipConfig, world: WorldMap, sessionId = 'local', catalog?: Partial<Record<string, ShipConfig>>) {
     this.level = level;
     this.ship = ship;
     this.world = world;
@@ -98,8 +110,20 @@ export class Mission {
     this.state = createShipState(ship, level.spawn, level.spawn.headingDeg);
     this.prevState = cloneShipState(this.state);
     this.weather = weatherAt(level.weatherTimeline, 0);
-    this.log('level_start', { levelId: level.id, shipId: ship.id });
+    for (const tdef of level.traffic ?? []) {
+      const cfg = catalog?.[tdef.shipId];
+      if (cfg) this.npcs.push(new NpcShip(tdef, cfg));
+    }
+    this.log('level_start', { levelId: level.id, shipId: ship.id, traffic: this.npcs.length });
   }
+
+  get playerKin(): Kin {
+    return { pos: this.state.pos, headingDeg: this.state.headingDeg, speed: Math.max(0, this.state.u), length: this.ship.dimensions.length };
+  }
+
+  private seabed = { depthAt: (x: number, y: number) => this.world.depthAt(x, y), isHard: (x: number, y: number) => this.world.hardHit(x, y) !== null };
+
+  private judgeLog = (type: 'colreg_warning' | 'colreg_violation', details: Record<string, unknown>) => this.log(type, details);
 
   get distanceToGoal(): number {
     return Math.max(0, dist(this.state.pos, this.level.goal.zone) - this.level.goal.zone.radius);
@@ -137,6 +161,7 @@ export class Mission {
 
   private fail(reason: FailReason, details: Record<string, unknown> = {}): void {
     if (this.status !== 'running') return;
+    this.colreg.finish(this.judgeLog);
     this.status = 'failed';
     this.failReason = reason;
     this.state.u = 0;
@@ -174,7 +199,21 @@ export class Mission {
     this.current = currentAt(this.level.currents, s.pos);
     const before = { pos: { ...s.pos }, heading: s.headingDeg, u: s.u, rudder: s.rudderDeg };
 
-    stepShip(s, this.ship, input, { current: this.current, windFromDeg: this.weather.windFromDeg, windSpeed: this.weather.windSpeed }, dt);
+    // Dalga: aynı alan sahnede de çizilir. Küçük gemi çok, büyük gemi az etkilenir.
+    const field = waveField(this.weather.keyframe.waveState, this.weather.windFromDeg);
+    const L = this.ship.dimensions.length;
+    this.waveMotion = shipWaveMotion(field, s.pos.x, s.pos.y, s.headingDeg, L, this.ship.dimensions.beam, this.time, shoalFactor(this.world.depthAt(s.pos.x, s.pos.y)));
+    const sea = Math.min(1, field.amp / WAVE_AMP.very_rough);
+    const sizeK = Math.min(1, Math.pow(8 / L, 0.5));
+    const waveYaw = this.waveMotion.roll * 30 * sizeK * (0.3 + Math.min(1, Math.abs(s.u) / this.ship.movement.maxSpeed));
+    const waveSpeedFactor = 1 - 0.14 * sea * sizeK;
+    // Trafik gemileri önce hareket eder (oyuncunun bir önceki durumunu görür) — deterministik sıra
+    const pk = this.playerKin;
+    for (const n of this.npcs) {
+      const cur = currentAt(this.level.currents, n.state.pos);
+      n.step(dt, this.time, { current: cur, windFromDeg: this.weather.windFromDeg, windSpeed: this.weather.windSpeed }, pk, this.seabed);
+    }
+    stepShip(s, this.ship, input, { current: this.current, windFromDeg: this.weather.windFromDeg, windSpeed: this.weather.windSpeed, waveYaw, waveSpeedFactor }, dt);
     this.time += dt;
     this.metrics.rudderWork += Math.abs(s.rudderDeg - before.rudder);
     this.metrics.fuel += Math.pow(s.engineHP > 0 ? this.ship.movement.engineOrderRatios[input.order] : 0, 1.5) * dt;
@@ -197,6 +236,40 @@ export class Mission {
         this.log('collision', { with: hit.kind, zone: hit.point.zone, speed: +impact.toFixed(2), damage: +amount.toFixed(1) });
       }
     }
+    // --- Gemi–gemi çarpışması ---
+    for (const n of this.npcs) {
+      if (n.mode === 'waiting') continue;
+      const nL = n.cfg.dimensions.length, nB = n.cfg.dimensions.beam;
+      if (dist(s.pos, n.state.pos) > (nL + this.ship.dimensions.length) / 2 + 5) continue;
+      let hitZone: HullZone | null = null;
+      for (const p of this.hull) {
+        if (insideHull(hullPointWorld(p, s.pos, s.headingDeg), n.state, nL, nB)) { hitZone = p.zone; break; }
+      }
+      if (!hitZone) {
+        const pL = this.ship.dimensions.length, pB = this.ship.dimensions.beam;
+        for (const fwd of [nL / 2, nL / 4, 0, -nL / 4, -nL / 2]) for (const side of [-nB / 2, 0, nB / 2]) {
+          const w = hullPointWorld({ fwd, side, zone: 'bow' }, n.state.pos, n.state.headingDeg);
+          if (insideHull(w, s, pL, pB)) { hitZone = angleDiff(s.headingDeg, bearing(s.pos, w)) > 0 ? 'starboard' : 'port'; break; }
+        }
+      }
+      if (!hitZone) continue;
+      const vp = headingVec(s.headingDeg), vn = headingVec(n.state.headingDeg);
+      const rel = Math.hypot(vp.x * before.u - vn.x * n.state.u, vp.y * before.u - vn.y * n.state.u);
+      s.pos = { ...before.pos };
+      s.u = -0.2 * before.u;
+      n.state.u = 0;
+      n.stop();
+      this.colreg.markCollision(n.def.id);
+      if (rel > IMPACT_DAMAGE_THRESHOLD) {
+        const amount = DAMAGE_K * rel * rel * Math.max(MASS_FACTOR[this.ship.massClass], MASS_FACTOR[n.cfg.massClass] * 0.8);
+        this.damage(hitZone, amount);
+        this.collisions++;
+        this.lastImpactAt = this.time;
+        this.log('collision', { with: 'ship', npcId: n.def.id, zone: hitZone, speed: +rel.toFixed(2), damage: +amount.toFixed(1) });
+      }
+    }
+    this.colreg.update(this.time, this.playerKin, this.npcs.filter((n) => n.mode !== 'waiting').map((n) => ({ id: n.def.id, kin: n.kin })), this.judgeLog);
+
     this.distanceTravelled += dist(before.pos, s.pos);
 
     // --- Su alma / batma ---
@@ -245,6 +318,7 @@ export class Mission {
       const headingErr = g.type === 'dock' ? Math.abs(angleDiff(g.headingDeg, s.headingDeg)) : 0;
       const headingOk = g.type !== 'dock' || headingErr <= g.headingToleranceDeg;
       if (slowEnough && headingOk) {
+        this.colreg.finish(this.judgeLog);
         this.status = 'success';
         this.metrics.arrivalSpeed = Math.abs(s.u);
         this.metrics.arrivalHeadingError = headingErr;

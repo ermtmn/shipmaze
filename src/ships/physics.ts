@@ -52,6 +52,9 @@ export interface Environment {
   /** Rüzgârın geldiği yön (°) ve hızı (m/s). */
   windFromDeg: number;
   windSpeed: number;
+  /** Dalga kaynaklı dönme ivmesi (°/s²) ve hız çarpanı (0..1) — dalgalı denizde kontrol güçleşir (§9). */
+  waveYaw?: number;
+  waveSpeedFactor?: number;
 }
 
 export const CALM: Environment = { current: { x: 0, y: 0 }, windFromDeg: 0, windSpeed: 0 };
@@ -105,7 +108,7 @@ export function stepShip(s: ShipState, cfg: ShipConfig, c: ShipControls, env: En
 
   // 2. İleri hız
   const engineSpeed = engineTargetSpeed(cfg, c.order, engineEff);
-  const targetU = engineSpeed * (1 - RUDDER_DRAG * Math.abs(rudderN));
+  const targetU = engineSpeed * (1 - RUDDER_DRAG * Math.abs(rudderN)) * (env.waveSpeedFactor ?? 1);
   if (s.u < targetU) s.u = Math.min(targetU, s.u + cfg.movement.acceleration * Math.max(engineEff, 0.05) * dt);
   else s.u = Math.max(targetU, s.u - cfg.movement.deceleration * dt);
 
@@ -113,7 +116,7 @@ export function stepShip(s: ShipState, cfg: ShipConfig, c: ShipControls, env: En
   const flow = Math.max(Math.abs(s.u), PROP_WASH * engineSpeed);
   // (dümen sıkışsa bile gerçek açısıyla gemiyi döndürmeye devam eder)
   const yawAccel = (cfg.rudder.yawGain * rudderN * flow * TURN_K) / cfg.dimensions.length - cfg.rudder.yawDamping * s.r;
-  s.r += yawAccel * dt;
+  s.r += (yawAccel + (env.waveYaw ?? 0)) * dt;
   s.headingDeg = wrap360(s.headingDeg + s.r * dt);
 
   // 4. Konum

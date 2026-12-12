@@ -1,22 +1,66 @@
 {
   "id": "proto_001",
   "order": 1,
-  "title": { "tr": "Koydan Çıkış", "en": "Leaving the Cove" },
+  "title": {
+    "tr": "Koydan Çıkış",
+    "en": "Leaving the Cove"
+  },
   "mapId": "map_cove",
-  "shipIds": ["motorboat"],
-  "spawn": { "x": 86, "y": 238, "headingDeg": 0, "engineOrder": "stop" },
-  "goal": { "type": "reach_zone", "zone": { "x": 80, "y": 12, "radius": 14 } },
+  "shipIds": [
+    "motorboat"
+  ],
+  "spawn": {
+    "x": 86,
+    "y": 238,
+    "headingDeg": 0,
+    "engineOrder": "stop"
+  },
+  "goal": {
+    "type": "reach_zone",
+    "zone": {
+      "x": 80,
+      "y": 12,
+      "radius": 14
+    }
+  },
   "weatherTimeline": [
-    { "atSec": 0, "type": "clear", "intensity": 0, "direction": 315, "windSpeed": 2, "transitionDuration": 0, "visibilityMeters": 10000, "waveState": "calm" }
+    {
+      "atSec": 0,
+      "type": "clear",
+      "intensity": 0,
+      "direction": 315,
+      "windSpeed": 2,
+      "transitionDuration": 0,
+      "visibilityMeters": 10000,
+      "waveState": "calm"
+    }
   ],
   "currents": [],
   "trafficScenario": null,
-  "timeTarget": { "parSec": 60, "goldSec": 40, "failAfterSec": null },
-  "scoringProfile": { "includesColreg": false },
+  "timeTarget": {
+    "parSec": 75,
+    "goldSec": 50,
+    "failAfterSec": null
+  },
+  "scoringProfile": {
+    "includesColreg": false
+  },
   "tutorialHints": [
-    { "atSec": 0, "textKey": "hint.engine_lever" },
-    { "atSec": 6, "textKey": "hint.tilt_to_steer" },
-    { "atSec": 18, "textKey": "hint.avoid_rock" },
-    { "atSec": 32, "textKey": "hint.buoys" }
+    {
+      "atSec": 0,
+      "textKey": "hint.engine_lever"
+    },
+    {
+      "atSec": 6,
+      "textKey": "hint.helm"
+    },
+    {
+      "atSec": 18,
+      "textKey": "hint.avoid_rock"
+    },
+    {
+      "atSec": 32,
+      "textKey": "hint.buoys"
+    }
   ]
 }

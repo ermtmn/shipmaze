@@ -9,11 +9,10 @@ import { validateSave } from '../validate';
  *   2) MIGRATIONS'a (eski → yeni) bir adım eklenir,
  *   3) tests/save.test.ts'ye eski sürüm örneği (fixture) eklenir.
  */
-export const SAVE_SCHEMA_VERSION = 1;
+export const SAVE_SCHEMA_VERSION = 2;
 
 export const DEFAULT_SETTINGS: PlayerSettings = {
   language: 'tr',
-  tilt: { neutralDeg: 0, sensitivity: 1.5, deadZoneDeg: 2, calibrated: false },
   volumes: { music: 0.7, sfx: 0.8, ambient: 0.6, assistant: 0.9 },
   vibration: true,
   largeText: false,
@@ -50,7 +49,14 @@ const MIGRATIONS: Record<number, (s: AnySave) => AnySave> = {
     const base = createNewSave(typeof s.playerId === 'string' && s.playerId ? s.playerId : 'local-player');
     const completed = Array.isArray(s.completedLevels) ? s.completedLevels.filter((x): x is string => typeof x === 'string') : [];
     const coins = typeof s.coins === 'number' && s.coins >= 0 ? Math.floor(s.coins) : 0;
-    return { ...base, completedLevels: [...new Set(completed)], currencies: { coins } } as unknown as AnySave;
+    // v0 → v1 çıktısı: v1 şemasında eğim ayarı vardı; sonraki adım onu kaldırır
+    return { ...base, schemaVersion: 1, completedLevels: [...new Set(completed)], currencies: { coins }, settings: { ...base.settings, tilt: { neutralDeg: 0, sensitivity: 1.5, deadZoneDeg: 2, calibrated: false } } } as unknown as AnySave;
+  },
+  /** v1 → v2 (karar D-02): eğimle dümen kaldırıldı, settings.tilt silinir. Diğer her şey korunur. */
+  1: (s) => {
+    const settings = { ...(s.settings as Record<string, unknown>) };
+    delete settings.tilt;
+    return { ...s, schemaVersion: 2, settings };
   },
 };
 

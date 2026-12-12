@@ -71,7 +71,8 @@ export function scoreMission(m: Mission): ScoreResult {
   const ref = parSec * Math.pow(0.6, 1.5);
   const fuel = ok ? clamp(1.5 - m.metrics.fuel / ref, 0, 1) : 0;
 
-  const ratios: Record<ScoreKey, number> = { safety, colreg: 1, damage, maneuver, time, fuel };
+  const colregRatio = m.colreg.ratio();
+  const ratios: Record<ScoreKey, number> = { safety, colreg: ok ? colregRatio : colregRatio * 0.5, damage, maneuver, time, fuel };
   const keys: ScoreKey[] = lv.scoringProfile.includesColreg ? ['safety', 'colreg', 'damage', 'maneuver', 'time', 'fuel'] : ['safety', 'damage', 'maneuver', 'time', 'fuel'];
   const sumW = keys.reduce((a, k) => a + WEIGHTS[k], 0);
   const lines: ScoreLine[] = keys.map((key) => {
@@ -79,7 +80,7 @@ export function scoreMission(m: Mission): ScoreResult {
     const ratio = ratios[key];
     const values: Record<ScoreKey, Record<string, number | string>> = {
       safety: { collisions: m.collisions, risk: Math.round(m.metrics.riskSeconds) },
-      colreg: {},
+      colreg: { n: m.colreg.records.length, ok: m.colreg.records.filter((r) => r.outcome === 'compliant').length, bad: m.colreg.records.filter((r) => r.outcome === 'violation').length },
       damage: { hull: Math.round(hull * 100), flood: Math.round(m.state.flood * 100) },
       maneuver: { work: +work.toFixed(2) },
       time: { t: +t.toFixed(1), par: parSec, gold: goldSec },
@@ -89,7 +90,7 @@ export function scoreMission(m: Mission): ScoreResult {
   });
 
   const total = ok ? Math.round(lines.reduce((a, l) => a + l.points, 0)) : 0;
-  const criticalViolation = m.collisions > 0 || m.state.flood > 0 || m.state.rudderJammed || m.state.engineHP <= 0;
+  const criticalViolation = m.collisions > 0 || m.state.flood > 0 || m.state.rudderJammed || m.state.engineHP <= 0 || m.colreg.records.some((r) => r.outcome === 'violation');
   let stars: 0 | 1 | 2 | 3 = 0;
   if (ok) {
     if (total >= STAR_THRESHOLDS[2] && !criticalViolation) stars = 3;
