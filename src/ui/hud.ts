@@ -5,6 +5,7 @@ import type { CameraRig } from './camera3d';
 import { loc, t } from './i18n';
 import { Telegraph } from './telegraph';
 import { cpa, RESTRICTED_VIS_M } from '../rules/colreg';
+import { propAreas } from '../world/map';
 import { Helm } from './helm';
 
 /**
@@ -125,10 +126,11 @@ export class Hud {
     g.scale(this.miniScale, this.miniScale);
     g.fillStyle = '#16506d';
     g.fillRect(0, 0, cfg.size.w, cfg.size.h);
-    const fills: Record<string, string> = { shoal: '#56b3ad', land: '#5d7b45', pier: '#c9c3b6', rock: '#55585c' };
-    for (const kind of ['shoal', 'land', 'pier', 'rock']) {
+    const fills: Record<string, string> = { shoal: '#56b3ad', land: '#5d7b45', pier: '#c9c3b6', rock: '#55585c', wreck: '#ff8a3a' };
+    const allAreas = [...cfg.areas, ...propAreas(cfg.props)];
+    for (const kind of ['shoal', 'land', 'pier', 'rock', 'wreck']) {
       g.fillStyle = fills[kind]!;
-      for (const a of cfg.areas.filter((x) => x.kind === kind)) {
+      for (const a of allAreas.filter((x) => x.kind === kind)) {
         g.beginPath();
         a.points.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
         g.closePath();

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { fbm, hash2, vnoise } from '../core/noise';
 import { headingVec } from '../core/math';
-import { shipWaveMotion, shoalFactor, waveField, WAVE_COMPONENTS, type WaveField } from '../core/waves';
+import { shipWaveMotion, shoalFactor, waveField, waveHeight, WAVE_COMPONENTS, type WaveField } from '../core/waves';
 import type { Buoy, LevelConfig, MapConfig, ShipConfig } from '../data/types';
 import type { Mission } from '../rules/mission';
 import type { NpcShip } from '../rules/traffic';
@@ -181,6 +181,7 @@ export class Scene3D {
     this.waterMat = this.buildWater();
     this.buildPiers();
     this.buildRocks();
+    this.buildProps();
     this.buildTrees();
     for (const b of o.map.buoys) this.buildBuoy(b);
     this.goal = this.buildGoal();
@@ -365,7 +366,7 @@ export class Scene3D {
 
   private buildRocks(): void {
     const mat = new THREE.MeshStandardMaterial({ color: '#7d776b', roughness: 0.95, flatShading: true });
-    for (const a of this.o.map.areas.filter((x) => x.kind === 'rock')) {
+    for (const a of this.o.world.areas.filter((x) => x.kind === 'rock')) {
       const xs = a.points.map((p) => p[0]), ys = a.points.map((p) => p[1]);
       const cx = xs.reduce((s, v) => s + v, 0) / xs.length, cz = ys.reduce((s, v) => s + v, 0) / ys.length;
       const r = Math.max(...a.points.map(([x, y]) => Math.hypot(x - cx, y - cz)));
@@ -381,6 +382,79 @@ export class Scene3D {
         m.rotation.y = ang;
         m.castShadow = m.receiveShadow = true;
         this.scene.add(m);
+      }
+    }
+  }
+
+  /** Yolda kalmış tekneler (yan yatmış, tehlike feneri) ve kaya adacıkta deniz fenerleri (D-12). */
+  private wrecks: { g: THREE.Group; x: number; z: number; ph: number }[] = [];
+  private beams: THREE.Mesh[] = [];
+
+  private buildProps(): void {
+    for (const [i, p] of (this.o.map.props ?? []).entries()) {
+      if (p.type === 'wreck') {
+        const id = p.shipId ?? 'fishing';
+        const [L, B] = id === 'fishing' ? [14, 4.6] : [8, 2.8];
+        const g = new THREE.Group();
+        const model = buildShipModel({ id, dimensions: { length: L, beam: B } } as ShipConfig);
+        // terk edilmiş görünüm: soluk renk, yana yatık, baş hafif aşağıda
+        model.traverse((o) => {
+          const mm = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+          if ((o as THREE.Mesh).isMesh && mm && 'color' in mm && !o.userData.glow) {
+            const c = mm.clone();
+            c.color.lerp(new THREE.Color('#6b5d4f'), 0.35);
+            (o as THREE.Mesh).material = c;
+          }
+        });
+        model.rotation.z = 0.16;
+        model.rotation.x = -0.05;
+        g.add(model);
+        // tehlike feneri (gece çakar) ve ıssız tekne işareti: turuncu can simidi
+        const lamp = glowSprite(0xff8a2a, 3.4);
+        lamp.position.set(0, B * 0.9 + 1.4, 0);
+        lamp.userData.flash = 6;
+        g.add(lamp);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.12, 6, 16), new THREE.MeshStandardMaterial({ color: '#ff6a1a', roughness: 0.6 }));
+        ring.rotation.x = Math.PI / 2;
+        ring.position.set(B * 0.9, 0.12, L * 0.1);
+        g.add(ring);
+        g.position.set(p.x, -0.15, p.y);
+        g.rotation.y = -((p.headingDeg ?? 0) * Math.PI) / 180;
+        this.scene.add(g);
+        this.wrecks.push({ g, x: p.x, z: p.y, ph: i * 1.7 });
+      } else {
+        const g = new THREE.Group();
+        const white = new THREE.MeshStandardMaterial({ color: '#f4f1ea', roughness: 0.6 });
+        const red = new THREE.MeshStandardMaterial({ color: '#c8362b', roughness: 0.6 });
+        const H = 14, base = 3;
+        for (let k = 0; k < 5; k++) {
+          const r0 = 2 - (k / 5) * 0.7, r1 = 2 - ((k + 1) / 5) * 0.7;
+          const seg = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, H / 5, 16), k % 2 ? red : white);
+          seg.position.y = base + (H / 5) * (k + 0.5);
+          seg.castShadow = true;
+          g.add(seg);
+        }
+        const gallery = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.8, 0.3, 16), new THREE.MeshStandardMaterial({ color: '#2b2f33' }));
+        gallery.position.y = base + H + 0.15;
+        const lantern = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 1.6, 12), new THREE.MeshStandardMaterial({ color: '#fff3b0', emissive: '#ffd36b', emissiveIntensity: 0.7, roughness: 0.2 }));
+        lantern.position.y = base + H + 1.1;
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(1.3, 1.3, 12), red);
+        cap.position.y = base + H + 2.55;
+        g.add(gallery, lantern, cap);
+        const lamp = glowSprite(0xfff1c0, 9);
+        lamp.position.y = base + H + 1.1;
+        lamp.userData.flash = 2.5;
+        g.add(lamp);
+        // dönen ışık huzmesi (gece)
+        const beamGeo = new THREE.ConeGeometry(9, 140, 16, 1, true);
+        beamGeo.translate(0, -70, 0);
+        beamGeo.rotateZ(Math.PI / 2);
+        const beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: '#fff4c8', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+        beam.position.y = base + H + 1.1;
+        g.add(beam);
+        this.beams.push(beam);
+        g.position.set(p.x, 0, p.y);
+        this.scene.add(g);
       }
     }
   }
@@ -685,6 +759,15 @@ export class Scene3D {
       const on = flash ? (this.time * flash) % 4 < (flash >= 4 ? 1.2 : 0.6) : true;
       (sp.material as THREE.SpriteMaterial).opacity = Math.min(1, night * 1.2) * (on ? 0.9 : 0.06);
       sp.scale.setScalar((sp.userData.base as number) * gk * (0.6 + 0.4 * night));
+    }
+    for (const b of this.beams) {
+      b.rotation.y = this.time * 0.9;
+      (b.material as THREE.MeshBasicMaterial).opacity = 0.16 * night;
+    }
+    for (const wk of this.wrecks) {
+      const h = waveHeight(field, wk.x, wk.z, m.time);
+      wk.g.position.y = -0.15 + h * 0.6;
+      wk.g.rotation.z = Math.sin(m.time * 0.7 + wk.ph) * 0.03;
     }
 
     // Kamera

@@ -8,7 +8,7 @@ const tr = {
 
 
   'brief.goal.reach_zone': 'İşaretli varış bölgesine ulaş.',
-  'brief.goal.dock': 'İskeleye yanaş: bölgeye yavaş ve doğru yönde gir.',
+  'brief.goal.dock': 'İskeleye yanaş: işaretli daireye ok yönünde gir.',
 
   'hud.dist': 'Kalan',
   'hud.speed': 'Hız',
@@ -65,6 +65,7 @@ const tr = {
   'scoreinfo.fuel': 'yakıt %{used}',
   'scoreinfo.colreg': '{n} karşılaşma · {ok} kurala uygun · {bad} ihlal',
   'ev.with.ship': 'gemi',
+  'ev.with.wreck': 'yolda kalmış tekne',
   'ev.colreg': 'COLREG',
   'enc.head_on': 'Karşı karşıya (Kural 14)',
   'enc.overtaking': 'Yetişme (Kural 13)',
@@ -143,13 +144,13 @@ const tr = {
   'hint.stopping_distance': 'Tekne hemen durmaz. Tam yoldan stop: yaklaşık 40 m.',
   'hint.current': 'Doğuya akıntı var: tekne yanlamasına sürüklenir. Mendirek ağzına batı tarafından yaklaş.',
   'hint.harbor_entrance': 'Kırmızı şamandıra solunda, yeşil sağında kalacak şekilde limana gir.',
-  'hint.dock_slow': 'İskeleye DEAD SLOW ile, burnun kuzeye bakarken yanaş.',
+  'hint.dock_slow': 'Yanaşma: işaretli daireye okun gösterdiği yönde gir, yeter. Yavaş girersen daha çok puan alırsın.',
   'hint.fishing_boat': 'Balıkçı teknesi daha ağır: geç hızlanır, geç durur. Su çekimi 1,8 m — sığlıklara dikkat.',
   'hint.rain': 'Yağmur başladı: görüş azaldı, rüzgâr arttı. Mini haritadan yolunu takip et.',
   'hint.fog': 'Sis! Görüş 350 m. Hızı düşür, kıyıya mesafeyi koru.',
   'hint.ferry_inertia': 'Feribot 70 m ve çok ağır: tam yoldan durması 300 m sürer. Dümen tepkisi yavaş — erken karar ver.',
   'hint.shoal_draft': 'Kanaldaki sığlık 2,2 m; feribotun su çekimi 3,4 m. Doğu tarafından geç.',
-  'hint.ferry_slowdown': 'Mendireği geçmeden yavaşlamaya başla: iskeleye DEAD SLOW ile, kuzeye bakarak yanaş.',
+  'hint.ferry_slowdown': 'Mendireği geçmeden yavaşla: feribot geç döner. Daireye ok yönünde (kuzeye bakarak) gir.',
 
   'menu.name_title': 'Kaptan, adın ne?',
   'menu.name_sub': 'Adın sıralama listesinde görünecek. Sonra ayarlardan değiştirebilirsin.',
@@ -235,6 +236,7 @@ const tr = {
   'rate.later': 'Şimdi değil',
   'rate.thanks': 'Teşekkürler, kaptan!',
   'rate.thanks_web': 'Teşekkürler! Mağazalara çıktığımızda puanını bekleriz.',
+  'hint.wreck': 'Yolda kalmış tekne! Arızalı, yerinden kıpırdamıyor; çarparsan gemin hasar alır. Turuncu işaretli tekneleri geniş geç.',
   'hint.cardinal': 'Kardinal şamandıralar tehlikenin hangi yanından geçileceğini gösterir: "doğu" şamandırasının doğusundan geç.',
   'hint.multi_traffic': 'Birden fazla gemi var. Kaptan asistanı en yakın tehlikeyi gösterir; her karşılaşmayı tek tek düşün.',
   'hint.night_lights': 'Gece: gemileri fenerlerinden tanı. Kırmızı iskele, yeşil sancak; ikisini birden görüyorsan gemi sana doğru geliyor.',
@@ -242,7 +244,7 @@ const tr = {
   'hint.rough_weather': 'Dalgalı deniz ve kuvvetli rüzgâr: gemi sürüklenir, dümen zorlaşır. Rotanı erken düzelt.',
   'hint.expert': 'Uzman görev: uzun rota, çok trafik. Hızını duruma göre ayarla, her karşılaşmada kuralı uygula.',
   'hint.restricted_visibility': 'Sis: görüş düşük. Emniyetli hıza in; göremediğin gemi için iskeleye dönme (Kural 19).',
-  'hint.harbor_speed': 'Liman yaklaşması: varış bölgesine yavaş gir, yoksa görev sayılmaz.',
+  'hint.harbor_speed': 'Liman yaklaşması: geçitler dar, yavaşla; gerekirse makineyi ASTERN tarafına alıp dur.',
 } as const;
 
 export type I18nKey = keyof typeof tr;
@@ -255,7 +257,7 @@ const en: Record<I18nKey, string> = {
   'app.levels': 'Levels',
   'app.devmode': 'Developer mode: keyboard on (← → turn the wheel, ↑ ↓ engine), all levels open',
   'brief.goal.reach_zone': 'Reach the marked arrival zone.',
-  'brief.goal.dock': 'Dock at the pier: enter the zone slowly and on the right heading.',
+  'brief.goal.dock': 'Dock at the pier: enter the marked circle in the direction of the arrow.',
   'hud.dist': 'Remaining',
   'hud.speed': 'Speed',
   'hud.port': 'PORT',
@@ -308,6 +310,7 @@ const en: Record<I18nKey, string> = {
   'scoreinfo.fuel': 'fuel {used}%',
   'scoreinfo.colreg': '{n} encounters · {ok} by the rules · {bad} violations',
   'ev.with.ship': 'ship',
+  'ev.with.wreck': 'stranded boat',
   'ev.colreg': 'COLREG',
   'enc.head_on': 'Head-on (Rule 14)',
   'enc.overtaking': 'Overtaking (Rule 13)',
@@ -384,13 +387,13 @@ const en: Record<I18nKey, string> = {
   'hint.stopping_distance': 'A boat does not stop at once. From full ahead to stop: about 40 m.',
   'hint.current': 'An easterly current pushes you sideways. Approach the breakwater mouth from the west.',
   'hint.harbor_entrance': 'Enter the harbour with the red buoy on your left and the green on your right.',
-  'hint.dock_slow': 'Dock at DEAD SLOW with your bow pointing north.',
+  'hint.dock_slow': 'Docking: just enter the marked circle in the direction of the arrow. A slow entry earns more points.',
   'hint.fishing_boat': 'The fishing boat is heavier: slow to speed up and slow to stop. Draft 1.8 m — mind the shoals.',
   'hint.rain': 'Rain: visibility drops and the wind picks up. Follow your way on the mini map.',
   'hint.fog': 'Fog! Visibility 350 m. Slow down and keep off the shore.',
   'hint.ferry_inertia': 'The ferry is 70 m long and very heavy: stopping from full takes 300 m. The rudder is slow — decide early.',
   'hint.shoal_draft': 'The shoal in the channel is 2.2 m; the ferry draws 3.4 m. Pass on the east side.',
-  'hint.ferry_slowdown': 'Start slowing before the breakwater: dock at DEAD SLOW facing north.',
+  'hint.ferry_slowdown': 'Slow down before the breakwater: the ferry turns late. Enter the circle along the arrow (facing north).',
   'menu.name_title': 'Captain, what is your name?',
   'menu.name_sub': 'Your name will appear on the leaderboard. You can change it later in settings.',
   'menu.name_placeholder': 'Captain name',
@@ -475,6 +478,7 @@ const en: Record<I18nKey, string> = {
   'rate.later': 'Not now',
   'rate.thanks': 'Thank you, captain!',
   'rate.thanks_web': 'Thank you! We\'ll look forward to your rating once we are in the stores.',
+  'hint.wreck': 'A stranded boat! She has broken down and is not moving; hit her and your ship is damaged. Give orange-marked boats a wide berth.',
   'hint.cardinal': 'Cardinal buoys show which side of a danger to pass: pass east of an “east” buoy.',
   'hint.multi_traffic': 'Several ships around. The assistant shows the nearest danger; deal with each encounter in turn.',
   'hint.night_lights': 'Night: recognise ships by their lights. Red is port, green starboard; seeing both means she is heading for you.',
@@ -482,7 +486,7 @@ const en: Record<I18nKey, string> = {
   'hint.rough_weather': 'Rough sea and strong wind: the ship drifts and steering gets harder. Correct your course early.',
   'hint.expert': 'Expert mission: long route, heavy traffic. Adjust your speed and apply the rules in every encounter.',
   'hint.restricted_visibility': 'Fog: low visibility. Proceed at a safe speed; do not turn to port for a ship you cannot see (Rule 19).',
-  'hint.harbor_speed': 'Harbour approach: enter the arrival zone slowly or it will not count.',
+  'hint.harbor_speed': 'Harbour approach: the passages are tight — slow down, and go ASTERN to stop if needed.',
 };
 
 const dicts: Record<Lang, Record<string, string>> = { tr, en };

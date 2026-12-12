@@ -1,5 +1,5 @@
 import { distToPolygonEdge, pointInPolygon } from '../core/math';
-import type { Buoy, MapArea, MapConfig, Vec2 } from '../data/types';
+import type { Buoy, MapArea, MapConfig, MapProp, Vec2 } from '../data/types';
 
 /** Şamandıra çarpışma yarıçapı (m). */
 export const BUOY_RADIUS = 1.2;
@@ -15,7 +15,28 @@ interface IndexedArea extends MapArea {
   bounds: Bounds;
 }
 
-export type HardHit = { kind: 'pier' | 'rock' | 'land' | 'buoy' | 'edge' };
+export type HardHit = { kind: 'pier' | 'rock' | 'land' | 'buoy' | 'edge' | 'wreck' };
+
+/** Yolda kalmış tekne ölçüleri (m): boy, en. */
+export const WRECK_DIM = { motorboat: [8, 2.8], fishing: [14, 4.6] } as const;
+export const LIGHTHOUSE_ISLET_R = 7;
+
+/** Harita nesnelerini sert engel alanlarına çevirir (deterministik). */
+export function propAreas(props: MapProp[] | undefined): MapArea[] {
+  const out: MapArea[] = [];
+  for (const p of props ?? []) {
+    if (p.type === 'lighthouse') {
+      out.push({ kind: 'rock', points: Array.from({ length: 10 }, (_, i) => { const a = (i / 10) * Math.PI * 2; const r = LIGHTHOUSE_ISLET_R * (i % 2 ? 0.86 : 1); return [p.x + Math.cos(a) * r, p.y + Math.sin(a) * r] as [number, number]; }) });
+    } else {
+      const [L, B] = WRECK_DIM[p.shipId ?? 'fishing'];
+      const h = ((p.headingDeg ?? 0) * Math.PI) / 180;
+      const f = { x: Math.sin(h), y: -Math.cos(h) }, r = { x: -f.y, y: f.x };
+      const loc: [number, number][] = [[0, L / 2], [B / 2, L / 4], [B / 2, -L / 2], [-B / 2, -L / 2], [-B / 2, L / 4]];
+      out.push({ kind: 'wreck', points: loc.map(([s, a]) => [p.x + r.x * s + f.x * a, p.y + r.y * s + f.y * a] as [number, number]) });
+    }
+  }
+  return out;
+}
 
 function boundsOf(pts: [number, number][]): Bounds {
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -41,7 +62,7 @@ export class WorldMap {
 
   constructor(config: MapConfig) {
     this.config = config;
-    this.areas = config.areas.map((a) => ({ ...a, bounds: boundsOf(a.points) }));
+    this.areas = [...config.areas, ...propAreas(config.props)].map((a) => ({ ...a, bounds: boundsOf(a.points) }));
     this.buoys = config.buoys;
   }
 
@@ -70,6 +91,7 @@ export class WorldMap {
         }
         continue;
       }
+      if (a.kind === 'wreck') continue; // yüzen tekne derinliği değiştirmez, yalnızca sert engel
       const sheer = a.kind !== 'land'; // iskele ve kaya: dik kenar, yanı derin → sert çarpışma
       if (!nearBounds(a.bounds, x, y, sheer ? 0 : reach)) continue;
       if (pointInPolygon(x, y, a.points)) return 0;

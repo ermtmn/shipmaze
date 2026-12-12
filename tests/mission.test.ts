@@ -140,17 +140,29 @@ describe('Süre ve hedef koşulları', () => {
     expect(m.failReason).toBe('timeout');
   });
 
-  it('yanaşmada hızlı giriş kabul edilmez, ipucu verilir', () => {
+  it('yanaşmada daireye ok yönünde girmek yeterli — hızlı giriş de kabul (D-11)', () => {
     const lv: LevelConfig = {
       ...structuredClone(lv1),
       spawn: { x: 80, y: 60, headingDeg: 0, engineOrder: 'stop' },
       goal: { type: 'dock', zone: { x: 80, y: 30, radius: 12 }, headingDeg: 0, headingToleranceDeg: 30, maxSpeedOnArrival: 1 },
     };
     const m = new Mission(lv, boat, new WorldMap(covemap));
+    for (let i = 0; i < 60 * 6 && m.status === 'running'; i++) m.step({ order: 'full', rudderTargetDeg: 0 }, FIXED_DT);
+    expect(m.status).toBe('success');
+    expect(m.goalHint()).toBeNull();
+  });
+
+  it('yanaşmada ters yönde girilirse kabul edilmez, yön ipucu verilir', () => {
+    const lv: LevelConfig = {
+      ...structuredClone(lv1),
+      spawn: { x: 80, y: 20, headingDeg: 180, engineOrder: 'stop' },
+      goal: { type: 'dock', zone: { x: 80, y: 30, radius: 12 }, headingDeg: 0, headingToleranceDeg: 30, maxSpeedOnArrival: 1 },
+    };
+    const m = new Mission(lv, boat, new WorldMap(covemap));
     let sawHint = false;
-    for (let i = 0; i < 60 * 6 && m.status === 'running'; i++) {
-      m.step({ order: 'full', rudderTargetDeg: 0 }, FIXED_DT);
-      if (m.goalHint() === 'too_fast') sawHint = true;
+    for (let i = 0; i < 60 * 3 && m.status === 'running'; i++) {
+      m.step({ order: 'slow', rudderTargetDeg: 0 }, FIXED_DT);
+      if (m.goalHint() === 'wrong_heading') sawHint = true;
     }
     expect(sawHint).toBe(true);
     expect(m.events.some((e) => e.type === 'goal_reached')).toBe(false);

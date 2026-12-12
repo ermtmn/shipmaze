@@ -315,7 +315,8 @@ export class Mission {
     // --- Hedef ---
     const g = this.level.goal;
     if (dist(s.pos, g.zone) <= g.zone.radius) {
-      const slowEnough = g.maxSpeedOnArrival === undefined || Math.abs(s.u) <= g.maxSpeedOnArrival;
+      // D-11: yanaşmada (dock) daireye ok yönünde girmek yeterli; hız şartı yok (varış hızı yalnızca puanı etkiler)
+      const slowEnough = g.type === 'dock' || g.maxSpeedOnArrival === undefined || Math.abs(s.u) <= g.maxSpeedOnArrival;
       const headingErr = g.type === 'dock' ? Math.abs(angleDiff(g.headingDeg, s.headingDeg)) : 0;
       const headingOk = g.type !== 'dock' || headingErr <= g.headingToleranceDeg;
       if (slowEnough && headingOk) {
@@ -337,7 +338,7 @@ export class Mission {
   goalHint(): 'too_fast' | 'wrong_heading' | null {
     const g = this.level.goal;
     if (this.status !== 'running' || dist(this.state.pos, g.zone) > g.zone.radius) return null;
-    if (g.maxSpeedOnArrival !== undefined && Math.abs(this.state.u) > g.maxSpeedOnArrival) return 'too_fast';
+    if (g.type !== 'dock' && g.maxSpeedOnArrival !== undefined && Math.abs(this.state.u) > g.maxSpeedOnArrival) return 'too_fast';
     if (g.type === 'dock' && Math.abs(angleDiff(g.headingDeg, this.state.headingDeg)) > g.headingToleranceDeg) return 'wrong_heading';
     return null;
   }

@@ -153,7 +153,22 @@ export interface LevelConfig {
 
 export type TimeOfDay = 'day' | 'dusk' | 'night';
 
-export type MapAreaKind = 'land' | 'pier' | 'rock' | 'shoal';
+export type MapAreaKind = 'land' | 'pier' | 'rock' | 'shoal' | 'wreck';
+
+/**
+ * Harita nesneleri (D-12): yolda kalmış (sürüklenmiyor, demirli/arızalı) tekne ve kaya adacık üstünde deniz feneri.
+ * WorldMap bunları sert engel alanına çevirir: tekne → 'wreck' (derinliği değiştirmez), fener → küçük 'rock' adacık.
+ */
+export type MapPropType = 'wreck' | 'lighthouse';
+export interface MapProp {
+  type: MapPropType;
+  x: number;
+  y: number;
+  /** Teknenin baş yönü (°). */
+  headingDeg?: number;
+  /** Yolda kalmış teknenin modeli. */
+  shipId?: 'motorboat' | 'fishing';
+}
 
 /**
  * Harita alanı (metre cinsinden poligon).
@@ -188,6 +203,8 @@ export interface MapConfig {
   shoreSlope: number;
   areas: MapArea[];
   buoys: Buoy[];
+  /** Yolda kalmış tekneler ve deniz fenerleri (isteğe bağlı). */
+  props?: MapProp[];
 }
 
 export type AssistantMode = 'off' | 'basic' | 'full';

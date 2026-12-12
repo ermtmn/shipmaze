@@ -156,6 +156,44 @@
           }
         }
       }
+    },
+    "props": {
+      "type": "array",
+      "maxItems": 40,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "x",
+          "y"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "wreck",
+              "lighthouse"
+            ]
+          },
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          },
+          "headingDeg": {
+            "type": "number",
+            "minimum": 0,
+            "exclusiveMaximum": 360
+          },
+          "shipId": {
+            "enum": [
+              "motorboat",
+              "fishing"
+            ]
+          }
+        }
+      }
     }
   }
 }

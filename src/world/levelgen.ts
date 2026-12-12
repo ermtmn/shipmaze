@@ -1,4 +1,4 @@
-import type { Buoy, LevelConfig, MapArea, MapConfig, ShipConfig, ShipId, TimeOfDay, TrafficShip, WeatherKeyframe, WeatherType, WaveState } from '../data/types';
+import type { Buoy, LevelConfig, MapArea, MapConfig, MapProp, ShipConfig, ShipId, TimeOfDay, TrafficShip, WeatherKeyframe, WeatherType, WaveState } from '../data/types';
 import { checkReachability } from './reachability';
 import { WorldMap } from './map';
 
@@ -216,6 +216,27 @@ function attempt(n: number, sub: number, ship: ShipConfig, catalog: Record<strin
       areas.push({ kind: 'shoal', depth: Math.max(0.6, Math.round(ship.draft * 0.5 * 10) / 10), points: octagon(cx(y) + side * k * 0.78, y, rad, r) });
     }
   }
+  // yolda kalmış tekneler ve deniz feneri (D-12): ilk üretilen bölümden itibaren, zorlukla artar.
+  // Engeller arasındaki boşluklara yerleşir; tekne kanal boyunca yatar (şeritleri kesmez).
+  const props: MapProp[] = [];
+  const nWreck = Math.min(5, 1 + Math.floor(diff * 3.5 + r() * 1.2));
+  for (let i = 0; i < nWreck; i++) {
+    const y = goalY + L + 60 + (span * (i + 1)) / (nWreck + 1) + (r() - 0.5) * 24;
+    if (inGap(y) || gaps.some((q) => Math.abs(y - q.y) < q.g)) continue;
+    const side = (i + n) % 2 ? 1 : -1;
+    const k = hw(y);
+    const big = k > 44;
+    const along = (Math.atan2(cx(y - 10) - cx(y + 10), -20) * 180) / Math.PI;
+    props.push({ type: 'wreck', x: Math.round(cx(y) + side * k * 0.5), y: Math.round(y), headingDeg: Math.round((along + (r() < 0.5 ? 0 : 180) + (r() - 0.5) * 30 + 720) % 360) % 360, shipId: big ? 'fishing' : 'motorboat' });
+    // ayrık tehlike şamandırası: teknenin kanal tarafında, biraz ilerisinde
+    if (n >= 15 && r() < 0.5) buoys.push({ x: Math.round(cx(y) + side * k * 0.36), y: Math.round(y - (big ? 14 : 9)), type: 'isolated_danger' });
+  }
+  // fener: liman/koy girişinde kıyıya yakın kaya adacık üstünde
+  {
+    const y = goalY + L * 0.6 + 50;
+    if (!inGap(y)) props.push({ type: 'lighthouse', x: Math.round(cx(y) + ((n % 2) ? 1 : -1) * hw(y) * 0.8), y: Math.round(y) });
+  }
+
   // kanal ağzı şamandıraları (kuzeye seyirde iskele kırmızı solda, sancak yeşil sağda)
   for (const y of [goalY + L + 30, (goalY + spawnY) / 2 + (r() - 0.5) * 60]) {
     if (inGap(y)) continue;
@@ -300,7 +321,7 @@ function attempt(n: number, sub: number, ship: ShipConfig, catalog: Record<strin
     mapId: `map_career_${String(n).padStart(3, '0')}`,
     shipIds: [ship.id],
     spawn: { x: Math.round(cx(spawnY)), y: Math.round(spawnY), headingDeg: 0, engineOrder: 'stop' },
-    goal: { type: 'reach_zone', zone: { x: Math.round(cx(goalY)), y: Math.round(goalY), radius: Math.round(Math.max(24, B * 2.2, L * 0.6)) }, ...(harbor ? { maxSpeedOnArrival: Math.round(ship.movement.maxSpeed * 0.42 * 10) / 10 } : {}) },
+    goal: { type: 'reach_zone', zone: { x: Math.round(cx(goalY)), y: Math.round(goalY), radius: Math.round(Math.max(24, B * 2.2, L * 0.6)) } },
     weatherTimeline: weather,
     currents,
     trafficScenario: traffic.length ? scen : null,
@@ -310,7 +331,7 @@ function attempt(n: number, sub: number, ship: ShipConfig, catalog: Record<strin
     scoringProfile: { includesColreg: traffic.length > 0 },
     tutorialHints: hintsFor(n, fog, tod, harbor),
   };
-  const map: MapConfig = { id: level.mapId, name: { tr: level.title.tr, en: level.title.en }, size: { w: W, h: Math.round(H) }, waterDepth, shoreSlope, areas, buoys };
+  const map: MapConfig = { id: level.mapId, name: { tr: level.title.tr, en: level.title.en }, size: { w: W, h: Math.round(H) }, waterDepth, shoreSlope, areas, buoys, props };
   return { level, map };
 }
 

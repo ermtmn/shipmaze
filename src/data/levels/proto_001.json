@@ -59,6 +59,10 @@
       "textKey": "hint.first_boat"
     },
     {
+      "atSec": 28,
+      "textKey": "hint.wreck"
+    },
+    {
       "atSec": 36,
       "textKey": "hint.avoid_rock"
     },

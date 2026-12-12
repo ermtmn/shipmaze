@@ -34,7 +34,9 @@ areas.append({"kind": "shoal", "depth": 0.6, "points": octa(cx(255) - hw(255) * 
 for y in (70,):
     buoys.append({"x": round(cx(y) - hw(y) * 0.6), "y": y, "type": "port"})
     buoys.append({"x": round(cx(y) + hw(y) * 0.6), "y": y, "type": "starboard"})
-m = {"id": "map_cove_exit", "name": {"tr": "Kayalık Koy", "en": "Rocky Cove"}, "size": {"w": W, "h": H}, "waterDepth": 6, "shoreSlope": 0.4, "areas": areas, "buoys": buoys}
+import os
+old_props = json.load(open("src/data/maps/map_cove_exit.json")).get("props", []) if os.path.exists("src/data/maps/map_cove_exit.json") else []
+m = {"id": "map_cove_exit", "name": {"tr": "Kayalık Koy", "en": "Rocky Cove"}, "size": {"w": W, "h": H}, "waterDepth": 6, "shoreSlope": 0.4, "areas": areas, "buoys": buoys, "props": old_props}
 json.dump(m, open("src/data/maps/map_cove_exit.json", "w"), ensure_ascii=False, indent=2)
 
 lv = json.load(open("src/data/levels/proto_001.json"))
@@ -51,6 +53,7 @@ lv["tutorialHints"] = [
     {"atSec": 0, "textKey": "hint.engine_lever"},
     {"atSec": 7, "textKey": "hint.helm"},
     {"atSec": 20, "textKey": "hint.first_boat"},
+    {"atSec": 28, "textKey": "hint.wreck"},
     {"atSec": 36, "textKey": "hint.avoid_rock"},
     {"atSec": 60, "textKey": "hint.astern"},
 ]
