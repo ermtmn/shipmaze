@@ -54,6 +54,7 @@ Durum: ✅ tamamlandı (test geçti) · 🟡 kısmen · ⬜ başlamadı.
 | REQ-048 | Makine telgrafında geri yol (ASTERN 4 kademe): ileriden tornistan hızlı durdurur, geri yolda dümen ters ve zayıf | §5 ("ileride geri yol"), D-09 | P0 | 4 | astern.test.ts | ✅ |
 | REQ-049 | Ana menüden geri bildirim: e-posta uygulaması support@azaleasan.com adresine hazır konu + teknik bilgiyle açılır | D-10 | P1 | 5 | feedback.test.ts + cihaz D22 | ✅ (sunucu gerekmez; adres kopyalanabilir) |
 | REQ-050 | Tek seferlik puanlama isteği: ilk bölüm bitince; mağazanın kendi penceresi; ödül yok | D-10, mağaza kuralları | P1 | 5 | save.test.ts + cihaz D23 | ✅ ("Pek değil" geri bildirime yönlendirir) |
+| REQ-054 | Harita sınırı 3D'de sarı şamandıra sırası, mini haritada sarı kesik çizgiyle görünür | D-15 | P1 | 5 | görsel (cihaz testi D27) | ✅ |
 | REQ-053 | Gemi hiçbir engel/sınırda kalıcı olarak sıkışmaz: yumuşak harita sınırı + römorkör kurtarması | D-14 | P0 | 5 | mission.test.ts (D-14) | ✅ |
 | REQ-051 | Engel çeşitliliği: yolda kalmış tekne, deniz feneri adacığı, ayrık tehlike şamandırası; bölüm 1'den kademeli | D-12 | P0 | 5 | career/content/mission testleri | ✅ |
 | REQ-052 | Yanaşma: daireye ok yönünde girmek yeterli, hız şartı yok | D-11 | P0 | 5 | mission.test.ts | ✅ |

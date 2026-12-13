@@ -135,6 +135,8 @@ export class Scene3D {
   private pose = { heave: 0, pitch: 0, roll: 0 };
   private shipModel: THREE.Group;
   private buoyGroups: THREE.Group[] = [];
+  /** Harita sınırını gösteren sarı özel işaret şamandıraları (D-15): konumlar + her parça için yerel matris. */
+  private edgeBuoys: { pts: { x: number; z: number }[]; parts: { mesh: THREE.InstancedMesh; local: THREE.Matrix4 }[]; mat: THREE.MeshStandardMaterial } | null = null;
   private goal: THREE.Group;
   private wake: THREE.InstancedMesh;
   private wakeData: { x: number; z: number; vx: number; vz: number; age: number; s: number; k: number; life: number; grow: number; fade: number }[] = [];
@@ -184,6 +186,7 @@ export class Scene3D {
     this.buildProps();
     this.buildTrees();
     for (const b of o.map.buoys) this.buildBuoy(b);
+    this.buildEdgeBuoys();
     this.goal = this.buildGoal();
     this.shipModel = buildShipModel(o.ship);
     this.scene.add(this.shipModel);
@@ -526,6 +529,42 @@ export class Scene3D {
     this.buoyGroups.push(g);
   }
 
+  /**
+   * Harita sınırı boyunca, kenardan 6 m içeride her ~42 m'de bir sarı "X" tepelikli özel işaret
+   * şamandırası (IALA özel işaret). Karada/iskelede olanlar atlanır. Tek InstancedMesh grubu.
+   */
+  private buildEdgeBuoys(): void {
+    const w = this.o.world, W = w.width, H = w.height, IN = 6, STEP = 42;
+    const pts: { x: number; z: number }[] = [];
+    const add = (x: number, z: number) => {
+      if (w.depthAt(x, z) < 1.5) return;
+      const hit = w.hardHit(x, z);
+      if (hit && hit.kind !== 'edge') return;
+      pts.push({ x, z });
+    };
+    const nx = Math.max(1, Math.round((W - 2 * IN) / STEP)), nz = Math.max(1, Math.round((H - 2 * IN) / STEP));
+    for (let i = 0; i <= nx; i++) { const x = IN + ((W - 2 * IN) * i) / nx; add(x, IN); add(x, H - IN); }
+    for (let j = 1; j < nz; j++) { const z = IN + ((H - 2 * IN) * j) / nz; add(IN, z); add(W - IN, z); }
+    if (pts.length === 0) return;
+    const yellow = new THREE.MeshStandardMaterial({ color: '#ffcc00', roughness: 0.45, emissive: '#5a4300', emissiveIntensity: 0.5 });
+    const dark = new THREE.MeshStandardMaterial({ color: '#2b2b2b', roughness: 0.6 });
+    const M = (x: number, y: number, z: number, rz = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, rz)), new THREE.Vector3(1, 1, 1));
+    const defs: [THREE.BufferGeometry, THREE.Material, THREE.Matrix4][] = [
+      [new THREE.CylinderGeometry(0.85, 1.05, 2, 10), yellow, M(0, 0.6, 0)],
+      [new THREE.CylinderGeometry(0.07, 0.07, 1.4, 5), dark, M(0, 2.2, 0)],
+      [new THREE.BoxGeometry(1.1, 0.22, 0.22), yellow, M(0, 3.0, 0, Math.PI / 4)],
+      [new THREE.BoxGeometry(1.1, 0.22, 0.22), yellow, M(0, 3.0, 0, -Math.PI / 4)],
+    ];
+    const parts = defs.map(([geo, mat, local]) => {
+      const mesh = new THREE.InstancedMesh(geo, mat, pts.length);
+      mesh.castShadow = true;
+      mesh.frustumCulled = false;
+      this.scene.add(mesh);
+      return { mesh, local };
+    });
+    this.edgeBuoys = { pts, parts, mat: yellow };
+  }
+
   private buildGoal(): THREE.Group {
     const z = this.o.level.goal.zone;
     const g = new THREE.Group();
@@ -710,6 +749,19 @@ export class Scene3D {
       const sc = Math.min(4, Math.max(1.3, this.rig.distance / 110));
       g.scale.setScalar(sc);
     });
+    if (this.edgeBuoys) {
+      const sc = Math.min(4, Math.max(1.3, this.rig.distance / 110));
+      const base = new THREE.Matrix4(), out = new THREE.Matrix4();
+      const scl = new THREE.Vector3(sc, sc, sc), q = new THREE.Quaternion();
+      this.edgeBuoys.pts.forEach((p, i) => {
+        const h = waveHeight(field, p.x, p.z, m.time);
+        base.compose(new THREE.Vector3(p.x, h * 0.8, p.z), q, scl);
+        for (const part of this.edgeBuoys!.parts) part.mesh.setMatrixAt(i, out.multiplyMatrices(base, part.local));
+      });
+      for (const part of this.edgeBuoys.parts) part.mesh.instanceMatrix.needsUpdate = true;
+      // gece kendinden aydınlık (fosforlu sarı) görünsün — her şamandıraya ayrı ışık koymadan
+      this.edgeBuoys.mat.emissiveIntensity = 0.5 + this.night * 2.2;
+    }
     const pulse = 0.5 + 0.5 * Math.sin(this.time * 3);
     (this.goal.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>).material.opacity = 0.55 + 0.4 * pulse;
 

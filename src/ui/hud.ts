@@ -137,6 +137,12 @@ export class Hud {
         g.fill();
       }
     }
+    // Harita sınırı: sarı kesik çizgi (3D'deki sarı sınır şamandıraları, D-15)
+    g.strokeStyle = '#ffcc00';
+    g.lineWidth = 1.6 / this.miniScale;
+    g.setLineDash([5 / this.miniScale, 4 / this.miniScale]);
+    g.strokeRect(0, 0, cfg.size.w, cfg.size.h);
+    g.setLineDash([]);
     g.restore();
     this.miniBase = g.getImageData(0, 0, n, n);
   }

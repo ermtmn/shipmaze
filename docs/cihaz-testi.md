@@ -30,6 +30,7 @@ Sonuçları her madde için ✅ / ❌ ve kısa not olarak buraya işle.
 | D21 | Günlük Görev | Menüde 📅 Günlük Görev; ertesi gün tekrar | Aynı gün hep aynı görev; ertesi gün yenisi | | |
 | D22 | Geri bildirim | Menüde ✉️ → Hata bildir | E-posta uygulaması support@azaleasan.com, konu ve teknik bilgiyle açılır | | |
 | D23 | Puanlama isteği | Yeni kurulumda Bölüm 1'i bitir | Bir kez "beğendin mi?" penceresi; Evet → App Store / Play puanlama penceresi; tekrar çıkmaz | | |
+| D27 | Sınır şamandıraları | Bölüm 5, adanın doğusu | Haritanın kenarında sarı X tepelikli şamandıra sırası; mini haritada sarı kesik çizgi; gece sarı şamandıralar seçilebilir | | |
 | D26 | Sıkışma | Bölüm 5, adanın doğusundan haritanın sağ kenarına git | "Harita sınırı" uyarısı çıkar; gemi kenara dayansa da kenar boyunca ilerler; kenara burnunu dayayıp 8 s kalırsan römorkör seni geri çeker, makine STOP'a gelir | | |
 | D24 | Yeni engeller | Bölüm 1 | Kayalar, sığlıklar, iki yolda kalmış tekne, koy ağzında fener; tekneye çarpınca hasar | | |
 | D25 | Yanaşma | Bölüm 3 (Limana Yanaşma) | Daireye ok yönünde girince (hızlı da olsa) görev tamamlanır; ters yönde girince "yanlış yön" uyarısı | | |
