@@ -302,6 +302,23 @@ function careerMapSVG(cur: number): string {
   </svg>`;
 }
 
+/** Sonsuz Deniz ve Günlük Görev ne işe yarar (D-24). */
+function modesInfo() {
+  const modal = document.createElement('div');
+  modal.className = 'rate-modal';
+  modal.innerHTML = `<div class="rate-card modes-card">
+      <h3>${t('modes.title')}</h3>
+      <p><b>🌊 ${t('menu.endless')}</b><br>${t('modes.endless')}</p>
+      <p><b>📅 ${t('menu.daily')}</b><br>${t('modes.daily')}</p>
+      <p class="muted small">${t('modes.career')}</p>
+      <button class="btn primary" data-x="ok">${t('modes.ok')}</button>
+    </div>`;
+  overlay.appendChild(modal);
+  const close = () => modal.remove();
+  modal.querySelector('[data-x="ok"]')!.addEventListener('click', close);
+  modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
+}
+
 function homeScreen() {
   endSession();
   if (!save.playerName) return nameScreen(homeScreen);
@@ -319,11 +336,16 @@ function homeScreen() {
         <div class="captain-chip"><span class="cap-hat">⚓</span><span><b>${esc(t('menu.captain', { name: save.playerName }))}</b><small>★ ${t('menu.stars_total', { n: starsTotal })}</small></span></div>
         <div class="menu-top-r">${langToggle()}<button class="icon-btn" data-act="feedback" aria-label="${t('fb.title')}">✉️</button><button class="icon-btn" data-act="music" aria-label="${t('menu.music')}" aria-pressed="${musicOn}">${musicOn ? '🔊' : '🔇'}</button></div>
       </header>
-      ${logoSVG('logo logo-menu')}
-      <div class="menu-progress"><b>${t('menu.progress', { n: cur, total: CAREER_COUNT })}</b><span>${esc(allDone ? t('menu.all_done') : t('menu.next', { title: loc(curMeta.title) }))} · ${esc(loc(shipById(curMeta.shipId).displayName))}</span></div>
-      <div class="mode-row">
-        <button class="mode-chip" data-act="endless"><span>🌊</span><b>${t('menu.endless')}</b><small>${t('menu.endless_best', { n: save.endless.bestStreak })}</small></button>
-        <button class="mode-chip" data-act="daily"><span>📅</span><b>${t('menu.daily')}</b><small>${save.daily.date === todayStr() ? `${stars(save.daily.stars)} ${save.daily.best}` : t('menu.daily_new')}</small></button>
+      <div class="menu-head">
+        <div class="menu-brand">
+          ${logoSVG('logo logo-menu')}
+          <div class="menu-progress"><b>${t('menu.progress', { n: cur, total: CAREER_COUNT })}</b><span>${esc(allDone ? t('menu.all_done') : t('menu.next', { title: loc(curMeta.title) }))} · ${esc(loc(shipById(curMeta.shipId).displayName))}</span></div>
+        </div>
+        <div class="mode-col">
+          <button class="mode-chip" data-act="endless"><span>🌊</span><b>${t('menu.endless')}</b><i>${t('menu.endless_desc')}</i><small>${t('menu.endless_best', { n: save.endless.bestStreak })}</small></button>
+          <button class="mode-chip" data-act="daily"><span>📅</span><b>${t('menu.daily')}</b><i>${t('menu.daily_desc')}</i><small>${save.daily.date === todayStr() ? `${stars(save.daily.stars)} ${save.daily.best}` : t('menu.daily_new')}</small></button>
+          <button class="mode-info" data-act="modes-info" aria-label="${t('modes.title')}">ⓘ ${t('modes.what')}</button>
+        </div>
       </div>
       ${errors}${recovered}
       <div class="map-scroll"><div class="map-stack">${careerMapSVG(cur)}</div></div>
@@ -333,7 +355,7 @@ function homeScreen() {
         <button class="tab tab-play" data-act="play" aria-label="${t('menu.play')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg><span class="tab-play-lbl">${t('menu.play')}</span></button>
         <button class="tab" data-act="settings" aria-label="${t('menu.settings')}" title="${t('menu.settings')}"><span class="tab-ic">⚙️</span></button>
       </nav>
-      <p class="menu-foot">v${GAME_VERSION}</p>
+      <p class="menu-foot">@azaleasan · v${GAME_VERSION}</p>
     </div>`,
     'menu',
   );
@@ -367,6 +389,7 @@ function homeScreen() {
   });
   on('play', () => playLevel(cur));
   on('endless', () => { audio.unlock(); startEndless(1, 0); });
+  on('modes-info', modesInfo);
   on('daily', () => { audio.unlock(); startDaily(); });
   on('settings', () => settingsScreen(homeScreen));
   on('hangar', () => hangarScreen());

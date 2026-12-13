@@ -845,6 +845,8 @@ export class Scene3D {
       sm.traverse((o) => { if (o.userData.glow) o.visible = !cockpit; });
       const shell = sm.userData.shell as THREE.Object3D | undefined;
       if (shell) shell.visible = cockpit;
+      const cap = sm.userData.captain as THREE.Object3D | undefined;
+      if (cap) cap.visible = !cockpit;
     }
     if (cockpit && helm) {
       // Göz: dümen başı; geminin baş-kıç/yalpa hareketiyle birlikte sallanır

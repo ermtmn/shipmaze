@@ -58,6 +58,8 @@ Durum: ✅ tamamlandı (test geçti) · 🟡 kısmen · ⬜ başlamadı.
 | REQ-056 | Trafikte tanker, yük, konteyner, feribot, balıkçı, yelkenli; her üretilen bölümde geçitten geçen gemi; Kural 18 | D-17 | P0 | 5 | colreg.test.ts (Kural 18), career.test.ts | ✅ |
 | REQ-057 | Hangar adı Filo/Fleet; yalnız oyuncu tekneleri | D-18 | P1 | 5 | görsel | ✅ |
 | REQ-058 | Kokpit (iç) kamera: dümen simidi ve ön konsol görünür | D-19 | P1 | 5 | görsel (cihaz testi D29) | ✅ |
+| REQ-061 | Mesajlar dış görünümde de üstte; zoom ipucu; dümende kaptan | D-23 | P1 | 5 | görsel (cihaz testi D32) | ✅ |
+| REQ-062 | Menü: logo solda, modlar sağda + açıklama; keskin harita; @azaleasan sürüm etiketi | D-24 | P1 | 5 | görsel (cihaz testi D28) | ✅ |
 | REQ-060 | Kokpitte tam ekran iç görünüm; mesajlar üstte | D-21 | P1 | 5 | görsel (cihaz testi D29) | ✅ |
 | REQ-059 | Ana menü: büyük harita, küçük logo, ikonlu alt bar, vurgulu Oyna; keskin harita zemini | D-20 | P1 | 5 | görsel (cihaz testi D28) | ✅ |
 | REQ-054 | Harita sınırı 3D'de sarı şamandıra sırası, mini haritada sarı kesik çizgiyle görünür | D-15 | P1 | 5 | görsel (cihaz testi D27) | ✅ |

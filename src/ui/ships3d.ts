@@ -515,6 +515,11 @@ function helmConsole(g: THREE.Group, x: number, y: number, z: number, body = '#e
   g.userData.helm = eye;
   g.userData.shell = cockpitShell(eye);
   g.add(g.userData.shell as THREE.Group);
+  // dümendeki kaptan (dış görünümde; kokpitte kamera onun gözüdür) (D-23)
+  const cap = captainFigure();
+  cap.position.set(x - 0.05, y, z + 0.62);
+  g.add(cap);
+  g.userData.captain = cap;
 }
 
 /**
@@ -546,6 +551,34 @@ function cockpitShell(eye: { x: number; y: number; z: number }): THREE.Group {
   sh.visible = false;
   sh.userData.cockpitOnly = true;
   return sh;
+}
+
+/** Basit kaptan figürü: lacivert kazak, beyaz kaptan şapkası, ayakta; ~1,75 m. Burun −z yönünde. */
+function captainFigure(): THREE.Group {
+  const f = new THREE.Group();
+  const navy = mat('#1d2f4f', { roughness: 0.8 }), pants = mat('#2b2f36', { roughness: 0.85 }), skin = mat('#d9a27c', { roughness: 0.7 }), white = mat('#f4f4f2', { roughness: 0.5 });
+  for (const sx of [-1, 1]) {
+    const leg = cyl(0.075, 0.85, pants, sx * 0.1, 0.425, 0, 8);
+    f.add(leg);
+    const arm = cyl(0.055, 0.6, navy, sx * 0.25, 1.12, -0.12, 8);
+    arm.rotation.x = 0.75; // eller dümende
+    f.add(arm);
+    f.add(new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), skin).translateX(sx * 0.22).translateY(0.92).translateZ(-0.34));
+  }
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.19, 0.4, 4, 10), navy);
+  torso.position.set(0, 1.13, 0);
+  torso.scale.z = 0.7;
+  f.add(torso);
+  f.add(new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 10), skin).translateY(1.55));
+  const crown = cyl(0.13, 0.09, white, 0, 1.66, 0.01, 14);
+  crown.scale.z = 1.08;
+  f.add(crown);
+  f.add(cyl(0.122, 0.03, mat('#111'), 0, 1.625, 0.01, 14));
+  const visor = box(0.2, 0.02, 0.1, mat('#111'), 0, 1.615, -0.13);
+  visor.rotation.x = 0.25;
+  f.add(visor);
+  f.add(box(0.06, 0.04, 0.01, mat('#d8b45a', { metalness: 0.6, roughness: 0.3 }), 0, 1.67, -0.12)); // şapka arması
+  return f;
 }
 
 /** Ortak hızlı tekne gövdesi (V karina, ayna kıç, yükselen baş). */

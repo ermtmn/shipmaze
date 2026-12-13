@@ -165,54 +165,63 @@ export function careerChartTile(W: number, H: number, path: P[], nodes: P[], ban
   const hit = tileCache.get(ck);
   if (hit) return hit;
   const y0 = tileIndex * TILE_H, y1 = Math.min(H, y0 + TILE_H), th = y1 - y0;
-  // 1) yükseklik + renk (harita biriminde 1 örnek; 1 piksel pay gölgelendirme için)
-  const S = 1;
-  const gw = Math.ceil(W * S), gh = Math.ceil(th * S);
+  // 1) kaba ızgara (harita biriminde 1 örnek, ±1 satır pay): yükseklik, eğim (gölge) ve bitki örtüsü
+  const gw = W + 1, gh = th + 1;
   const hgt = new Float32Array(gw * (gh + 2));
-  for (let j = -1; j <= gh; j++) for (let i = 0; i < gw; i++) hgt[(j + 1) * gw + i] = m.heightAt(i / S, y0 + j / S);
-  const H_ = (i: number, j: number) => hgt[(Math.min(gh, Math.max(-1, j)) + 1) * gw + Math.min(gw - 1, Math.max(0, i))]!;
-  const low = document.createElement('canvas');
-  low.width = gw;
-  low.height = gh;
-  const lc = low.getContext('2d')!;
-  const img = lc.createImageData(gw, gh);
-  for (let j = 0; j < gh; j++) {
-    const yy = y0 + j / S;
+  const vegG = new Float32Array(gw * (gh + 2));
+  for (let j = -1; j <= gh; j++) for (let i = 0; i < gw; i++) {
+    hgt[(j + 1) * gw + i] = m.heightAt(i, y0 + j);
+    vegG[(j + 1) * gw + i] = fbm(i * 0.045 + 30, (y0 + j) * 0.045, 3);
+  }
+  const at = (arr: Float32Array, i: number, j: number) => arr[(Math.min(gh, Math.max(-1, j)) + 1) * gw + Math.min(gw - 1, Math.max(0, i))]!;
+  const shadeG = new Float32Array(gw * (gh + 2));
+  for (let j = -1; j <= gh; j++) for (let i = 0; i < gw; i++) {
+    const hx = at(hgt, i + 1, j) - at(hgt, i - 1, j), hy = at(hgt, i, j + 1) - at(hgt, i, j - 1);
+    shadeG[(j + 1) * gw + i] = 1 + (-hx - hy) * 4.4;
+  }
+  const bil = (arr: Float32Array, u: number, v: number) => {
+    const i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j;
+    const a = at(arr, i, j), b = at(arr, i + 1, j), c = at(arr, i, j + 1), d = at(arr, i + 1, j + 1);
+    return a + (b - a) * fu + (c - a) * fv + (a - b - c + d) * fu * fv;
+  };
+  // 2) renk: her cihaz pikseli için (D-24) — kıyı çizgisi, gölge ve doku büyütülmeden keskin
+  const cv = document.createElement('canvas');
+  cv.width = Math.round(W * k);
+  cv.height = Math.round(th * k);
+  const g = cv.getContext('2d')!;
+  const img = g.createImageData(cv.width, cv.height);
+  const inv = 1 / k;
+  for (let py = 0; py < cv.height; py++) {
+    const v = py * inv, yy = y0 + v;
     const band = bandOf(yy);
-    for (let i = 0; i < gw; i++) {
-      const h = H_(i, j);
-      const hx = (H_(i + 1, j) - H_(i - 1, j)) * 2, hy = (H_(i, j + 1) - H_(i, j - 1)) * 2;
+    for (let px = 0; px < cv.width; px++) {
+      const u = px * inv;
+      // ince ayrıntı: kıyıya kırıntı, ağaçlık alana yaprak dokusu
+      const fine = vnoise(u * 0.55, yy * 0.55) - 0.5;
+      const h = bil(hgt, u, v) + fine * 0.035;
       let c: RGB;
       if (h < 0) {
         c = mix(DEEP, SHALLOW, ss(-0.55, -0.02, h));
         if (band === 'storm') c = mix(c, [70, 92, 104], 0.45);
-        c = mix(c, FOAM, ss(-0.05, 0, h) * 0.85);
-        c = mix(c, [255, 255, 255], (fbm(i * 0.2, yy * 0.06, 2) - 0.5) * 0.1 + 0.02);
+        c = mix(c, FOAM, ss(-0.045, 0, h) * 0.85);
+        c = mix(c, [255, 255, 255], (vnoise(u * 0.2, yy * 0.06) - 0.5) * 0.1 + 0.02);
       } else {
-        const veg = fbm(i * 0.045 + 30, yy * 0.045, 3);
+        const veg = bil(vegG, u, v) + fine * 0.12;
         c = mix(SAND, mix(GRASS, FOREST, ss(0.45, 0.65, veg)), ss(0.02, 0.1, h));
         c = mix(c, ROCK, ss(0.6, 0.95, h));
-        const shade = 1 + (-hx - hy) * 2.2;
+        const shade = bil(shadeG, u, v) * (1 + fine * 0.16);
         c = [c[0] * shade, c[1] * shade, c[2] * shade];
       }
       if (band === 'night') c = [c[0] * 0.38, c[1] * 0.42, c[2] * 0.6];
       else if (band === 'gold') c = mix(c, [255, 196, 110], 0.12);
-      const q = (j * gw + i) * 4;
+      const q = (py * cv.width + px) * 4;
       img.data[q] = c[0];
       img.data[q + 1] = c[1];
       img.data[q + 2] = c[2];
       img.data[q + 3] = 255;
     }
   }
-  lc.putImageData(img, 0, 0);
-  // 2) karo tuvali: cihaz çözünürlüğünde
-  const cv = document.createElement('canvas');
-  cv.width = Math.round(W * k);
-  cv.height = Math.round(th * k);
-  const g = cv.getContext('2d')!;
-  g.imageSmoothingEnabled = true;
-  g.imageSmoothingQuality = 'high';
-  g.drawImage(low, 0, 0, cv.width, cv.height);
+  g.putImageData(img, 0, 0);
   g.setTransform(k, 0, 0, k, 0, -y0 * k);
   const inTile = (y: number, pad: number) => y > y0 - pad && y < y1 + pad;
   // ağaçlar (gölgeli tepeler, oyundaki gibi)

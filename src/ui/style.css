@@ -169,17 +169,18 @@ dl.brief dd { margin: 0; }
   opacity: 0; transform: translateY(-6px); transition: opacity .3s, transform .3s; pointer-events: none;
 }
 .hud .hint.show { opacity: 1; transform: none; }
-.hud .status:not(.calm) ~ .msgs .hint { top: calc(172px + var(--safe-top)); }
-.hud .msgs { display: contents; }
+.hud .msgs { display: flex; flex-direction: column; gap: 6px; position: absolute; left: 10px; right: 104px; top: calc(98px + var(--safe-top)); pointer-events: none; }
+/* Mesajlar her görünümde en üstte, alt alta (D-23) */
+.hud .msgs > div { position: static; transform: none; left: auto; right: auto; bottom: auto; top: auto; width: auto; max-width: none; text-align: left; }
+.hud .msgs .hint:not(.show) { display: none; }
+.hud .status { left: auto; right: 8px; top: calc(300px + var(--safe-top)); max-width: 108px; }
 /* Kokpit (D-21): tam ekran — başlık gizli, şerit üst satırda, mesajlar en üstte üst üste */
 .hud.cockpit .mission { display: none; }
 .hud.cockpit .tape { grid-column: 2; align-self: center; }
 .hud.cockpit .mini { width: 96px; height: 96px; top: calc(58px + var(--safe-top)); }
 .hud.cockpit .cam-view { top: calc(164px + var(--safe-top)); }
-.hud.cockpit .msgs { display: flex; flex-direction: column; gap: 6px; position: absolute; left: 10px; right: 114px; top: calc(60px + var(--safe-top)); pointer-events: none; }
-.hud.cockpit .msgs > div { position: static; transform: none; left: auto; right: auto; bottom: auto; top: auto; width: auto; max-width: none; text-align: left; }
-.hud.cockpit .msgs .hint:not(.show) { display: none; }
-.hud.cockpit .status { left: auto; right: 8px; top: calc(226px + var(--safe-top)); max-width: 108px; }
+.hud.cockpit .msgs { right: 114px; top: calc(60px + var(--safe-top)); }
+.hud.cockpit .status { top: calc(226px + var(--safe-top)); }
 .hud .warn {
   position: absolute; left: 50%; bottom: calc(168px + var(--safe-bottom)); transform: translateX(-50%); max-width: calc(100% - 24px);
   background: rgb(120 70 0 / .92); border: 1px solid #ffb347; color: #fff; font-weight: 800; font-size: 14px; padding: 8px 12px; border-radius: 10px;
@@ -280,11 +281,17 @@ dl.brief dd { margin: 0; }
 .icon-btn { appearance: none; width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgb(255 255 255 / .25); background: rgb(0 0 0 / .3); font-size: 18px; cursor: pointer; }
 .logo { display: block; width: 100%; }
 .menu-progress, .tabbar, .menu-top, .logo-menu { flex: none; }
-.logo-menu { height: clamp(54px, 8.5vh, 80px); margin: 0 auto; }
+.logo-menu { height: clamp(52px, 8vh, 74px); width: auto; margin: 0 auto; }
+/* Menü başlığı (D-24): solda logo + ilerleme, sağda modlar — harita daha uzun */
+.menu-head { flex: none; display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 8px; align-items: center; margin: 2px 0 8px; }
+.menu-brand { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.mode-col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.mode-info { appearance: none; border: 0; background: none; color: var(--turquoise); font: 700 11.5px system-ui, sans-serif; text-align: right; padding: 0 2px; cursor: pointer; text-decoration: underline; }
+.modes-card p { text-align: left; font-size: 14px; line-height: 1.4; }
 .logo-big { height: min(36vh, 280px); margin: 6px auto 0; }
 .menu-progress { text-align: center; margin: 0 0 4px; line-height: 1.25; }
 .menu-progress b { display: block; font-size: 14.5px; color: var(--gold); }
-.menu-progress span { font-size: 12.5px; opacity: .85; }
+.menu-progress span { display: block; font-size: 11.5px; opacity: .85; line-height: 1.25; }
 .map-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; touch-action: pan-y; border-radius: 18px;
   border: 2px solid rgb(201 162 74 / .6); box-shadow: inset 0 0 24px rgb(0 0 0 / .5); background: #0d3b55; -webkit-overflow-scrolling: touch; }
 .map-stack { position: relative; background: linear-gradient(#1a6f8a, #0f5a74); }
@@ -341,10 +348,11 @@ dl.brief dd { margin: 0; }
 .hud .speed.astern { color: #ff9a8a; text-shadow: 0 0 10px rgb(255 90 70 / .4); }
 
 .mode-row { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 8px; }
-.mode-chip { appearance: none; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 8px; align-items: center; text-align: left;
+.mode-chip { appearance: none; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto auto; row-gap: 1px; column-gap: 8px; align-items: center; text-align: left;
   border: 1px solid rgb(255 209 102 / .45); background: linear-gradient(rgb(255 255 255 / .1), rgb(0 0 0 / .25)); color: var(--foam); border-radius: 14px; padding: 7px 10px; cursor: pointer; }
-.mode-chip span { grid-row: span 2; font-size: 22px; }
-.mode-chip b { font-size: 13.5px; }
+.mode-chip span { grid-row: span 3; font-size: 22px; }
+.mode-chip i { font-style: normal; font-size: 10.5px; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mode-chip b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mode-chip small { font-size: 11px; color: var(--gold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .fb-cats { display: grid; gap: 8px; }

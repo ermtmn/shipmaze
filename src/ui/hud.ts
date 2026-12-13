@@ -51,6 +51,9 @@ function rudderSVG(): string {
     <circle cx="${cx}" cy="${cy}" r="5" fill="#c9a24a" stroke="#4a330b"/></svg>`;
 }
 
+/** Yakınlaştırma ipucu oturumda bir kez gösterilir. */
+let zoomTipShown = false;
+
 export class Hud {
   readonly root: HTMLDivElement;
   readonly telegraph: Telegraph;
@@ -275,6 +278,11 @@ export class Hud {
     this.q<SVGGElement>('.cam-rose').setAttribute('transform', `rotate(${(-cameraYaw).toFixed(1)})`);
     const s = m.state;
     for (const h of m.level.tutorialHints) if (m.time >= h.atSec && m.time < h.atSec + 6) this.showHint(h.textKey, m.time);
+    // oturumda bir kez: kamera hareketleri (D-23)
+    if (!zoomTipShown && m.time >= 7 && m.time > this.hintUntil) {
+      zoomTipShown = true;
+      this.showHint('hint.zoom', m.time);
+    }
     if (m.time > this.hintUntil) this.q<HTMLElement>('.hint').classList.remove('show');
 
     const w = m.weather;
