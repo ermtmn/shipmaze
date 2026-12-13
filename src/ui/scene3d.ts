@@ -739,7 +739,7 @@ export class Scene3D {
     this.wake.instanceMatrix.needsUpdate = true;
     if (this.wake.instanceColor) this.wake.instanceColor.needsUpdate = true;
 
-    this.marine.update(m.time, dt, x, z, heading, wave, Math.abs(s.u), this.rig.yaw);
+    this.marine.update(m.time, dt, x, z, heading, wave, Math.abs(s.u), this.rig.yaw, m.ship.dimensions.length, m.ship.dimensions.beam);
 
     // Şamandıralar, hedef
     this.buoyGroups.forEach((g) => {
