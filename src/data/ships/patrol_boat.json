@@ -1,0 +1,111 @@
+{
+  "id": "patrol_boat",
+  "displayName": {
+    "tr": "Devriye Botu",
+    "en": "Patrol Boat"
+  },
+  "role": "player",
+  "dimensions": {
+    "length": 14.5,
+    "beam": 4.2
+  },
+  "draft": 1.0,
+  "massClass": "medium",
+  "movement": {
+    "maxSpeed": 10.29,
+    "acceleration": 1.0,
+    "deceleration": 1.0,
+    "engineOrderRatios": {
+      "stop": 0,
+      "dead_slow": 0.15,
+      "slow": 0.35,
+      "half": 0.6,
+      "full": 1
+    }
+  },
+  "rudder": {
+    "limitDeg": 35,
+    "rateDegSec": 58,
+    "yawGain": 1.05,
+    "yawDamping": 2.0
+  },
+  "resistance": {
+    "windArea": 0.7,
+    "currentFactor": 0.85
+  },
+  "hpByZone": {
+    "bow": 200,
+    "stern": 170,
+    "port": 190,
+    "starboard": 190
+  },
+  "floodRateByZone": {
+    "bow": 1.1,
+    "stern": 1.0,
+    "port": 1.05,
+    "starboard": 1.05
+  },
+  "systems": {
+    "engineHP": 110,
+    "rudderHP": 90
+  },
+  "cargoType": "none",
+  "unlockRule": {
+    "type": "level",
+    "levelId": "career_029"
+  },
+  "upgrades": [
+    {
+      "kind": "engine",
+      "levels": [
+        {
+          "cost": 200,
+          "multiplier": 1.03
+        },
+        {
+          "cost": 500,
+          "multiplier": 1.06
+        },
+        {
+          "cost": 1000,
+          "multiplier": 1.1
+        }
+      ]
+    },
+    {
+      "kind": "rudder",
+      "levels": [
+        {
+          "cost": 200,
+          "multiplier": 1.03
+        },
+        {
+          "cost": 500,
+          "multiplier": 1.06
+        }
+      ]
+    },
+    {
+      "kind": "hull",
+      "levels": [
+        {
+          "cost": 250,
+          "multiplier": 1.05
+        },
+        {
+          "cost": 600,
+          "multiplier": 1.1
+        }
+      ]
+    },
+    {
+      "kind": "maintenance",
+      "levels": [
+        {
+          "cost": 150,
+          "multiplier": 1.05
+        }
+      ]
+    }
+  ]
+}

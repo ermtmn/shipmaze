@@ -6,9 +6,7 @@
     "en": "Rocky Strait"
   },
   "mapId": "map_strait",
-  "shipIds": [
-    "motorboat"
-  ],
+  "shipIds": ["bowrider"],
   "spawn": {
     "x": 350,
     "y": 1040,
@@ -38,8 +36,8 @@
   "currents": [],
   "trafficScenario": "head_on",
   "timeTarget": {
-    "parSec": 150,
-    "goldSec": 110,
+    "parSec": 210,
+    "goldSec": 160,
     "failAfterSec": null
   },
   "scoringProfile": {

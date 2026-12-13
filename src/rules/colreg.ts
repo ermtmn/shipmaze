@@ -11,6 +11,7 @@ import type { Vec2 } from '../data/types';
  *  - Kural 14 Baş başa: iki gemi de rotasını sancağa değiştirir.
  *  - Kural 15 Kesişme: diğerini sancağında gören yol verir (tercihen sancağa döner veya yavaşlar, önünden geçmez).
  *  - Kural 16 Yol veren gemi erken ve belirgin manevra yapar.
+ *  - Kural 18 Sorumluluklar: makineli gemi yelkenliye yol verir (yetişme hâli hariç, Kural 13 önce gelir).
  *  - Kural 17 Rotasını koruyan gemi rota ve hızını korur; çatışma kaçınılmazsa kendisi de manevra yapar,
  *    ama mümkünse iskeleye dönmez.
  */
@@ -21,14 +22,16 @@ export interface Kin {
   /** ileri hız (m/s) */
   speed: number;
   length: number;
+  /** Yelkenli (Kural 18). */
+  sailing?: boolean;
 }
 
-export type Encounter = 'head_on' | 'crossing_give_way' | 'crossing_stand_on' | 'overtaking' | 'being_overtaken' | 'restricted_visibility';
+export type Encounter = 'head_on' | 'crossing_give_way' | 'crossing_stand_on' | 'overtaking' | 'being_overtaken' | 'restricted_visibility' | 'sail_give_way' | 'sail_stand_on';
 
 /** Kural 19: görüş bu mesafenin altındaysa ve gemiler birbirini göremiyorsa kısıtlı görüş kuralları geçerli. */
 export const RESTRICTED_VIS_M = 800;
 
-export const RULE_OF: Record<Encounter, number> = { head_on: 14, crossing_give_way: 15, crossing_stand_on: 17, overtaking: 13, being_overtaken: 17, restricted_visibility: 19 };
+export const RULE_OF: Record<Encounter, number> = { head_on: 14, crossing_give_way: 15, crossing_stand_on: 17, overtaking: 13, being_overtaken: 17, restricted_visibility: 19, sail_give_way: 18, sail_stand_on: 18 };
 /** Risk değerlendirme ufku (s). */
 export const RISK_HORIZON = 150;
 
@@ -64,9 +67,12 @@ export function classify(own: Kin, other: Kin): Encounter {
   const rbOther = relBearing(own, other);
   const rbOwn = relBearing(other, own);
   const reciprocal = Math.abs(angleDiff(own.headingDeg, wrap360(other.headingDeg + 180)));
-  if (reciprocal <= 15 && (rbOther <= 12 || rbOther >= 348)) return 'head_on';
+  if (reciprocal <= 15 && (rbOther <= 12 || rbOther >= 348) && !own.sailing && !other.sailing) return 'head_on';
   if (rbOwn > 112.5 && rbOwn < 247.5 && own.speed > other.speed) return 'overtaking';
   if (rbOther > 112.5 && rbOther < 247.5 && other.speed > own.speed) return 'being_overtaken';
+  // Kural 18: makineli gemi ile yelkenli arasında (yetişme dışında) makineli yol verir
+  if (other.sailing && !own.sailing) return 'sail_give_way';
+  if (own.sailing && !other.sailing) return 'sail_stand_on';
   if (rbOther > 0 && rbOther <= 112.5) return 'crossing_give_way';
   return 'crossing_stand_on';
 }
@@ -91,7 +97,7 @@ export function assessRisk(own: Kin, other: Kin): Risk {
 
 /** NPC'nin yol verme yükümlülüğü var mı? (kendisi açısından) */
 export function mustGiveWay(e: Encounter): boolean {
-  return e === 'head_on' || e === 'crossing_give_way' || e === 'overtaking';
+  return e === 'head_on' || e === 'crossing_give_way' || e === 'overtaking' || e === 'sail_give_way';
 }
 
 // ------------------------------------------------------------------
@@ -207,7 +213,11 @@ export class ColregJudge {
       if (!stbd && !slowed) { outcome = nearMiss ? 'violation' : 'partial'; reasonKey = 'colreg.bad.give_way_no_action'; }
       else if (port && !slowed) { outcome = 'partial'; reasonKey = 'colreg.bad.give_way_port'; }
       else if (late) { outcome = 'partial'; reasonKey = 'colreg.bad.late_action'; }
-    } else if (r.type === 'crossing_stand_on' || r.type === 'being_overtaken') {
+    } else if (r.type === 'sail_give_way') {
+      // Kural 18 + 16: yelkenliye yol ver — erken ve belirgin dönüş (iki yöne de) ya da yavaşlama
+      if (!stbd && !port && !slowed) { outcome = nearMiss ? 'violation' : 'partial'; reasonKey = 'colreg.bad.sail_no_action'; }
+      else if (late) { outcome = 'partial'; reasonKey = 'colreg.bad.late_action'; }
+    } else if (r.type === 'crossing_stand_on' || r.type === 'being_overtaken' || r.type === 'sail_stand_on') {
       // Kural 17(c): kesişmede iskeledeki gemi için iskeleye dönülmez. 17(a)(ii)/(b): yol hakkı olan gemi ancak
       // yakın durumda (yol veren harekete geçmeyince) manevra yapabilir → uzaktan erken manevra kısmi.
       const earlyAction = r.firstActionDist !== undefined && r.firstActionDist > r.safe * 1.3;

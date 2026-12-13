@@ -6,17 +6,15 @@ import { currentAt, weatherAt } from '../src/rules/weather';
 import { WorldMap } from '../src/world/map';
 import { validateEvent } from '../src/data/validate';
 import { autopilotRun } from './helpers/autopilot';
+import { loadContent } from '../src/data/content';
+import { careerLevel } from '../src/data/career';
 import motorboatJson from '../src/data/ships/motorboat.json';
-import l1 from '../src/data/levels/proto_001.json';
-import coveExit from '../src/data/maps/map_cove_exit.json';
 import l1fixture from './fixtures/level_cove.json';
 import l2 from '../src/data/levels/proto_002.json';
 import l3 from '../src/data/levels/proto_003.json';
 import cove from '../src/data/maps/map_cove.json';
 import strait from '../src/data/maps/map_strait.json';
-import harbor from '../src/data/maps/map_harbor.json';
 import ferryMap from '../src/data/maps/map_ferry_port.json';
-import l4 from '../src/data/levels/proto_004.json';
 import l5 from '../src/data/levels/proto_005.json';
 import ferryShipD14 from '../src/data/ships/ferry.json';
 import fishingJson from '../src/data/ships/fishing.json';
@@ -189,20 +187,15 @@ describe('Hava ve akıntı', () => {
   });
 });
 
-describe('Bitirilebilirlik — 3 prototip görev gerçek fizik ve kurallarla tamamlanır', () => {
-  const cases: [string, LevelConfig, MapConfig][] = [
-    ['proto_001 Koydan Çıkış', l1 as unknown as LevelConfig, coveExit as MapConfig],
-    ['proto_002 Kayalık Geçit', lv2, strait as MapConfig],
-    ['proto_003 Limana Yanaşma', lv3, harbor as MapConfig],
-  ];
-  const extra: [string, LevelConfig, MapConfig, ShipConfig][] = [
-    ['proto_004 Yağmurda Dönüş (balıkçı)', l4 as LevelConfig, strait as MapConfig, fishingJson as ShipConfig],
-    ['proto_005 Feribotla İskeleye (feribot)', l5 as LevelConfig, ferryMap as MapConfig, ferryJson as ShipConfig],
-    ["proto_006 Adalar Labirenti (trafik + COLREG)", l6 as unknown as LevelConfig, archi as MapConfig, motorboatJson as ShipConfig],
-  ];
+describe('Bitirilebilirlik — 6 elle yapılmış bölüm kendi teknesiyle (D-16) gerçek fizik ve kurallarla tamamlanır', () => {
+  const content = loadContent();
+  const shipsById = Object.fromEntries(content.ships.map((s) => [s.id, s]));
   const catalog = { motorboat: motorboatJson as ShipConfig, fishing: fishingJson as ShipConfig, ferry: ferryJson as ShipConfig };
-  for (const [name, lv, map, ship] of extra) {
-    it(name, () => {
+  for (let n = 1; n <= 6; n++) {
+    const { level: lv, map } = careerLevel(n, content);
+    const ship = shipsById[lv.shipIds[0]!]!;
+    it(`${lv.id} ${lv.title.tr} (${ship.id})`, () => {
+      expect(ship.role).toBe('player');
       // Trafikli bölümde bitirilebilirlik haritaya göre ölçülür; trafik davranışı ayrıca test edilir (aşağıda)
       const m = autopilotRun(lv, map, ship, { maxSec: 1200, catalog: lv.traffic?.length ? undefined : catalog });
       const fail = m.events.find((e) => e.type === 'level_failed');
@@ -210,17 +203,6 @@ describe('Bitirilebilirlik — 3 prototip görev gerçek fizik ve kurallarla tam
       expect(m.status).toBe('success');
       expect(m.collisions).toBe(0);
       expect(m.time).toBeLessThan(lv.timeTarget.parSec * 1.2);
-    });
-  }
-  for (const [name, lv, map] of cases) {
-    it(name, () => {
-      const m = autopilotRun(lv, map, boat, { catalog: { fishing: fishingJson as ShipConfig, ferry: ferryJson as ShipConfig } });
-      const fail = m.events.find((e) => e.type === 'level_failed');
-      expect(fail?.details, `başarısız: ${JSON.stringify(fail)} t=${m.time.toFixed(1)}`).toBeUndefined();
-      expect(m.status).toBe('success');
-      expect(m.collisions).toBe(0);
-      // Bölüm süresi şartnamedeki ölçekte olmalı (proto bölümleri ≤ 5 dk)
-      expect(m.time).toBeLessThan(300);
     });
   }
 

@@ -1,0 +1,111 @@
+{
+  "id": "trawler_yacht",
+  "displayName": {
+    "tr": "Trawler Yat",
+    "en": "Trawler Yacht"
+  },
+  "role": "player",
+  "dimensions": {
+    "length": 17,
+    "beam": 5.2
+  },
+  "draft": 1.6,
+  "massClass": "medium",
+  "movement": {
+    "maxSpeed": 6.17,
+    "acceleration": 0.5,
+    "deceleration": 0.6,
+    "engineOrderRatios": {
+      "stop": 0,
+      "dead_slow": 0.15,
+      "slow": 0.35,
+      "half": 0.6,
+      "full": 1
+    }
+  },
+  "rudder": {
+    "limitDeg": 35,
+    "rateDegSec": 40,
+    "yawGain": 0.9,
+    "yawDamping": 1.7
+  },
+  "resistance": {
+    "windArea": 0.8,
+    "currentFactor": 0.85
+  },
+  "hpByZone": {
+    "bow": 240,
+    "stern": 200,
+    "port": 220,
+    "starboard": 220
+  },
+  "floodRateByZone": {
+    "bow": 1.1,
+    "stern": 1.0,
+    "port": 1.05,
+    "starboard": 1.05
+  },
+  "systems": {
+    "engineHP": 120,
+    "rudderHP": 100
+  },
+  "cargoType": "none",
+  "unlockRule": {
+    "type": "level",
+    "levelId": "career_054"
+  },
+  "upgrades": [
+    {
+      "kind": "engine",
+      "levels": [
+        {
+          "cost": 200,
+          "multiplier": 1.03
+        },
+        {
+          "cost": 500,
+          "multiplier": 1.06
+        },
+        {
+          "cost": 1000,
+          "multiplier": 1.1
+        }
+      ]
+    },
+    {
+      "kind": "rudder",
+      "levels": [
+        {
+          "cost": 200,
+          "multiplier": 1.03
+        },
+        {
+          "cost": 500,
+          "multiplier": 1.06
+        }
+      ]
+    },
+    {
+      "kind": "hull",
+      "levels": [
+        {
+          "cost": 250,
+          "multiplier": 1.05
+        },
+        {
+          "cost": 600,
+          "multiplier": 1.1
+        }
+      ]
+    },
+    {
+      "kind": "maintenance",
+      "levels": [
+        {
+          "cost": 150,
+          "multiplier": 1.05
+        }
+      ]
+    }
+  ]
+}

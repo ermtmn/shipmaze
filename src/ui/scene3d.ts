@@ -7,7 +7,7 @@ import type { Mission } from '../rules/mission';
 import type { NpcShip } from '../rules/traffic';
 import type { WorldMap } from '../world/map';
 import { buildHeightField, heightAt, sampleHeight, type HeightField } from '../world/terrain';
-import { CameraRig, FOV_DEG } from './camera3d';
+import { CameraRig, COCKPIT_FOV, FOV_DEG } from './camera3d';
 import { MarineLife } from './marine3d';
 import { buildShipModel, glowSprite } from './ships3d';
 
@@ -150,6 +150,7 @@ export class Scene3D {
   private skyColor = new THREE.Color(SKY.clear);
   /** 0 gündüz, 0.45 alacakaranlık, 1 gece. */
   private night = 0;
+  private cockpitOn = false;
   private glows: THREE.Sprite[] = [];
   private time = 0;
   private shake = 0;
@@ -822,6 +823,10 @@ export class Scene3D {
       wk.g.rotation.z = Math.sin(m.time * 0.7 + wk.ph) * 0.03;
     }
 
+    // Dümen simidi (kokpit konsolunda) dümen açısıyla döner
+    const wheel = sm.userData.wheel as THREE.Object3D | undefined;
+    if (wheel) wheel.rotation.z = (-s.rudderDeg / 35) * Math.PI * 1.25;
+
     // Kamera
     this.rig.update({ x, y: z }, heading, s.u, dt);
     if (m.lastImpactAt > this.lastImpactSeen && m.lastImpactAt <= m.time) {
@@ -829,10 +834,33 @@ export class Scene3D {
       this.shake = 0.5;
     }
     this.shake = Math.max(0, this.shake - dt);
-    const cp = this.rig.position();
-    const sh = this.shake * 0.02 * D;
-    this.camera.position.set(cp.x + Math.sin(this.time * 60) * sh, cp.y, cp.z + Math.cos(this.time * 47) * sh);
-    this.camera.lookAt(this.rig.target.x, 0, this.rig.target.y);
+    const helm = sm.userData.helm as { x: number; y: number; z: number } | undefined;
+    const cockpit = this.rig.view === 'cockpit' && !!helm;
+    if (cockpit !== this.cockpitOn) {
+      this.cockpitOn = cockpit;
+      // kokpitte yakın kırpma düzlemi küçülür, görüş açısı genişler; kendi fenerlerimizin halesi gizlenir
+      this.camera.near = cockpit ? 0.05 : 1;
+      this.camera.fov = cockpit ? COCKPIT_FOV : FOV_DEG;
+      this.camera.updateProjectionMatrix();
+      sm.traverse((o) => { if (o.userData.glow) o.visible = !cockpit; });
+    }
+    if (cockpit && helm) {
+      // Göz: dümen başı; geminin baş-kıç/yalpa hareketiyle birlikte sallanır
+      sm.updateMatrixWorld();
+      const eye = new THREE.Vector3(helm.x, helm.y, helm.z).applyMatrix4(sm.matrixWorld);
+      const look = new THREE.Vector3(helm.x, helm.y - 4.2, helm.z - 30).applyMatrix4(sm.matrixWorld); // ~8° aşağı
+      const up = new THREE.Vector3(0, 1, 0).transformDirection(sm.matrixWorld);
+      const sh = this.shake * 0.25;
+      this.camera.position.set(eye.x + Math.sin(this.time * 60) * sh * 0.3, eye.y + Math.cos(this.time * 47) * sh * 0.2, eye.z);
+      this.camera.up.copy(up);
+      this.camera.lookAt(look);
+    } else {
+      const cp = this.rig.position();
+      const sh = this.shake * 0.02 * D;
+      this.camera.up.set(0, 1, 0);
+      this.camera.position.set(cp.x + Math.sin(this.time * 60) * sh, cp.y, cp.z + Math.cos(this.time * 47) * sh);
+      this.camera.lookAt(this.rig.target.x, 0, this.rig.target.y);
+    }
     // Gölge kamerası görünür alanı izler
     const span = D * 0.9;
     const sc = this.sun.shadow.camera;

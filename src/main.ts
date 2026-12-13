@@ -2,10 +2,10 @@ import { GameAudio } from './audio/audio';
 import { GAME_VERSION } from './core/version';
 import { KNOT } from './core/math';
 import { loadContent } from './data/content';
-import { CAREER_COUNT, careerLevel, careerList, type CareerMeta } from './data/career';
+import { CAREER_COUNT, careerLevel, careerList, reconcileShips, type CareerMeta } from './data/career';
 import { loadSave, writeSave, type KeyValueStore } from './data/save/save';
 import type { LevelConfig, MapConfig, SaveGame, ShipConfig } from './data/types';
-import { buildCustom } from './world/levelgen';
+import { BOAT_UNLOCK_ORDER, buildCustom } from './world/levelgen';
 import { DevKeyboard } from './input/devKeyboard';
 import type { Mission } from './rules/mission';
 import { scoreMission } from './rules/scoring';
@@ -13,7 +13,7 @@ import { GameSession } from './game';
 import { deviceSummary, initNative, openMail, requestStoreReview, SUPPORT_EMAIL } from './services/native';
 import { HangarPreview } from './ui/hangar3d';
 import { getLanguage, loc, setLanguage, t, type Lang } from './ui/i18n';
-import { careerChart } from './ui/careerChart';
+import { careerChartTile, TILE_H } from './ui/careerChart';
 import { logoSVG } from './ui/logo';
 import './ui/style.css';
 
@@ -118,12 +118,20 @@ function currentOrder(): number {
 }
 
 function shipUnlocked(s: ShipConfig): boolean {
-  return DEV || save.unlockedShips.includes(s.id) || s.unlockRule.type === 'default';
+  return s.role === 'player' && (DEV || save.unlockedShips.includes(s.id) || s.unlockRule.type === 'default');
+}
+
+/**
+ * Tamamlanmış bölümlere göre açılması gereken oyuncu teknelerini ekler (D-16). Eski kayıtlar (eski gemi
+ * listesi) da tamamladıkları bölümlere göre yeni teknelere kavuşur; kayıt yapısı değişmez.
+ */
+function reconcileUnlockedShips(): void {
+  save.unlockedShips = reconcileShips(content.ships, save.completedLevels, save.unlockedShips);
 }
 
 /** Bölüm bitince kilidi açılan gemiler. */
 function unlockShipsFor(levelId: string): ShipConfig[] {
-  const opened = content.ships.filter((s) => s.unlockRule.type === 'level' && s.unlockRule.levelId === levelId && !save.unlockedShips.includes(s.id));
+  const opened = content.ships.filter((s) => s.role === 'player' && s.unlockRule.type === 'level' && s.unlockRule.levelId === levelId && !save.unlockedShips.includes(s.id));
   if (opened.length) save.unlockedShips = [...save.unlockedShips, ...opened.map((s) => s.id)];
   return opened;
 }
@@ -203,16 +211,52 @@ function mapPathSamples(): { x: number; y: number }[] {
   return pts;
 }
 
-/** Haritanın oyun görünümlü zemini (tuval, önbellekli). */
-function careerChartCanvas(): HTMLCanvasElement {
+/**
+ * Haritanın oyun görünümlü zemini: ekran çözünürlüğünde karolar (D-20). Önce görünen karo çizilir,
+ * diğerleri sırayla (görünene yakın olan önce) arka arkaya; çizilen karolar önbellekte kalır.
+ */
+function mountCareerChart(stack: HTMLElement, scroller: HTMLElement): void {
   const nodes = Array.from({ length: CAREER_COUNT }, (_, i) => mapPos(i + 1));
   const bandOf = (y: number) => {
     const n = Math.round((MAP_H - 50 - y) / MAP_STEP) + 1;
     return n >= 51 && n <= 70 ? 'night' : n >= 71 && n <= 90 ? 'storm' : n >= 91 ? 'gold' : 'day';
   };
-  const cv = careerChart(MAP_W, MAP_H, mapPathSamples(), nodes, bandOf);
-  cv.className = 'career-chart';
-  return cv;
+  const path = mapPathSamples();
+  const box = document.createElement('div');
+  box.className = 'career-chart';
+  stack.prepend(box);
+  const count = Math.ceil(MAP_H / TILE_H);
+  const scale = (stack.clientWidth * (window.devicePixelRatio || 1)) / MAP_W;
+  const slots: HTMLDivElement[] = [];
+  for (let i = 0; i < count; i++) {
+    const s = document.createElement('div');
+    s.className = 'chart-tile';
+    const y0 = i * TILE_H, th = Math.min(MAP_H, y0 + TILE_H) - y0;
+    s.style.top = `${(y0 / MAP_H) * 100}%`;
+    s.style.height = `${(th / MAP_H) * 100}%`;
+    box.append(s);
+    slots.push(s);
+  }
+  const done = new Set<number>();
+  const draw = (i: number) => {
+    if (done.has(i) || !stack.isConnected) return;
+    done.add(i);
+    slots[i]!.append(careerChartTile(MAP_W, MAP_H, path, nodes, bandOf, i, scale));
+  };
+  const visibleIdx = () => {
+    const mid = ((scroller.scrollTop + scroller.clientHeight / 2) / Math.max(1, stack.clientHeight)) * MAP_H;
+    return Math.min(count - 1, Math.max(0, Math.floor(mid / TILE_H)));
+  };
+  const step = () => {
+    if (!stack.isConnected) return;
+    const v = visibleIdx();
+    const next = [v, v - 1, v + 1, ...Array.from({ length: count }, (_, i) => i).sort((a, b) => Math.abs(a - v) - Math.abs(b - v))].find((i) => i >= 0 && i < count && !done.has(i));
+    if (next === undefined) return;
+    draw(next);
+    setTimeout(step, 16);
+  };
+  scroller.addEventListener('scroll', () => { const v = visibleIdx(); if (!done.has(v)) draw(v); }, { passive: true });
+  setTimeout(step, 30);
 }
 
 /** Kariyer haritası: durakların, rotanın ve konu etiketlerinin katmanı (zemin tuval ayrı). */
@@ -285,9 +329,9 @@ function homeScreen() {
       <div class="map-scroll"><div class="map-stack">${careerMapSVG(cur)}</div></div>
       ${DEV ? `<p class="dev-note">${t('app.devmode')}</p>` : ''}
       <nav class="tabbar">
-        <button class="tab" data-act="hangar"><span class="tab-ic">🛳</span>${t('menu.hangar')}</button>
-        <button class="tab tab-play" data-act="play"><span class="tab-ic">▶</span>${t('menu.play')}</button>
-        <button class="tab" data-act="settings"><span class="tab-ic">⚙</span>${t('menu.settings')}</button>
+        <button class="tab" data-act="hangar" aria-label="${t('menu.hangar')}" title="${t('menu.hangar')}"><span class="tab-ic">🚤</span></button>
+        <button class="tab tab-play" data-act="play" aria-label="${t('menu.play')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg><span class="tab-play-lbl">${t('menu.play')}</span></button>
+        <button class="tab" data-act="settings" aria-label="${t('menu.settings')}" title="${t('menu.settings')}"><span class="tab-ic">⚙️</span></button>
       </nav>
       <p class="menu-foot">v${GAME_VERSION}</p>
     </div>`,
@@ -295,15 +339,15 @@ function homeScreen() {
   );
   // haritayı bulunduğun bölüme kaydır
   const sc = overlay.querySelector<HTMLElement>('.map-scroll')!;
-  // zemin tuvali ilk seferde ~1 sn sürebilir: menü önce görünsün, harita hemen ardından dolsun
-  const stack = overlay.querySelector('.map-stack')!;
-  setTimeout(() => { if (stack.isConnected) stack.prepend(careerChartCanvas()); }, 30);
+  // zemin karoları: menü önce görünsün, görünen karo hemen ardından, diğerleri sırayla dolsun
+  const stack = overlay.querySelector<HTMLElement>('.map-stack')!;
   const node = overlay.querySelector<SVGGElement>(`.node[data-order="${cur}"]`);
   requestAnimationFrame(() => {
     if (node) {
       const nr = node.getBoundingClientRect(), sr = sc.getBoundingClientRect();
       sc.scrollTop += nr.top - sr.top - sr.height * 0.55;
     }
+    mountCareerChart(stack, sc);
   });
   // geliştirici modunda herhangi bir durak, normalde yalnızca sıradaki durak başlatılır
   overlay.querySelectorAll<SVGGElement>('.node').forEach((g) =>
@@ -401,7 +445,9 @@ function unlockText(s: ShipConfig): string {
 /** Gemi Hangarı (şartname §3/§13): gemiler, özellikleri ve nasıl açıldıkları. Kariyerde gemiyi bölüm belirler. */
 function hangarScreen(selectedId?: string) {
   audio.startMenuMusic();
-  const ships = [...content.ships].sort((a, b) => a.dimensions.length - b.dimensions.length);
+  // Filo (D-18): yalnızca oyuncu tekneleri, açılış sırasıyla
+  const orderOf = Object.fromEntries(BOAT_UNLOCK_ORDER.map(([id], i) => [id, i]));
+  const ships = content.ships.filter((s) => s.role === 'player').sort((a, b) => (orderOf[a.id] ?? 99) - (orderOf[b.id] ?? 99));
   const sel = ships.find((s) => s.id === selectedId) ?? ships[0]!;
   const max = (f: (s: ShipConfig) => number) => Math.max(...ships.map(f));
   const hull = (s: ShipConfig) => s.hpByZone.bow + s.hpByZone.stern + s.hpByZone.port + s.hpByZone.starboard;
@@ -435,6 +481,7 @@ function hangarScreen(selectedId?: string) {
   hangarPreview = new HangarPreview(overlay.querySelector<HTMLCanvasElement>('.hg-view')!);
   hangarPreview.show(sel, !open);
   overlay.querySelectorAll<HTMLElement>('[data-ship]').forEach((b) => b.addEventListener('click', () => hangarScreen(b.dataset.ship)));
+  overlay.querySelector<HTMLElement>('.hg-tab.on')?.scrollIntoView({ inline: 'center', block: 'nearest' });
   on('home', homeScreen);
 }
 
@@ -508,7 +555,7 @@ const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${Stri
 /** Sonsuz Deniz etabı: her etap yeni tohum, zorluk etapla artar; gemi açılmış gemilerden. */
 function endlessLeg(leg: number): { level: LevelConfig; map: MapConfig } {
   const seed = (Math.random() * 2 ** 31) >>> 0;
-  const owned = content.ships.filter(shipUnlocked);
+  const owned = content.ships.filter((s) => s.role === 'player' && shipUnlocked(s));
   const ship = owned[seed % owned.length]!;
   const b = buildCustom({ id: `endless_${seed}`, title: { tr: `Sonsuz Deniz · ${leg}. etap`, en: `Endless Sea · leg ${leg}` }, seed, difficulty: 10 + (leg - 1) * 7, shipId: ship.id }, catalog());
   return { level: b.level, map: b.map };
@@ -517,7 +564,7 @@ function endlessLeg(leg: number): { level: LevelConfig; map: MapConfig } {
 /** Günlük görev: tarih + sürüm (ana.ara) ile sabit tohum → herkes için aynı gemi, hava, başlangıç. */
 function dailyMission(date: string): { level: LevelConfig; map: MapConfig } {
   const seed = hash32(`${date}|${GAME_VERSION.split('.').slice(0, 2).join('.')}`);
-  const ships = [...content.ships].sort((a, b) => a.id.localeCompare(b.id));
+  const ships = content.ships.filter((s) => s.role === 'player').sort((a, b) => a.id.localeCompare(b.id));
   const ship = ships[seed % ships.length]!;
   const b = buildCustom({ id: `daily_${date.replaceAll('-', '')}`, title: { tr: `Günlük Görev · ${date}`, en: `Daily Mission · ${date}` }, seed, difficulty: 25 + (seed % 60), shipId: ship.id }, catalog());
   return { level: b.level, map: b.map };
@@ -707,6 +754,7 @@ function endSession() {
 }
 
 // Dil: kayıttaki tercih; ilk açılışta cihaz dili Türkçe değilse İngilizce
+reconcileUnlockedShips();
 if (!save.playerName && !navigator.language?.toLowerCase().startsWith('tr')) save.settings.language = 'en';
 setLanguage(save.settings.language);
 

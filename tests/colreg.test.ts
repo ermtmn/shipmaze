@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FIXED_DT } from '../src/core/loop';
-import { assessRisk, classify, ColregJudge, cpa, type Kin } from '../src/rules/colreg';
+import { assessRisk, classify, ColregJudge, cpa, mustGiveWay, type Kin } from '../src/rules/colreg';
 import { NpcShip, insideHull } from '../src/rules/traffic';
 import { CALM, createShipState } from '../src/ships/physics';
 import type { LevelConfig, MapConfig, ShipConfig, TrafficShip } from '../src/data/types';
@@ -142,3 +142,25 @@ describe('Oyuncu değerlendirmesi (T07 — açıklanabilir puan)', () => {
 });
 
 void ColregJudge;
+
+describe('Kural 18 — yelkenli (D-17)', () => {
+  const base = { headingDeg: 0, speed: 8, length: 8 };
+  it('makineli tekne, iskelesinden kesişen yelkenliye de yol verir', () => {
+    const own: Kin = { ...base, pos: { x: 0, y: 0 } };
+    const sail: Kin = { pos: { x: -300, y: -300 }, headingDeg: 90, speed: 3, length: 12, sailing: true };
+    expect(classify(own, sail)).toBe('sail_give_way');
+    expect(classify(sail, own)).toBe('sail_stand_on');
+    expect(mustGiveWay(classify(own, sail))).toBe(true);
+    expect(mustGiveWay(classify(sail, own))).toBe(false);
+  });
+  it('baş başa yelkenliyle karşılaşma da Kural 14 değil Kural 18', () => {
+    const own: Kin = { ...base, pos: { x: 0, y: 0 } };
+    const sail: Kin = { pos: { x: 0, y: -400 }, headingDeg: 180, speed: 3, length: 12, sailing: true };
+    expect(classify(own, sail)).toBe('sail_give_way');
+  });
+  it('yelkenliye yetişen makineli tekne yine Kural 13 ile yol verir (yetişme önce gelir)', () => {
+    const own: Kin = { ...base, pos: { x: 0, y: 0 } };
+    const sail: Kin = { pos: { x: 0, y: -100 }, headingDeg: 0, speed: 3, length: 12, sailing: true };
+    expect(classify(own, sail)).toBe('overtaking');
+  });
+});

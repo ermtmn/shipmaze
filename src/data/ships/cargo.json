@@ -4,6 +4,7 @@
     "tr": "Yük Gemisi",
     "en": "Cargo Ship"
   },
+  "role": "traffic",
   "dimensions": {
     "length": 100,
     "beam": 16
@@ -50,8 +51,8 @@
   },
   "cargoType": "general",
   "unlockRule": {
-    "type": "level",
-    "levelId": "career_029"
+    "type": "event",
+    "eventId": "traffic_only"
   },
   "upgrades": [
     {

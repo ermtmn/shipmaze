@@ -1,0 +1,110 @@
+{
+  "id": "bowrider",
+  "displayName": {
+    "tr": "Gezi Teknesi",
+    "en": "Bowrider"
+  },
+  "role": "player",
+  "dimensions": {
+    "length": 6.8,
+    "beam": 2.5
+  },
+  "draft": 0.5,
+  "massClass": "light",
+  "movement": {
+    "maxSpeed": 7.72,
+    "acceleration": 1.3,
+    "deceleration": 1.2,
+    "engineOrderRatios": {
+      "stop": 0,
+      "dead_slow": 0.15,
+      "slow": 0.35,
+      "half": 0.6,
+      "full": 1
+    }
+  },
+  "rudder": {
+    "limitDeg": 35,
+    "rateDegSec": 70,
+    "yawGain": 1.15,
+    "yawDamping": 2.0
+  },
+  "resistance": {
+    "windArea": 0.5,
+    "currentFactor": 0.85
+  },
+  "hpByZone": {
+    "bow": 90,
+    "stern": 75,
+    "port": 85,
+    "starboard": 85
+  },
+  "floodRateByZone": {
+    "bow": 1.1,
+    "stern": 1.0,
+    "port": 1.05,
+    "starboard": 1.05
+  },
+  "systems": {
+    "engineHP": 55,
+    "rudderHP": 45
+  },
+  "cargoType": "none",
+  "unlockRule": {
+    "type": "default"
+  },
+  "upgrades": [
+    {
+      "kind": "engine",
+      "levels": [
+        {
+          "cost": 200,
+          "multiplier": 1.03
+        },
+        {
+          "cost": 500,
+          "multiplier": 1.06
+        },
+        {
+          "cost": 1000,
+          "multiplier": 1.1
+        }
+      ]
+    },
+    {
+      "kind": "rudder",
+      "levels": [
+        {
+          "cost": 200,
+          "multiplier": 1.03
+        },
+        {
+          "cost": 500,
+          "multiplier": 1.06
+        }
+      ]
+    },
+    {
+      "kind": "hull",
+      "levels": [
+        {
+          "cost": 250,
+          "multiplier": 1.05
+        },
+        {
+          "cost": 600,
+          "multiplier": 1.1
+        }
+      ]
+    },
+    {
+      "kind": "maintenance",
+      "levels": [
+        {
+          "cost": 150,
+          "multiplier": 1.05
+        }
+      ]
+    }
+  ]
+}

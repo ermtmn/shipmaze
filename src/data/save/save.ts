@@ -33,7 +33,7 @@ export function createNewSave(playerId: string): SaveGame {
     stars: {},
     bestScores: {},
     currencies: { coins: 0 },
-    unlockedShips: ['motorboat'],
+    unlockedShips: ['bowrider'],
     upgrades: {},
     xp: 0,
     achievements: [],

@@ -1,5 +1,5 @@
 import type { LevelConfig, ShipConfig } from '../data/types';
-import { WorldMap } from './map';
+import { BUOY_RADIUS, WorldMap } from './map';
 
 /** Karaya oturma için güvenlik payı (m): derinlik < draft + SAFETY_MARGIN → oturur (şartname §10). */
 export const SAFETY_MARGIN = 0.3;
@@ -29,6 +29,19 @@ export function checkReachability(level: LevelConfig, map: WorldMap, ship: ShipC
   const cols = Math.ceil(map.width / cellSize);
   const rows = Math.ceil(map.height / cellSize);
 
+  // Küçük engeller (kaya, batık, şamandıra, küçük iskele/sığlık) dört eksen yoklamasının arasından kaçabiliyordu
+  // (D-16: küçük teknede 5 m'lik kaya rota üstünde kalıyordu). Bunları sınır çemberleriyle doğrudan denetle (A-45).
+  const smalls: { x: number; y: number; r: number }[] = [];
+  for (const a of map.areas) {
+    const hard = a.kind === 'rock' || a.kind === 'wreck' || a.kind === 'pier' || a.kind === 'land';
+    const shallow = a.kind === 'shoal' && (a.depth ?? 0) < need;
+    if (!hard && !shallow) continue;
+    const bw = a.bounds.maxX - a.bounds.minX, bh = a.bounds.maxY - a.bounds.minY;
+    if (Math.max(bw, bh) > 2 * half) continue; // büyük engeli eksen yoklamaları zaten yakalar
+    const cx = (a.bounds.minX + a.bounds.maxX) / 2, cy = (a.bounds.minY + a.bounds.maxY) / 2;
+    smalls.push({ x: cx, y: cy, r: Math.hypot(bw, bh) / 2 });
+  }
+  for (const b of map.buoys) smalls.push({ x: b.x, y: b.y, r: BUOY_RADIUS });
   const passCache = new Int8Array(cols * rows); // 0 bilinmiyor, 1 geçilir, 2 geçilmez
   const passable = (c: number, r: number): boolean => {
     const i = r * cols + c;
@@ -36,7 +49,7 @@ export function checkReachability(level: LevelConfig, map: WorldMap, ship: ShipC
       const x = (c + 0.5) * cellSize;
       const y = (r + 0.5) * cellSize;
       const probes: [number, number][] = [[x, y], [x + half, y], [x - half, y], [x, y + half], [x, y - half]];
-      const ok = probes.every(([px, py]) => !map.hardHit(px, py) && map.depthAt(px, py) >= need);
+      const ok = probes.every(([px, py]) => !map.hardHit(px, py) && map.depthAt(px, py) >= need) && smalls.every((o) => Math.hypot(x - o.x, y - o.y) >= o.r + half);
       passCache[i] = ok ? 1 : 2;
     }
     return passCache[i] === 1;

@@ -4,6 +4,7 @@
     "tr": "Tanker",
     "en": "Tanker"
   },
+  "role": "traffic",
   "dimensions": {
     "length": 180,
     "beam": 32
@@ -50,8 +51,8 @@
   },
   "cargoType": "liquid_bulk",
   "unlockRule": {
-    "type": "level",
-    "levelId": "career_069"
+    "type": "event",
+    "eventId": "traffic_only"
   },
   "upgrades": [
     {

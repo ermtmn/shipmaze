@@ -1,0 +1,111 @@
+{
+  "id": "cabin_cruiser",
+  "displayName": {
+    "tr": "Kabinli Gezi Teknesi",
+    "en": "Cabin Cruiser"
+  },
+  "role": "player",
+  "dimensions": {
+    "length": 9.6,
+    "beam": 3.2
+  },
+  "draft": 0.8,
+  "massClass": "light",
+  "movement": {
+    "maxSpeed": 7.2,
+    "acceleration": 1.0,
+    "deceleration": 1.0,
+    "engineOrderRatios": {
+      "stop": 0,
+      "dead_slow": 0.15,
+      "slow": 0.35,
+      "half": 0.6,
+      "full": 1
+    }
+  },
+  "rudder": {
+    "limitDeg": 35,
+    "rateDegSec": 60,
+    "yawGain": 1.05,
+    "yawDamping": 2.0
+  },
+  "resistance": {
+    "windArea": 0.65,
+    "currentFactor": 0.85
+  },
+  "hpByZone": {
+    "bow": 130,
+    "stern": 110,
+    "port": 120,
+    "starboard": 120
+  },
+  "floodRateByZone": {
+    "bow": 1.1,
+    "stern": 1.0,
+    "port": 1.05,
+    "starboard": 1.05
+  },
+  "systems": {
+    "engineHP": 75,
+    "rudderHP": 60
+  },
+  "cargoType": "none",
+  "unlockRule": {
+    "type": "level",
+    "levelId": "career_009"
+  },
+  "upgrades": [
+    {
+      "kind": "engine",
+      "levels": [
+        {
+          "cost": 200,
+          "multiplier": 1.03
+        },
+        {
+          "cost": 500,
+          "multiplier": 1.06
+        },
+        {
+          "cost": 1000,
+          "multiplier": 1.1
+        }
+      ]
+    },
+    {
+      "kind": "rudder",
+      "levels": [
+        {
+          "cost": 200,
+          "multiplier": 1.03
+        },
+        {
+          "cost": 500,
+          "multiplier": 1.06
+        }
+      ]
+    },
+    {
+      "kind": "hull",
+      "levels": [
+        {
+          "cost": 250,
+          "multiplier": 1.05
+        },
+        {
+          "cost": 600,
+          "multiplier": 1.1
+        }
+      ]
+    },
+    {
+      "kind": "maintenance",
+      "levels": [
+        {
+          "cost": 150,
+          "multiplier": 1.05
+        }
+      ]
+    }
+  ]
+}

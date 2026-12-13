@@ -1,4 +1,4 @@
-import type { LevelConfig, MapConfig, ShipConfig } from './types';
+import type { LevelConfig, MapConfig, ShipConfig, ShipId } from './types';
 import type { ContentReport } from './content';
 import { buildGenerated, CAREER_COUNT, careerId, generatedMeta, HANDMADE_COUNT, type CareerMeta } from '../world/levelgen';
 
@@ -43,4 +43,13 @@ export function careerLevel(order: number, content: ContentReport): { level: Lev
   }
   cache.set(order, out);
   return out;
+}
+
+/**
+ * Tamamlanmış bölümlere göre açılmış olması gereken oyuncu tekneleri (D-16). Eski kayıtlardaki eski gemi
+ * listesi korunur; yalnızca eksik yeni tekneler eklenir.
+ */
+export function reconcileShips(ships: ShipConfig[], completedLevels: readonly string[], unlocked: readonly ShipId[]): ShipId[] {
+  const add = ships.filter((s) => s.role === 'player' && s.unlockRule.type === 'level' && completedLevels.includes(s.unlockRule.levelId) && !unlocked.includes(s.id));
+  return add.length ? [...unlocked, ...add.map((s) => s.id)] : [...unlocked];
 }

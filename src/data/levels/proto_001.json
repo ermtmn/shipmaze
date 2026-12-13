@@ -6,9 +6,7 @@
     "en": "Leaving the Cove"
   },
   "mapId": "map_cove_exit",
-  "shipIds": [
-    "motorboat"
-  ],
+  "shipIds": ["bowrider"],
   "spawn": {
     "x": 167,
     "y": 650,

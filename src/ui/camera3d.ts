@@ -10,6 +10,8 @@ import type { Vec2 } from '../data/types';
  */
 export const PITCH_DEG = 45;
 export const FOV_DEG = 46;
+/** Kokpit görünümünün dikey görüş açısı (°). */
+export const COCKPIT_FOV = 64;
 export const FULL_MIN_SHIP_PX = 16;
 export const ZOOM_MIN = 0.3;
 /** Tam görünüm yalnızca bu boyuttan (m) küçük haritalarda — büyük haritada gemi okunur kalsın. */
@@ -49,8 +51,13 @@ export function chooseMode(mapW: number, mapH: number, L: number, view: View3D):
 }
 
 
+/** Oturumda seçilen kamera görünümü (dış / kokpit) bölümden bölüme korunur (D-19). */
+let sessionView: 'outside' | 'cockpit' = 'outside';
+
 export class CameraRig {
   mode: 'full' | 'follow' = 'follow';
+  /** outside: eğik dış kamera; cockpit: dümen başından, konsol ve dümen simidi görünür (D-19). */
+  view: 'outside' | 'cockpit' = sessionView;
   /** Kameranın baktığı yön (°): 0 = kuzey, 180 = güney. */
   yaw = 0;
   private yawGoal = 0;
@@ -80,6 +87,10 @@ export class CameraRig {
   /** Bölüm başında kamerayı geminin baş yönüne çevirir: gemi ekranda hep ileri (yukarı) gider (D-13). */
   faceHeading(deg: number): void {
     this.yaw = this.yawGoal = ((deg % 360) + 360) % 360;
+  }
+
+  toggleView(): void {
+    this.view = sessionView = this.view === 'outside' ? 'cockpit' : 'outside';
   }
 
   /** 180° çevir (yumuşak geçiş). Hafif çaprazdaysa en yakın ana yöne göre çevirir. */

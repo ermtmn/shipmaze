@@ -4,7 +4,7 @@
   "title": "ShipConfig",
   "type": "object",
   "additionalProperties": false,
-  "required": ["id", "displayName", "dimensions", "draft", "massClass", "movement", "rudder", "resistance", "hpByZone", "floodRateByZone", "systems", "cargoType", "unlockRule", "upgrades"],
+  "required": ["id", "displayName", "role", "dimensions", "draft", "massClass", "movement", "rudder", "resistance", "hpByZone", "floodRateByZone", "systems", "cargoType", "unlockRule", "upgrades"],
   "definitions": {
     "zones": {
       "type": "object",
@@ -20,7 +20,9 @@
     "ratio": { "type": "number", "minimum": 0, "maximum": 1 }
   },
   "properties": {
-    "id": { "enum": ["motorboat", "fishing", "ferry", "cargo", "container", "tanker"] },
+    "id": { "enum": ["bowrider", "rib", "center_console", "cabin_cruiser", "pilot_boat", "sport_cruiser", "patrol_boat", "flybridge", "trawler_yacht", "superyacht", "motorboat", "fishing", "ferry", "cargo", "container", "tanker", "sailboat"] },
+    "role": { "enum": ["player", "traffic"] },
+    "sailing": { "type": "boolean" },
     "displayName": {
       "type": "object",
       "additionalProperties": false,

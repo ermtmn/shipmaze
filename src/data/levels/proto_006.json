@@ -6,9 +6,7 @@
     "en": "Island Maze"
   },
   "mapId": "map_archipelago",
-  "shipIds": [
-    "motorboat"
-  ],
+  "shipIds": ["center_console"],
   "spawn": {
     "x": 440,
     "y": 1345,
@@ -53,8 +51,8 @@
   "trafficScenario": "head_on+crossing+overtaking",
   "traffic": [
     {
-      "id": "ferry_ew",
-      "shipId": "ferry",
+      "id": "cargo_ew",
+      "shipId": "cargo",
       "route": [
         [
           175,
@@ -133,8 +131,8 @@
     }
   ],
   "timeTarget": {
-    "parSec": 300,
-    "goldSec": 230,
+    "parSec": 340,
+    "goldSec": 260,
     "failAfterSec": 900
   },
   "scoringProfile": {

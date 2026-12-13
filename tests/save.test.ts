@@ -33,7 +33,7 @@ describe('Kayıt göçü (migration)', () => {
     expect(s.playerId).toBe('eski');
     expect(s.completedLevels).toEqual(['proto_001']);
     expect(s.currencies.coins).toBe(120);
-    expect(s.unlockedShips).toContain('motorboat');
+    expect(s.unlockedShips).toContain('bowrider');
   });
 
   it('v1 kaydı (eğim ayarlı) v2\'ye yükselir: eğim silinir, ilerleme ve ayarlar korunur', () => {

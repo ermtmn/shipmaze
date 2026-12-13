@@ -1,9 +1,9 @@
 {
   "id": "proto_005",
   "order": 5,
-  "title": { "tr": "Feribotla İskeleye", "en": "Ferry to the Terminal" },
+  "title": { "tr": "Feribot İskelesine", "en": "Into the Ferry Terminal" },
   "mapId": "map_ferry_port",
-  "shipIds": ["ferry"],
+  "shipIds": ["center_console"],
   "spawn": { "x": 700, "y": 1880, "headingDeg": 0, "engineOrder": "stop" },
   "goal": { "type": "dock", "zone": { "x": 606, "y": 440, "radius": 32 }, "headingDeg": 0, "headingToleranceDeg": 25, "maxSpeedOnArrival": 1.2 },
   "weatherTimeline": [
@@ -16,8 +16,8 @@
   "timeTarget": { "parSec": 480, "goldSec": 400, "failAfterSec": 1000 },
   "scoringProfile": { "includesColreg": false },
   "tutorialHints": [
-    { "atSec": 0, "textKey": "hint.ferry_inertia" },
-    { "atSec": 20, "textKey": "hint.shoal_draft" },
-    { "atSec": 120, "textKey": "hint.ferry_slowdown" }
+    { "atSec": 0, "textKey": "hint.cc_speed" },
+    { "atSec": 20, "textKey": "hint.wind_drift" },
+    { "atSec": 120, "textKey": "hint.dock_slowdown" }
   ]
 }

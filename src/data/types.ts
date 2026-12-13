@@ -11,8 +11,13 @@
  * tests/schemas.test.ts bunu örnek verilerle doğrular.
  */
 
-export type ShipId = 'motorboat' | 'fishing' | 'ferry' | 'cargo' | 'container' | 'tanker';
-export const SHIP_IDS: readonly ShipId[] = ['motorboat', 'fishing', 'ferry', 'cargo', 'container', 'tanker'];
+/** Oyuncunun kullandığı hızlı tekneler (D-16): 12–20 knot, 10 model. */
+export type PlayerShipId = 'bowrider' | 'rib' | 'center_console' | 'cabin_cruiser' | 'pilot_boat' | 'sport_cruiser' | 'patrol_boat' | 'flybridge' | 'trawler_yacht' | 'superyacht';
+export const PLAYER_SHIP_IDS: readonly PlayerShipId[] = ['bowrider', 'rib', 'center_console', 'cabin_cruiser', 'pilot_boat', 'sport_cruiser', 'patrol_boat', 'flybridge', 'trawler_yacht', 'superyacht'];
+/** Yalnızca trafikte (NPC) ve batık olarak görünen gemiler. */
+export type TrafficShipId = 'motorboat' | 'fishing' | 'ferry' | 'cargo' | 'container' | 'tanker' | 'sailboat';
+export type ShipId = PlayerShipId | TrafficShipId;
+export const SHIP_IDS: readonly ShipId[] = [...PLAYER_SHIP_IDS, 'motorboat', 'fishing', 'ferry', 'cargo', 'container', 'tanker', 'sailboat'];
 
 export type HullZone = 'bow' | 'stern' | 'port' | 'starboard';
 export type MassClass = 'light' | 'medium' | 'heavy' | 'very_heavy';
@@ -37,6 +42,10 @@ export interface Vec2 {
 export interface ShipConfig {
   id: ShipId;
   displayName: { tr: string; en: string };
+  /** player: Filo'da görünen, oyuncunun kullandığı tekne; traffic: yalnızca trafik/batık (D-16). */
+  role: 'player' | 'traffic';
+  /** Yelkenli (COLREG Kural 18: makineli gemi yelkenliye yol verir). */
+  sailing?: boolean;
   dimensions: { length: number; beam: number };
   /** Su çekimi (m). Karaya oturma: waterDepth < draft + safetyMargin. */
   draft: number;

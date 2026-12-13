@@ -1,0 +1,111 @@
+{
+  "id": "pilot_boat",
+  "displayName": {
+    "tr": "Kılavuz Botu",
+    "en": "Pilot Boat"
+  },
+  "role": "player",
+  "dimensions": {
+    "length": 12,
+    "beam": 4.0
+  },
+  "draft": 1.1,
+  "massClass": "medium",
+  "movement": {
+    "maxSpeed": 8.23,
+    "acceleration": 0.9,
+    "deceleration": 0.9,
+    "engineOrderRatios": {
+      "stop": 0,
+      "dead_slow": 0.15,
+      "slow": 0.35,
+      "half": 0.6,
+      "full": 1
+    }
+  },
+  "rudder": {
+    "limitDeg": 35,
+    "rateDegSec": 55,
+    "yawGain": 1.0,
+    "yawDamping": 1.9
+  },
+  "resistance": {
+    "windArea": 0.7,
+    "currentFactor": 0.85
+  },
+  "hpByZone": {
+    "bow": 180,
+    "stern": 150,
+    "port": 170,
+    "starboard": 170
+  },
+  "floodRateByZone": {
+    "bow": 1.1,
+    "stern": 1.0,
+    "port": 1.05,
+    "starboard": 1.05
+  },
+  "systems": {
+    "engineHP": 95,
+    "rudderHP": 80
+  },
+  "cargoType": "none",
+  "unlockRule": {
+    "type": "level",
+    "levelId": "career_014"
+  },
+  "upgrades": [
+    {
+      "kind": "engine",
+      "levels": [
+        {
+          "cost": 200,
+          "multiplier": 1.03
+        },
+        {
+          "cost": 500,
+          "multiplier": 1.06
+        },
+        {
+          "cost": 1000,
+          "multiplier": 1.1
+        }
+      ]
+    },
+    {
+      "kind": "rudder",
+      "levels": [
+        {
+          "cost": 200,
+          "multiplier": 1.03
+        },
+        {
+          "cost": 500,
+          "multiplier": 1.06
+        }
+      ]
+    },
+    {
+      "kind": "hull",
+      "levels": [
+        {
+          "cost": 250,
+          "multiplier": 1.05
+        },
+        {
+          "cost": 600,
+          "multiplier": 1.1
+        }
+      ]
+    },
+    {
+      "kind": "maintenance",
+      "levels": [
+        {
+          "cost": 150,
+          "multiplier": 1.05
+        }
+      ]
+    }
+  ]
+}

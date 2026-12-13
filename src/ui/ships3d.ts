@@ -434,10 +434,345 @@ function ferry(L: number, B: number): THREE.Group {
   return g;
 }
 
+
+// ------------------------------------------------------------------
+// Oyuncunun hızlı tekneleri (D-16): 10 sürat teknesi / motoryat + trafik yelkenlisi.
+// Ortak parçalar: profil blok (yandan çizilen eğik üst yapı), cam, kokpit konsolu ve dümen simidi.
+// Her model userData.helm (kokpit kamerası göz noktası, yerel) ve userData.wheel (dönen simit) taşır.
+// ------------------------------------------------------------------
+
+const glassMat = () => mat('#16242e', { roughness: 0.06, metalness: 0.55 });
+const chrome = () => mat('#cfd6db', { metalness: 0.85, roughness: 0.25 });
+
+/** Yandan (z, y) profil çokgeninden x boyunca genişliği w olan blok. z: −baş, +kıç. */
+function profileBlock(w: number, pts: [number, number][], m: THREE.Material, x = 0): THREE.Mesh {
+  const shape = new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(-z, y)));
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: w, bevelEnabled: true, bevelSize: Math.min(0.08, w * 0.03), bevelThickness: Math.min(0.08, w * 0.03), bevelSegments: 1 });
+  geo.rotateY(Math.PI / 2);
+  geo.translate(-w / 2 + x, 0, 0);
+  return new THREE.Mesh(geo, m);
+}
+
+/** Profil bloğun iki yanına ve önüne koyu cam bandı (biraz dışarıda). */
+function windowBand(g: THREE.Group, w: number, pts: [number, number][]): void {
+  g.add(profileBlock(w + 0.06, pts, glassMat()));
+}
+
+/** Eğik ön cam: z konumunda, genişlik w, yükseklik h, geriye yatık. */
+function windshield(w: number, h: number, y: number, z: number, tilt = 0.55): THREE.Group {
+  const g = new THREE.Group();
+  const gl = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.04), mat('#9fc3d4', { roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.45 }));
+  gl.position.set(0, h / 2, 0);
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(w + 0.04, 0.05, 0.06), chrome());
+  frame.position.set(0, h, 0);
+  g.add(gl, frame);
+  g.position.set(0, y, z);
+  g.rotation.x = -tilt;
+  return g;
+}
+
+/**
+ * Dümen konsolu: gösterge panosu (iki ışıklı saat + harita ekranı), eğik dümen simidi, gaz kolu.
+ * Göz noktası simidin ~2 m gerisinde, ~0,9 m yukarısında.
+ */
+function helmConsole(g: THREE.Group, x: number, y: number, z: number, body = '#eef1f3', w = 0.95, standing = true, eyeH?: number): void {
+  const c = new THREE.Group();
+  const dark = mat('#1c2328', { roughness: 0.5 });
+  c.add(box(w, 0.85, 0.55, mat(body), 0, 0.425, 0));
+  const dash = box(w * 0.96, 0.05, 0.5, dark, 0, 0.9, -0.02);
+  dash.rotation.x = 0.35;
+  c.add(dash);
+  // saatler ve ekran
+  const glow = (col: string) => new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.55, roughness: 0.4 });
+  for (const sx of [-0.28, 0.28]) {
+    const gauge = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.03, 16), glow('#e9f3ff'));
+    gauge.rotation.x = Math.PI / 2 - 0.35;
+    gauge.position.set(sx * w, 0.98, -0.12);
+    c.add(gauge);
+  }
+  const screen = box(0.32, 0.2, 0.03, glow('#2f87b8'), 0, 0.99, -0.1);
+  screen.rotation.x = -0.35;
+  c.add(screen);
+  // dümen simidi (eğik)
+  const wheel = new THREE.Group();
+  wheel.add(new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.018, 8, 24), mat('#20262b', { roughness: 0.4 })));
+  for (let k = 0; k < 3; k++) { const sp = box(0.36, 0.022, 0.02, chrome()); sp.rotation.z = (k * Math.PI) / 3; wheel.add(sp); }
+  wheel.add(cyl(0.035, 0.05, chrome()).rotateX(Math.PI / 2));
+  const mount = new THREE.Group();
+  mount.add(wheel);
+  mount.position.set(-0.05, 1.03, 0.3);
+  mount.rotation.x = -0.5;
+  c.add(mount);
+  // gaz kolu
+  const lever = cyl(0.015, 0.16, chrome(), w * 0.36, 1.0, 0.16);
+  lever.rotation.x = 0.5;
+  c.add(lever, box(0.04, 0.04, 0.04, dark, w * 0.36, 1.08, 0.12));
+  c.position.set(x, y, z);
+  g.add(c);
+  g.userData.wheel = wheel;
+  // göz: simidin ~2 m gerisinde, 0,9 m yukarısında — konsol ekranın alt-ortasında, HUD'un üstünde kalır
+  g.userData.helm = { x: x - 0.05, y: y + (eyeH ?? (standing ? 1.95 : 1.85)), z: z + 2.3 };
+}
+
+/** Ortak hızlı tekne gövdesi (V karina, ayna kıç, yükselen baş). */
+function planingHull(g: THREE.Group, L: number, B: number, colors: HullSpec['colors'], deckColor = '#e9e5db', o: Partial<HullSpec> = {}): { y0: number; edge: THREE.Vector3[][]; h: HullSpec } {
+  const h: HullSpec = { L, B, freeboard: B * 0.34, draft: B * 0.18, sheerBow: B * 0.14, sheerStern: 0, rake: L * 0.06, transom: 0.88, fullness: 0.18, colors, ...o };
+  const { hull, deck, deckEdge } = buildHull(h);
+  g.add(new THREE.Mesh(hull, hullMat()));
+  g.add(new THREE.Mesh(deck, mat(deckColor, { roughness: 0.85 })));
+  return { y0: h.freeboard, edge: deckEdge, h };
+}
+
+function outboards(g: THREE.Group, n: number, L: number, B: number, y0: number, color = '#f1f1f1'): void {
+  for (let i = 0; i < n; i++) {
+    const ox = n === 1 ? 0 : (i - (n - 1) / 2) * B * 0.28;
+    const ob = new THREE.Group();
+    ob.add(box(0.42, 0.55, 0.5, mat(color, { roughness: 0.35 }), 0, y0 + 0.12, 0));
+    ob.add(box(0.14, 0.9, 0.2, mat('#2b3035'), 0, y0 - 0.55, 0.06));
+    ob.position.set(ox, 0, L * 0.5 + 0.3);
+    g.add(ob);
+  }
+}
+
+function swimPlatform(g: THREE.Group, L: number, B: number, y: number): void {
+  g.add(box(B * 0.86, 0.1, Math.max(0.6, L * 0.05), mat('#a8754a', { roughness: 0.8 }), 0, y, L * 0.5 + Math.max(0.3, L * 0.025)));
+}
+
+function bowrider(L: number, B: number): THREE.Group {
+  const g = new THREE.Group();
+  const { y0, edge } = planingHull(g, L, B, { topside: '#fbfbfb', sheerStrake: '#1d4f91', boottop: '#1d4f91', bottom: '#30404b' });
+  const cushion = mat('#efe6d2', { roughness: 0.9 });
+  // açık baş oturma yeri (U)
+  for (const sx of [-1, 1]) g.add(box(0.35, 0.3, L * 0.2, cushion, sx * B * 0.3, y0 + 0.12, -L * 0.25));
+  g.add(windshield(B * 0.86, 0.42, y0 + 0.35, -L * 0.07, 0.75));
+  // iki yan konsol: sancakta dümen
+  g.add(box(0.7, 0.6, 0.6, mat('#f4f4f4'), -B * 0.26, y0 + 0.3, -L * 0.01));
+  helmConsole(g, B * 0.24, y0 - 0.25, -L * 0.02, '#f4f4f4', 0.7, false);
+  g.add(box(B * 0.82, 0.38, 0.55, cushion, 0, y0 + 0.15, L * 0.36));
+  outboards(g, 1, L, B, y0);
+  g.add(railing(edge, Math.round(ST * 0.7), ST - 1, 0.25, 0.02, chrome()));
+  navLights(g, B * 0.44, y0 + 0.12, -L * 0.32, { y: y0 + 1.4, z: L * 0.42 }, { y: y0 + 1.4, z: L * 0.42 });
+  return g;
+}
+
+function rib(L: number, B: number): THREE.Group {
+  const g = new THREE.Group();
+  const { y0, edge } = planingHull(g, L, B * 0.86, { topside: '#3a4249', boottop: '#2a3036', bottom: '#2a3036' }, '#3e464d', { freeboard: B * 0.24 });
+  // şişme borular
+  const tube = mat('#3b3f44', { roughness: 0.7 });
+  for (const side of [0, 1]) {
+    const pts = edge.slice(1).map((e) => e[side]!.clone().multiplyScalar(1.08).setY(e[side]!.y + 0.12));
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, B * 0.12, 10), tube));
+  }
+  const bowPts = [edge[ST - 2]![0]!.clone().multiplyScalar(1.08), edge[ST - 1]![0]!.clone().setX(0), edge[ST - 2]![1]!.clone().multiplyScalar(1.08)].map((p) => p.setY(p.y + 0.12));
+  g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(bowPts), 10, B * 0.12, 10), tube));
+  for (const sx of [-1, 1]) g.add(box(0.05, 0.12, L * 0.5, mat('#ff7a1a'), sx * B * 0.55, y0 + 0.18, 0));
+  helmConsole(g, 0, y0 - 0.15, -L * 0.02, '#2f363c', 0.6);
+  g.add(windshield(0.7, 0.28, y0 + 0.75, -L * 0.02 - 0.3, 0.6));
+  g.add(box(0.5, 0.75, 0.45, mat('#22282d'), 0, y0 + 0.35, L * 0.12));
+  outboards(g, 1, L, B, y0, '#1c1f22');
+  navLights(g, B * 0.4, y0 + 0.3, -L * 0.3, { y: y0 + 1.6, z: L * 0.3 }, { y: y0 + 1.6, z: L * 0.3 });
+  return g;
+}
+
+function centerConsole(L: number, B: number): THREE.Group {
+  const g = new THREE.Group();
+  const { y0, edge } = planingHull(g, L, B, { topside: '#f7f8f8', sheerStrake: '#5aa7d6', boottop: '#2b6f9e', bottom: '#2c3a44' });
+  helmConsole(g, 0, y0 - 0.2, -L * 0.02, '#f7f8f8', 0.9);
+  g.add(windshield(1.0, 0.35, y0 + 0.65, -L * 0.02 - 0.32, 0.5));
+  // T-top: dört boru, tente
+  for (const sx of [-1, 1]) for (const dz of [-0.55, 0.85]) g.add(cyl(0.035, 1.6, chrome(), sx * 0.5, y0 + 1.0, -L * 0.02 + dz, 6));
+  g.add(box(1.5, 0.08, 1.9, mat('#e9eef1'), 0, y0 + 1.82, -L * 0.02 + 0.15));
+  g.add(box(0.8, 0.8, 0.5, mat('#e9e5db'), 0, y0 + 0.2, L * 0.13));
+  g.add(box(0.7, 0.45, 0.5, mat('#e9e5db'), 0, y0 + 0.1, -L * 0.25));
+  outboards(g, 2, L, B, y0);
+  g.add(railing(edge, Math.round(ST * 0.7), ST - 1, 0.28, 0.022, chrome()));
+  navLights(g, B * 0.44, y0 + 0.15, -L * 0.32, { y: y0 + 2.0, z: -L * 0.02 }, { y: y0 + 2.0, z: -L * 0.02 });
+  return g;
+}
+
+function cabinCruiser(L: number, B: number): THREE.Group {
+  const g = new THREE.Group();
+  const { y0, edge } = planingHull(g, L, B, { topside: '#fafafa', sheerStrake: '#b5202b', boottop: '#b5202b', bottom: '#2d3a44' });
+  const white = mat('#fbfbfb', { roughness: 0.45 });
+  const cab: [number, number][] = [[-L * 0.4, y0 + 0.05], [-L * 0.12, y0 + 0.62], [-L * 0.06, y0 + 0.62], [-L * 0.06, y0 - 0.05], [-L * 0.4, y0 - 0.05]];
+  g.add(profileBlock(B * 0.72, cab, white));
+  windowBand(g, B * 0.72, [[-L * 0.28, y0 + 0.28], [-L * 0.15, y0 + 0.5], [-L * 0.1, y0 + 0.5], [-L * 0.1, y0 + 0.32]]);
+  g.add(windshield(B * 0.85, 0.5, y0 + 0.62, -L * 0.06, 0.6));
+  helmConsole(g, B * 0.22, y0 - 0.2, L * 0.03, '#f4f4f4', 0.75, false);
+  g.add(box(B * 0.8, 0.4, 0.6, mat('#e7dcc6'), 0, y0 + 0.1, L * 0.36));
+  swimPlatform(g, L, B, 0.3);
+  g.add(railing(edge, Math.round(ST * 0.62), ST - 1, 0.3, 0.022, chrome()));
+  navLights(g, B * 0.44, y0 + 0.2, -L * 0.3, { y: y0 + 1.9, z: L * 0.1 }, { y: y0 + 1.0, z: L * 0.48 });
+  return g;
+}
+
+function pilotBoat(L: number, B: number): THREE.Group {
+  const g = new THREE.Group();
+  const { y0 } = planingHull(g, L, B, { topside: '#ee7623', sheerStrake: '#ee7623', boottop: '#1b1b1b', bottom: '#1b1b1b' }, '#5c6368', { fullness: 0.3, freeboard: B * 0.36 });
+  // usturmaça (siyah yastık) küpeşte boyunca
+  for (const sx of [-1, 1]) g.add(box(0.22, 0.3, L * 0.78, mat('#151515', { roughness: 0.9 }), sx * B * 0.5, y0 - 0.1, L * 0.02));
+  const wh: [number, number][] = [[-L * 0.12, y0], [-L * 0.08, y0 + 2.1], [L * 0.2, y0 + 2.1], [L * 0.22, y0]];
+  g.add(profileBlock(B * 0.7, wh, mat('#f4f4f2', { roughness: 0.4 })));
+  windowBand(g, B * 0.7, [[-L * 0.1, y0 + 1.2], [-L * 0.085, y0 + 1.95], [L * 0.19, y0 + 1.95], [L * 0.2, y0 + 1.2]]);
+  helmConsole(g, 0, y0 - 0.1, -L * 0.04, '#5c6368', 1.1);
+  g.add(cyl(0.06, 2.0, mat('#d9dde0'), 0, y0 + 3.1, L * 0.2, 6));
+  const radar = box(1.2, 0.08, 0.2, mat('#2d3338'), 0, y0 + 3.5, L * 0.2);
+  g.add(radar);
+  g.userData.radar = radar;
+  navLights(g, B * 0.47, y0 + 1.6, -L * 0.04, { y: y0 + 4.0, z: L * 0.2 }, { y: y0 + 0.6, z: L * 0.49 });
+  return g;
+}
+
+function sportCruiser(L: number, B: number): THREE.Group {
+  const g = new THREE.Group();
+  const { y0, edge } = planingHull(g, L, B, { topside: '#f8f8f8', sheerStrake: '#2e3338', boottop: '#2e3338', bottom: '#2c3a44' }, '#b98b5e');
+  const white = mat('#fafafa', { roughness: 0.4 });
+  // uzun, eğik üst yapı + hardtop
+  const sup: [number, number][] = [[-L * 0.3, y0 + 0.1], [-L * 0.08, y0 + 1.6], [L * 0.2, y0 + 1.65], [L * 0.22, y0 + 1.4], [L * 0.22, y0 - 0.05], [-L * 0.3, y0 - 0.05]];
+  g.add(profileBlock(B * 0.78, sup, white));
+  windowBand(g, B * 0.78, [[-L * 0.22, y0 + 0.45], [-L * 0.08, y0 + 1.5], [L * 0.2, y0 + 1.55], [L * 0.2, y0 + 0.6]]);
+  for (const sx of [-1, 1]) g.add(box(0.05, 0.16, L * 0.45, glassMat(), sx * B * 0.5, y0 - 0.3, -L * 0.02));
+  helmConsole(g, B * 0.2, y0 - 0.4, -L * 0.04, '#f4f4f4', 0.8, false, 1.85);
+  swimPlatform(g, L, B, 0.32);
+  g.add(railing(edge, Math.round(ST * 0.66), ST - 1, 0.3, 0.022, chrome()));
+  navLights(g, B * 0.45, y0 + 0.2, -L * 0.33, { y: y0 + 1.5, z: L * 0.12 }, { y: y0 + 0.9, z: L * 0.49 });
+  return g;
+}
+
+function patrolBoat(L: number, B: number): THREE.Group {
+  const g = new THREE.Group();
+  const grey = '#7c8a94';
+  const { y0, edge } = planingHull(g, L, B, { topside: grey, sheerStrake: '#e8702a', boottop: '#262c31', bottom: '#262c31' }, '#4e575e', { fullness: 0.25 });
+  for (const sx of [-1, 1]) g.add(box(0.06, 0.25, L * 0.5, mat('#e8702a'), sx * B * 0.5, y0 * 0.6, -L * 0.1));
+  const wh: [number, number][] = [[-L * 0.14, y0], [-L * 0.08, y0 + 2.2], [L * 0.16, y0 + 2.2], [L * 0.18, y0]];
+  g.add(profileBlock(B * 0.74, wh, mat('#cdd3d7', { roughness: 0.5 })));
+  windowBand(g, B * 0.74, [[-L * 0.12, y0 + 1.3], [-L * 0.085, y0 + 2.05], [L * 0.15, y0 + 2.05], [L * 0.16, y0 + 1.3]]);
+  helmConsole(g, 0, y0 - 0.1, -L * 0.06, '#4e575e', 1.1);
+  // direk, ışık çubuğu (mavi tepe lambası)
+  g.add(cyl(0.07, 2.4, mat('#d9dde0'), 0, y0 + 3.3, L * 0.2, 6));
+  g.add(box(1.3, 0.1, 0.25, mat('#2d3338'), 0, y0 + 3.6, L * 0.2));
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), new THREE.MeshBasicMaterial({ color: 0x3a7bff }));
+  beacon.position.set(0, y0 + 4.55, L * 0.2);
+  const bs = glowSprite(0x3a7bff, 3);
+  bs.position.copy(beacon.position);
+  bs.userData.flash = 8;
+  g.add(beacon, bs);
+  g.add(railing(edge, Math.round(ST * 0.55), ST - 1, 0.45, 0.03, mat('#c8d0d6')));
+  navLights(g, B * 0.47, y0 + 1.7, -L * 0.06, { y: y0 + 4.2, z: L * 0.2 }, { y: y0 + 0.6, z: L * 0.49 });
+  return g;
+}
+
+function flybridge(L: number, B: number): THREE.Group {
+  const g = new THREE.Group();
+  const { y0, edge } = planingHull(g, L, B, { topside: '#fbfbfb', sheerStrake: '#0f2a4a', boottop: '#0f2a4a', bottom: '#2a3843' }, '#b98b5e', { freeboard: B * 0.38 });
+  const white = mat('#fbfbfb', { roughness: 0.4 });
+  const salon: [number, number][] = [[-L * 0.28, y0], [-L * 0.16, y0 + 1.9], [L * 0.22, y0 + 1.95], [L * 0.24, y0]];
+  g.add(profileBlock(B * 0.84, salon, white));
+  windowBand(g, B * 0.84, [[-L * 0.24, y0 + 0.75], [-L * 0.17, y0 + 1.6], [L * 0.2, y0 + 1.62], [L * 0.21, y0 + 0.8]]);
+  // flybridge güvertesi ve üst dümen
+  const fb = y0 + 2.0;
+  g.add(profileBlock(B * 0.8, [[-L * 0.14, fb], [-L * 0.12, fb + 0.35], [L * 0.24, fb + 0.35], [L * 0.24, fb]], white));
+  helmConsole(g, B * 0.12, fb + 0.3, -L * 0.07, '#f4f4f4', 0.9, false);
+  g.add(windshield(B * 0.6, 0.3, fb + 0.6, -L * 0.13, 0.7));
+  for (const sx of [-1, 1]) for (const dz of [-0.05, 0.2]) g.add(cyl(0.035, 2.2, chrome(), sx * B * 0.36, fb + 1.45, L * dz, 6));
+  g.add(box(B * 0.78, 0.07, L * 0.3, mat('#1d3f63'), 0, fb + 2.55, L * 0.08));
+  swimPlatform(g, L, B, 0.4);
+  g.add(railing(edge, Math.round(ST * 0.45), ST - 1, 0.65, 0.025, chrome()));
+  navLights(g, B * 0.46, y0 + 1.0, -L * 0.2, { y: fb + 3.0, z: L * 0.12 }, { y: y0 + 0.8, z: L * 0.49 });
+  return g;
+}
+
+function trawlerYacht(L: number, B: number): THREE.Group {
+  const g = new THREE.Group();
+  const { y0, edge } = planingHull(g, L, B, { topside: '#21493b', sheerStrake: '#f4f1e8', boottop: '#f4f1e8', bottom: '#7a2421' }, '#a8754a', { fullness: 0.55, freeboard: B * 0.42, sheerBow: B * 0.2, draft: B * 0.3, rake: L * 0.03, transom: 0.8 });
+  const cream = mat('#f4f1e8', { roughness: 0.5 });
+  g.add(profileBlock(B * 0.82, [[-L * 0.2, y0], [-L * 0.2, y0 + 2.0], [L * 0.3, y0 + 2.0], [L * 0.3, y0]], cream));
+  windowBand(g, B * 0.82, [[-L * 0.18, y0 + 1.0], [-L * 0.18, y0 + 1.7], [L * 0.28, y0 + 1.7], [L * 0.28, y0 + 1.0]]);
+  // dik camlı dümen evi
+  const ph = y0 + 2.0;
+  g.add(profileBlock(B * 0.66, [[-L * 0.17, ph], [-L * 0.15, ph + 1.9], [L * 0.06, ph + 1.9], [L * 0.06, ph]], cream));
+  windowBand(g, B * 0.66, [[-L * 0.165, ph + 0.9], [-L * 0.151, ph + 1.82], [L * 0.05, ph + 1.82], [L * 0.05, ph + 0.9]]);
+  helmConsole(g, 0, ph - 0.2, -L * 0.1, '#7a5638', 1.0);
+  g.add(cyl(0.08, 3.4, mat('#d9dde0'), 0, ph + 3.5, L * 0.1, 6));
+  const boom = cyl(0.05, L * 0.25, mat('#d9dde0'), 0, ph + 2.3, L * 0.22, 6);
+  boom.rotation.x = Math.PI / 2 - 0.3;
+  g.add(boom);
+  g.add(railing(edge, 2, ST - 1, 0.7, 0.03, mat('#a8754a', { roughness: 0.8 })));
+  navLights(g, B * 0.47, ph + 0.4, -L * 0.14, { y: ph + 5.0, z: L * 0.1 }, { y: y0 + 0.8, z: L * 0.49 });
+  return g;
+}
+
+function superyacht(L: number, B: number): THREE.Group {
+  const g = new THREE.Group();
+  const { y0, edge } = planingHull(g, L, B, { topside: '#fdfdfd', sheerStrake: '#fdfdfd', boottop: '#1a2733', bottom: '#2a3843' }, '#b98b5e', { freeboard: B * 0.4, fullness: 0.32 });
+  const white = mat('#fdfdfd', { roughness: 0.35 });
+  for (const sx of [-1, 1]) g.add(box(0.05, 0.45, L * 0.55, glassMat(), sx * B * 0.49, y0 * 0.6, -L * 0.02));
+  const decks: { f: number; a: number; h: number; w: number }[] = [
+    { f: -0.3, a: 0.34, h: 2.2, w: 0.9 },
+    { f: -0.18, a: 0.22, h: 2.0, w: 0.82 },
+    { f: -0.06, a: 0.1, h: 1.6, w: 0.64 },
+  ];
+  let y = y0;
+  for (const d of decks) {
+    g.add(profileBlock(B * d.w, [[L * d.f, y], [L * (d.f + 0.06), y + d.h], [L * d.a, y + d.h], [L * (d.a + 0.02), y]], white));
+    windowBand(g, B * d.w, [[L * (d.f + 0.02), y + d.h * 0.35], [L * (d.f + 0.055), y + d.h * 0.85], [L * (d.a - 0.01), y + d.h * 0.85], [L * d.a, y + d.h * 0.35]]);
+    y += d.h;
+  }
+  // açık köprü: en üst katın çatısında (kokpit kamerası cam bantlarının üstünden bakar)
+  helmConsole(g, 0, y, L * -0.035, '#20262b', 1.1);
+  g.add(windshield(B * 0.5, 0.35, y + 0.95, L * -0.035 - 0.3, 0.6));
+  // radar kemeri
+  const arch = new THREE.Mesh(new THREE.TorusGeometry(B * 0.28, 0.12, 8, 20, Math.PI), white);
+  arch.position.set(0, y, L * 0.1);
+  g.add(arch);
+  const radar = box(1.8, 0.1, 0.3, mat('#2d3338'), 0, y + B * 0.3, L * 0.1);
+  g.add(radar);
+  g.userData.radar = radar;
+  swimPlatform(g, L, B, 0.45);
+  g.add(railing(edge, Math.round(ST * 0.5), ST - 1, 0.8, 0.03, chrome()));
+  navLights(g, B * 0.48, y0 + 2.6, -L * 0.15, { y: y + B * 0.42, z: L * 0.1 }, { y: y0 + 0.9, z: L * 0.49 });
+  return g;
+}
+
+/** Trafik yelkenlisi: direk, ana yelken ve flok (motorsuz seyir; Kural 18). */
+function sailboat(L: number, B: number): THREE.Group {
+  const g = new THREE.Group();
+  const h: HullSpec = { L, B, freeboard: B * 0.3, draft: B * 0.25, sheerBow: B * 0.1, sheerStern: B * 0.02, rake: L * 0.06, transom: 0.6, fullness: 0.35, colors: { topside: '#f7f7f5', sheerStrake: '#1d3f63', boottop: '#1d3f63', bottom: '#8c2a2a' } };
+  const { hull, deck } = buildHull(h);
+  g.add(new THREE.Mesh(hull, hullMat()), new THREE.Mesh(deck, mat('#c9a477', { roughness: 0.85 })));
+  const y0 = h.freeboard;
+  g.add(profileBlock(B * 0.5, [[-L * 0.12, y0], [-L * 0.05, y0 + 0.45], [L * 0.12, y0 + 0.45], [L * 0.14, y0]], mat('#f7f7f5')));
+  const mastH = L * 1.25;
+  g.add(cyl(0.07, mastH, mat('#d9dde0'), 0, y0 + mastH / 2, -L * 0.08, 6));
+  const sailMat = new THREE.MeshStandardMaterial({ color: '#fbfaf4', roughness: 0.8, side: THREE.DoubleSide });
+  const tri = (pts: [number, number][]) => {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pts.flatMap(([z, y]) => [0, y, z]), 3));
+    geo.computeVertexNormals();
+    return new THREE.Mesh(geo, sailMat);
+  };
+  const main = tri([[-L * 0.08, y0 + 1.0], [-L * 0.08, y0 + mastH * 0.96], [L * 0.32, y0 + 1.1]]);
+  const jib = tri([[-L * 0.45, y0 + 0.4], [-L * 0.09, y0 + mastH * 0.82], [-L * 0.12, y0 + 0.8]]);
+  main.rotation.y = 0.25;
+  jib.rotation.y = 0.18;
+  g.add(main, jib);
+  const boom = cyl(0.05, L * 0.4, mat('#d9dde0'), 0, y0 + 1.05, L * 0.12, 6);
+  boom.rotation.x = Math.PI / 2;
+  boom.rotation.z = 0.25;
+  g.add(boom);
+  navLights(g, B * 0.44, y0 + 0.15, -L * 0.36, undefined, { y: y0 + 0.5, z: L * 0.5 }, { y: y0 + mastH, z: -L * 0.08 });
+  return g;
+}
+
 export function buildShipModel(cfg: ShipConfig): THREE.Group {
   const L = cfg.dimensions.length;
   const B = cfg.dimensions.beam;
-  const build = { motorboat, fishing, ferry, cargo, container, tanker }[cfg.id] ?? ferry;
+  const build = {
+    motorboat, fishing, ferry, cargo, container, tanker, sailboat,
+    bowrider, rib, center_console: centerConsole, cabin_cruiser: cabinCruiser, pilot_boat: pilotBoat,
+    sport_cruiser: sportCruiser, patrol_boat: patrolBoat, flybridge, trawler_yacht: trawlerYacht, superyacht,
+  }[cfg.id] ?? ferry;
   const g = build(L, B);
   g.traverse((o) => {
     if ((o as THREE.Mesh).isMesh && !(o.userData.glow)) {

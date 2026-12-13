@@ -49,7 +49,7 @@ export class NpcShip {
   }
 
   get kin(): Kin {
-    return { pos: this.state.pos, headingDeg: this.state.headingDeg, speed: Math.max(0, this.state.u), length: this.cfg.dimensions.length };
+    return { pos: this.state.pos, headingDeg: this.state.headingDeg, speed: Math.max(0, this.state.u), length: this.cfg.dimensions.length, sailing: this.cfg.sailing === true };
   }
 
   private target(): Vec2 {

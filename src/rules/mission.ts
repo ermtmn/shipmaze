@@ -138,7 +138,7 @@ export class Mission {
   }
 
   get playerKin(): Kin {
-    return { pos: this.state.pos, headingDeg: this.state.headingDeg, speed: Math.max(0, this.state.u), length: this.ship.dimensions.length };
+    return { pos: this.state.pos, headingDeg: this.state.headingDeg, speed: Math.max(0, this.state.u), length: this.ship.dimensions.length, sailing: this.ship.sailing === true };
   }
 
   private seabed = { depthAt: (x: number, y: number) => this.world.depthAt(x, y), isHard: (x: number, y: number) => this.world.hardHit(x, y) !== null };

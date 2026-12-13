@@ -21,6 +21,8 @@ export interface HudCallbacks {
   onPause: () => void;
   /** Kamerayı 180° çevir (D-06). */
   onCameraFlip?: () => void;
+  /** Dış / kokpit kamera geçişi (D-19). */
+  onCameraView?: () => void;
 }
 
 const esc = (v: string) => v.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -80,6 +82,7 @@ export class Hud {
       </div>
       <div class="mini"><canvas width="168" height="168"></canvas></div>
       <button class="panel cam-flip" aria-label="${t('hud.camera_flip')}"><svg viewBox="-20 -20 40 40" aria-hidden="true"><g class="cam-rose"><path d="M0 -15 L5 0 L0 -3 L-5 0Z" fill="#ff6b5a"/><path d="M0 15 L5 0 L0 3 L-5 0Z" fill="#e8e2d0"/><text y="-8" text-anchor="middle" font-size="7" font-weight="800" fill="#fff" class="cam-n">N</text></g><path d="M13 -9 A15 15 0 0 1 13 9" fill="none" stroke="#c9a24a" stroke-width="2.4"/><path d="M13 9 l-4 -1 l4 4 l1 -4z" fill="#c9a24a"/></svg></button>
+      <button class="panel cam-view" aria-label="${t('hud.camera_view')}" title="${t('hud.camera_view')}"><svg viewBox="-20 -20 40 40" aria-hidden="true"><circle r="12" fill="none" stroke="#e8d49a" stroke-width="2.6"/><circle r="3.2" fill="#e8d49a"/><g stroke="#e8d49a" stroke-width="2.2" stroke-linecap="round"><path d="M0 -3 V-12 M2.6 1.5 L10.4 6 M-2.6 1.5 L-10.4 6"/><path d="M0 -12 V-17 M10.4 6 L14.7 8.5 M-10.4 6 L-14.7 8.5 M0 12 V17 M10.4 -6 L14.7 -8.5 M-10.4 -6 L-14.7 -8.5"/></g></svg><span class="cam-view-lbl"></span></button>
       <div class="panel status calm" title="${t('hud.damage_tip')}"><span class="st-title">${t('hud.damage')}</span>
         <div class="hull" aria-label="${t('result.hull')}">${ZONES.map((z) => `<i class="hz hz-${z}"></i>`).join('')}</div>
         <div class="sys"><span class="flood-l">${t('hud.flood')}</span><div class="flood"><b></b></div><span class="sys-eng">⚙</span><span class="sys-rud">⎈</span></div>
@@ -102,11 +105,24 @@ export class Hud {
       e.preventDefault();
       cb.onCameraFlip?.();
     });
+    this.q<HTMLElement>('.cam-view').addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      cb.onCameraView?.();
+    });
+  }
+
+  /** Kamera görünümüne göre: kokpitte mini harita hep açık, 180° çevirme gizli. */
+  applyView(rig: CameraRig): void {
+    const cockpit = rig.view === 'cockpit';
+    this.q<HTMLElement>('.mini').style.display = rig.mode === 'follow' || cockpit ? 'block' : 'none';
+    this.q<HTMLElement>('.cam-flip').style.visibility = cockpit ? 'hidden' : 'visible';
+    this.q<HTMLElement>('.cam-view').classList.toggle('on', cockpit);
+    this.q<HTMLElement>('.cam-view-lbl').textContent = cockpit ? t('hud.view_out') : t('hud.view_in');
   }
 
   setup(m: Mission, rig: CameraRig): void {
     this.q<HTMLElement>('.m-title').textContent = loc(m.level.title);
-    this.q<HTMLElement>('.mini').style.display = rig.mode === 'follow' ? 'block' : 'none';
+    this.applyView(rig);
     this.buildMinimap(m.world.config);
     this.telegraph.setOrder(m.level.spawn.engineOrder, false);
     this.helm.set(0);

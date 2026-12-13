@@ -1,0 +1,111 @@
+{
+  "id": "center_console",
+  "displayName": {
+    "tr": "Açık Konsol Tekne",
+    "en": "Center Console"
+  },
+  "role": "player",
+  "dimensions": {
+    "length": 8.2,
+    "beam": 2.8
+  },
+  "draft": 0.6,
+  "massClass": "light",
+  "movement": {
+    "maxSpeed": 8.74,
+    "acceleration": 1.4,
+    "deceleration": 1.3,
+    "engineOrderRatios": {
+      "stop": 0,
+      "dead_slow": 0.15,
+      "slow": 0.35,
+      "half": 0.6,
+      "full": 1
+    }
+  },
+  "rudder": {
+    "limitDeg": 35,
+    "rateDegSec": 68,
+    "yawGain": 1.15,
+    "yawDamping": 2.0
+  },
+  "resistance": {
+    "windArea": 0.55,
+    "currentFactor": 0.85
+  },
+  "hpByZone": {
+    "bow": 110,
+    "stern": 90,
+    "port": 100,
+    "starboard": 100
+  },
+  "floodRateByZone": {
+    "bow": 1.1,
+    "stern": 1.0,
+    "port": 1.05,
+    "starboard": 1.05
+  },
+  "systems": {
+    "engineHP": 65,
+    "rudderHP": 55
+  },
+  "cargoType": "none",
+  "unlockRule": {
+    "type": "level",
+    "levelId": "proto_004"
+  },
+  "upgrades": [
+    {
+      "kind": "engine",
+      "levels": [
+        {
+          "cost": 200,
+          "multiplier": 1.03
+        },
+        {
+          "cost": 500,
+          "multiplier": 1.06
+        },
+        {
+          "cost": 1000,
+          "multiplier": 1.1
+        }
+      ]
+    },
+    {
+      "kind": "rudder",
+      "levels": [
+        {
+          "cost": 200,
+          "multiplier": 1.03
+        },
+        {
+          "cost": 500,
+          "multiplier": 1.06
+        }
+      ]
+    },
+    {
+      "kind": "hull",
+      "levels": [
+        {
+          "cost": 250,
+          "multiplier": 1.05
+        },
+        {
+          "cost": 600,
+          "multiplier": 1.1
+        }
+      ]
+    },
+    {
+      "kind": "maintenance",
+      "levels": [
+        {
+          "cost": 150,
+          "multiplier": 1.05
+        }
+      ]
+    }
+  ]
+}

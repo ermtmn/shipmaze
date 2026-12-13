@@ -64,6 +64,7 @@ export class GameSession {
       },
       onPause: () => o.onPause(),
       onCameraFlip: () => this.scene.rig.flip(),
+      onCameraView: () => { this.scene.rig.toggleView(); this.hud.applyView(this.scene.rig); },
     });
     this.hud.assistantMode = o.settings.assistantMode;
     o.root.replaceChildren(this.canvas, this.hud.root);

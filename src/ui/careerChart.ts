@@ -65,66 +65,131 @@ const GRASS: RGB = [98, 140, 70];
 const FOREST: RGB = [52, 96, 46];
 const ROCK: RGB = [128, 120, 108];
 
-let cache: { key: string; canvas: HTMLCanvasElement } | null = null;
+/** Haritayı oluşturan, bir kez hazırlanıp önbelleğe alınan veri: yükseklik fonksiyonu ve süslemeler. */
+interface ChartModel {
+  key: string;
+  W: number;
+  H: number;
+  heightAt: (x: number, y: number) => number;
+  bandOf: (y: number) => ChartBand['kind'];
+  trees: { x: number; y: number; s: number }[];
+  rocks: { x: number; y: number; rot: number }[];
+  buoys: { x: number; y: number; side: number }[];
+  boats: { x: number; y: number; ang: number }[];
+  lights: { x: number; y: number }[];
+  waves: { x: number; y: number }[];
+}
 
-/**
- * @param path örnekleme noktaları (rota boyunca sık), CSS piksel
- * @param bandOf y → bölge türü
- */
-export function careerChart(W: number, H: number, path: P[], nodes: P[], bandOf: (y: number) => ChartBand['kind']): HTMLCanvasElement {
+let model: ChartModel | null = null;
+const tileCache = new Map<string, HTMLCanvasElement>();
+
+/** Karo yüksekliği (harita birimi = CSS piksel). */
+export const TILE_H = 1024;
+
+function buildModel(W: number, H: number, path: P[], nodes: P[], bandOf: (y: number) => ChartBand['kind']): ChartModel {
   const key = `${W}x${H}:${path.length}`;
-  if (cache?.key === key) return cache.canvas;
-  const S = 0.5; // yükseklik alanı çözünürlüğü (CSS pikselin yarısı), sonra yumuşak büyütülür
-  const gw = Math.ceil(W * S), gh = Math.ceil(H * S);
+  if (model?.key === key) return model;
   // rota mesafesi: satır başına yakın rota noktaları
   const byRow: P[][] = Array.from({ length: Math.ceil(H / 40) + 1 }, () => []);
   for (const p of path) {
     const r = Math.floor(p.y / 40);
     for (let k = r - 2; k <= r + 2; k++) byRow[k]?.push(p);
   }
-  const hgt = new Float32Array(gw * gh);
-  for (let j = 0; j < gh; j++) {
-    const y = j / S;
-    const near = byRow[Math.floor(y / 40)] ?? [];
-    for (let i = 0; i < gw; i++) {
-      const x = i / S;
-      let d = 1e9;
-      for (const p of near) {
-        const dd = (p.x - x) * (p.x - x) + (p.y - y) * (p.y - y);
-        if (dd < d) d = dd;
-      }
-      d = Math.sqrt(d);
-      const n = fbm(x * 0.011 + 5, y * 0.011 + 11, 5);
-      const det = fbm(x * 0.045, y * 0.045, 3);
-      // adalar: gürültü; rota çevresinde kanal açılır, kenarlarda kıyılar
-      let h = (n - 0.5) * 2.2 + (det - 0.5) * 0.35 + 0.15;
-      h -= Math.max(0, 1 - d / 46) * 1.6;
-      // kenar şeritleri çoğunlukla kara (çerçeve hissi)
-      h += ss(W * 0.3, W * 0.02, Math.min(x, W - x)) * 0.35;
-      hgt[j * gw + i] = h;
+  const heightAt = (x: number, y: number): number => {
+    const near = byRow[Math.max(0, Math.floor(y / 40))] ?? [];
+    let d = 1e9;
+    for (const p of near) {
+      const dd = (p.x - x) * (p.x - x) + (p.y - y) * (p.y - y);
+      if (dd < d) d = dd;
+    }
+    d = Math.sqrt(d);
+    const n = fbm(x * 0.011 + 5, y * 0.011 + 11, 5);
+    const det = fbm(x * 0.045, y * 0.045, 3);
+    // adalar: gürültü; rota çevresinde kanal açılır, kenarlarda kıyılar
+    let h = (n - 0.5) * 2.2 + (det - 0.5) * 0.35 + 0.15;
+    h -= Math.max(0, 1 - d / 46) * 1.6;
+    h += ss(W * 0.3, W * 0.02, Math.min(x, W - x)) * 0.35;
+    return h;
+  };
+  const r = rng(77);
+  const nearNode = (x: number, y: number, rr: number) => nodes.some((p) => Math.abs(p.x - x) < rr && Math.abs(p.y - y) < rr);
+  const trees: ChartModel['trees'] = [];
+  for (let k = 0; k < (W * H) / 140; k++) {
+    const x = r() * W, y = r() * H;
+    const h = heightAt(x, y);
+    if (h < 0.12 || h > 0.75 || fbm(x * 0.045 + 30, y * 0.045, 3) < 0.42) continue;
+    trees.push({ x, y, s: 2.2 + r() * 2.6 });
+  }
+  const rocks: ChartModel['rocks'] = [], buoys: ChartModel['buoys'] = [];
+  for (let k = 0; k < path.length; k += 7) {
+    const p = path[k]!;
+    const side = r() < 0.5 ? -1 : 1;
+    const x = p.x + side * (24 + r() * 12), y = p.y + (r() - 0.5) * 20;
+    if (heightAt(x, y) > -0.02 || nearNode(x, y, 26)) continue;
+    if (r() < 0.55) rocks.push({ x, y, rot: r() });
+    else buoys.push({ x, y, side });
+  }
+  const boats: ChartModel['boats'] = [];
+  for (let k = 11; k < path.length - 5; k += 23 + Math.floor(r() * 10)) {
+    const p = path[k]!, q = path[k + 3]!;
+    if (nearNode(p.x, p.y, 34)) continue;
+    const off = (r() < 0.5 ? -1 : 1) * 12;
+    boats.push({ x: p.x + off, y: p.y, ang: Math.atan2(q.y - p.y, q.x - p.x) + (r() < 0.5 ? Math.PI : 0) });
+  }
+  const lights: ChartModel['lights'] = [];
+  for (const p of nodes.filter((_, i) => [0, 10, 20, 30, 40, 50, 70, 90].includes(i))) {
+    for (let t = 0; t < 30; t++) {
+      const x = p.x + (r() < 0.5 ? -1 : 1) * (40 + r() * 50), y = p.y + (r() - 0.5) * 40;
+      if (heightAt(x, y) > 0.06 && x > 14 && x < W - 14) { lights.push({ x, y }); break; }
     }
   }
-  // renk + tepe gölgesi (ışık kuzeybatıdan)
+  const waves: ChartModel['waves'] = [];
+  for (let k = 0; k < (W * H) / 900; k++) {
+    const x = r() * W, y = r() * H;
+    if (heightAt(x, y) <= -0.2) waves.push({ x, y });
+  }
+  model = { key, W, H, heightAt, bandOf, trees, rocks, buoys, boats, lights, waves };
+  tileCache.clear();
+  return model;
+}
+
+/**
+ * Haritayı ekran çözünürlüğünde karolar hâlinde çizer (D-20). Eskiden tek, yarım çözünürlüklü tuval büyütülüyordu
+ * (telefonda ~6× bulanık). Şimdi: yükseklik alanı harita biriminde 1 örnek, karo tuvali `scale` (cihaz pikseli /
+ * harita birimi, en çok 2,5) ile; ağaç, kaya, tekne, fener gibi süslemeler vektörel ve keskin.
+ */
+export function careerChartTile(W: number, H: number, path: P[], nodes: P[], bandOf: (y: number) => ChartBand['kind'], tileIndex: number, scale: number): HTMLCanvasElement {
+  const m = buildModel(W, H, path, nodes, bandOf);
+  const k = Math.round(Math.min(2.5, Math.max(1, scale)) * 4) / 4;
+  const ck = `${tileIndex}@${k}`;
+  const hit = tileCache.get(ck);
+  if (hit) return hit;
+  const y0 = tileIndex * TILE_H, y1 = Math.min(H, y0 + TILE_H), th = y1 - y0;
+  // 1) yükseklik + renk (harita biriminde 1 örnek; 1 piksel pay gölgelendirme için)
+  const S = 1;
+  const gw = Math.ceil(W * S), gh = Math.ceil(th * S);
+  const hgt = new Float32Array(gw * (gh + 2));
+  for (let j = -1; j <= gh; j++) for (let i = 0; i < gw; i++) hgt[(j + 1) * gw + i] = m.heightAt(i / S, y0 + j / S);
+  const H_ = (i: number, j: number) => hgt[(Math.min(gh, Math.max(-1, j)) + 1) * gw + Math.min(gw - 1, Math.max(0, i))]!;
   const low = document.createElement('canvas');
   low.width = gw;
   low.height = gh;
   const lc = low.getContext('2d')!;
   const img = lc.createImageData(gw, gh);
   for (let j = 0; j < gh; j++) {
-    const band = bandOf(j / S);
+    const yy = y0 + j / S;
+    const band = bandOf(yy);
     for (let i = 0; i < gw; i++) {
-      const h = hgt[j * gw + i]!;
-      const hx = hgt[j * gw + Math.min(gw - 1, i + 1)]! - hgt[j * gw + Math.max(0, i - 1)]!;
-      const hy = hgt[Math.min(gh - 1, j + 1) * gw + i]! - hgt[Math.max(0, j - 1) * gw + i]!;
+      const h = H_(i, j);
+      const hx = (H_(i + 1, j) - H_(i - 1, j)) * 2, hy = (H_(i, j + 1) - H_(i, j - 1)) * 2;
       let c: RGB;
       if (h < 0) {
         c = mix(DEEP, SHALLOW, ss(-0.55, -0.02, h));
         if (band === 'storm') c = mix(c, [70, 92, 104], 0.45);
         c = mix(c, FOAM, ss(-0.05, 0, h) * 0.85);
-        // su dokusu
-        c = mix(c, [255, 255, 255], (fbm(i * 0.4, j * 0.12, 2) - 0.5) * 0.1 + 0.02);
+        c = mix(c, [255, 255, 255], (fbm(i * 0.2, yy * 0.06, 2) - 0.5) * 0.1 + 0.02);
       } else {
-        const veg = fbm(i * 0.09 + 30, j * 0.09, 3);
+        const veg = fbm(i * 0.045 + 30, yy * 0.045, 3);
         c = mix(SAND, mix(GRASS, FOREST, ss(0.45, 0.65, veg)), ss(0.02, 0.1, h));
         c = mix(c, ROCK, ss(0.6, 0.95, h));
         const shade = 1 + (-hx - hy) * 2.2;
@@ -132,30 +197,28 @@ export function careerChart(W: number, H: number, path: P[], nodes: P[], bandOf:
       }
       if (band === 'night') c = [c[0] * 0.38, c[1] * 0.42, c[2] * 0.6];
       else if (band === 'gold') c = mix(c, [255, 196, 110], 0.12);
-      const k = (j * gw + i) * 4;
-      img.data[k] = c[0];
-      img.data[k + 1] = c[1];
-      img.data[k + 2] = c[2];
-      img.data[k + 3] = 255;
+      const q = (j * gw + i) * 4;
+      img.data[q] = c[0];
+      img.data[q + 1] = c[1];
+      img.data[q + 2] = c[2];
+      img.data[q + 3] = 255;
     }
   }
   lc.putImageData(img, 0, 0);
+  // 2) karo tuvali: cihaz çözünürlüğünde
   const cv = document.createElement('canvas');
-  cv.width = W;
-  cv.height = H;
+  cv.width = Math.round(W * k);
+  cv.height = Math.round(th * k);
   const g = cv.getContext('2d')!;
   g.imageSmoothingEnabled = true;
   g.imageSmoothingQuality = 'high';
-  g.drawImage(low, 0, 0, W, H);
-  const at = (x: number, y: number) => hgt[Math.min(gh - 1, Math.max(0, Math.round(y * S))) * gw + Math.min(gw - 1, Math.max(0, Math.round(x * S)))]!;
-  const r = rng(77);
-  const nearNode = (x: number, y: number, rr: number) => nodes.some((p) => Math.abs(p.x - x) < rr && Math.abs(p.y - y) < rr);
-
+  g.drawImage(low, 0, 0, cv.width, cv.height);
+  g.setTransform(k, 0, 0, k, 0, -y0 * k);
+  const inTile = (y: number, pad: number) => y > y0 - pad && y < y1 + pad;
   // ağaçlar (gölgeli tepeler, oyundaki gibi)
-  for (let k = 0; k < (W * H) / 140; k++) {
-    const x = r() * W, y = r() * H, h = at(x, y);
-    if (h < 0.12 || h > 0.75 || fbm(x * 0.045 + 30, y * 0.045, 3) < 0.42) continue;
-    const s = 2.2 + r() * 2.6;
+  for (const t of m.trees) {
+    if (!inTile(t.y, 12)) continue;
+    const { x, y, s } = t;
     const night = bandOf(y) === 'night';
     g.fillStyle = 'rgba(0,0,0,.28)';
     g.beginPath();
@@ -170,43 +233,38 @@ export function careerChart(W: number, H: number, path: P[], nodes: P[], bandOf:
     g.fill();
   }
   // kayalar ve şamandıralar (kanal kenarında)
-  for (let k = 0; k < path.length; k += 7) {
-    const p = path[k]!;
-    const side = r() < 0.5 ? -1 : 1;
-    const x = p.x + side * (24 + r() * 12), y = p.y + (r() - 0.5) * 20;
-    if (at(x, y) > -0.02 || nearNode(x, y, 26)) continue;
-    if (r() < 0.55) {
-      g.fillStyle = 'rgba(255,255,255,.55)';
-      g.beginPath();
-      g.ellipse(x, y + 1, 6, 4, 0, 0, Math.PI * 2);
-      g.fill();
-      g.fillStyle = '#5d564c';
-      g.beginPath();
-      g.ellipse(x, y, 4.5, 3.4, r(), 0, Math.PI * 2);
-      g.fill();
-      g.fillStyle = '#8f877a';
-      g.beginPath();
-      g.ellipse(x - 1, y - 1, 2.4, 1.8, 0, 0, Math.PI * 2);
-      g.fill();
-    } else {
-      g.fillStyle = side < 0 ? '#e0453a' : '#2fae5e';
-      g.beginPath();
-      g.arc(x, y, 2.6, 0, Math.PI * 2);
-      g.fill();
-      g.strokeStyle = 'rgba(255,255,255,.7)';
-      g.lineWidth = 1;
-      g.stroke();
-    }
+  for (const o of m.rocks) {
+    if (!inTile(o.y, 10)) continue;
+    const { x, y } = o;
+    g.fillStyle = 'rgba(255,255,255,.55)';
+    g.beginPath();
+    g.ellipse(x, y + 1, 6, 4, 0, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#5d564c';
+    g.beginPath();
+    g.ellipse(x, y, 4.5, 3.4, o.rot, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#8f877a';
+    g.beginPath();
+    g.ellipse(x - 1, y - 1, 2.4, 1.8, 0, 0, Math.PI * 2);
+    g.fill();
+  }
+  for (const o of m.buoys) {
+    if (!inTile(o.y, 6)) continue;
+    g.fillStyle = o.side < 0 ? '#e0453a' : '#2fae5e';
+    g.beginPath();
+    g.arc(o.x, o.y, 2.6, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.7)';
+    g.lineWidth = 1;
+    g.stroke();
   }
   // tekneler ve dümen suyu
-  for (let k = 11; k < path.length - 5; k += 23 + Math.floor(r() * 10)) {
-    const p = path[k]!, q = path[k + 3]!;
-    if (nearNode(p.x, p.y, 34)) continue;
-    const off = (r() < 0.5 ? -1 : 1) * 12;
-    const ang = Math.atan2(q.y - p.y, q.x - p.x) + (r() < 0.5 ? Math.PI : 0);
+  for (const b of m.boats) {
+    if (!inTile(b.y, 26)) continue;
     g.save();
-    g.translate(p.x + off, p.y);
-    g.rotate(ang + Math.PI / 2);
+    g.translate(b.x, b.y);
+    g.rotate(b.ang + Math.PI / 2);
     g.fillStyle = 'rgba(255,255,255,.35)';
     g.beginPath();
     g.moveTo(-2, 4);
@@ -225,14 +283,9 @@ export function careerChart(W: number, H: number, path: P[], nodes: P[], bandOf:
     g.fillRect(-1.5, -1, 3, 3);
     g.restore();
   }
-  // fenerler: her konu bölgesinin başında karada
-  for (const p of nodes.filter((_, i) => [0, 10, 20, 30, 40, 50, 70, 90].includes(i))) {
-    let best: P | null = null;
-    for (let t = 0; t < 30 && !best; t++) {
-      const x = p.x + (r() < 0.5 ? -1 : 1) * (40 + r() * 50), y = p.y + (r() - 0.5) * 40;
-      if (at(x, y) > 0.06 && x > 14 && x < W - 14) best = { x, y };
-    }
-    if (!best) continue;
+  // fenerler
+  for (const best of m.lights) {
+    if (!inTile(best.y, 44)) continue;
     const night = bandOf(best.y) === 'night';
     if (night) {
       const gl = g.createRadialGradient(best.x, best.y - 8, 0, best.x, best.y - 8, 34);
@@ -245,9 +298,9 @@ export function careerChart(W: number, H: number, path: P[], nodes: P[], bandOf:
     g.beginPath();
     g.ellipse(best.x + 3, best.y + 2, 6, 3, 0, 0, Math.PI * 2);
     g.fill();
-    for (let s = 0; s < 4; s++) {
-      g.fillStyle = s % 2 ? '#d93b30' : '#f4f1ea';
-      g.fillRect(best.x - 3 + s * 0.3, best.y - 4 - s * 3.5, 6 - s * 0.6, 3.5);
+    for (let s2 = 0; s2 < 4; s2++) {
+      g.fillStyle = s2 % 2 ? '#d93b30' : '#f4f1ea';
+      g.fillRect(best.x - 3 + s2 * 0.3, best.y - 4 - s2 * 3.5, 6 - s2 * 0.6, 3.5);
     }
     g.fillStyle = night ? '#fff4c0' : '#ffd166';
     g.fillRect(best.x - 2, best.y - 19, 4, 3.5);
@@ -255,15 +308,14 @@ export function careerChart(W: number, H: number, path: P[], nodes: P[], bandOf:
   // ince dalga çizgileri açık suda
   g.strokeStyle = 'rgba(220,248,255,.16)';
   g.lineWidth = 1.2;
-  for (let k = 0; k < (W * H) / 900; k++) {
-    const x = r() * W, y = r() * H;
-    if (at(x, y) > -0.2) continue;
+  for (const w of m.waves) {
+    if (!inTile(w.y, 4)) continue;
     g.beginPath();
-    g.moveTo(x, y);
-    g.quadraticCurveTo(x + 4, y - 3, x + 8, y);
-    g.quadraticCurveTo(x + 12, y + 3, x + 16, y);
+    g.moveTo(w.x, w.y);
+    g.quadraticCurveTo(w.x + 4, w.y - 3, w.x + 8, w.y);
+    g.quadraticCurveTo(w.x + 12, w.y + 3, w.x + 16, w.y);
     g.stroke();
   }
-  cache = { key, canvas: cv };
+  tileCache.set(ck, cv);
   return cv;
 }

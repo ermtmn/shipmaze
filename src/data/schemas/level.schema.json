@@ -84,12 +84,23 @@
       "uniqueItems": true,
       "items": {
         "enum": [
+          "bowrider",
+          "rib",
+          "center_console",
+          "cabin_cruiser",
+          "pilot_boat",
+          "sport_cruiser",
+          "patrol_boat",
+          "flybridge",
+          "trawler_yacht",
+          "superyacht",
           "motorboat",
           "fishing",
           "ferry",
           "cargo",
           "container",
-          "tanker"
+          "tanker",
+          "sailboat"
         ]
       }
     },
@@ -375,12 +386,23 @@
           },
           "shipId": {
             "enum": [
+              "bowrider",
+              "rib",
+              "center_console",
+              "cabin_cruiser",
+              "pilot_boat",
+              "sport_cruiser",
+              "patrol_boat",
+              "flybridge",
+              "trawler_yacht",
+              "superyacht",
               "motorboat",
               "fishing",
               "ferry",
               "cargo",
               "container",
-              "tanker"
+              "tanker",
+              "sailboat"
             ]
           },
           "route": {

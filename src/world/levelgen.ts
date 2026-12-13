@@ -1,4 +1,4 @@
-import type { Buoy, LevelConfig, MapArea, MapConfig, MapProp, ShipConfig, ShipId, TimeOfDay, TrafficShip, WeatherKeyframe, WeatherType, WaveState } from '../data/types';
+import type { Buoy, LevelConfig, MapArea, MapConfig, MapProp, PlayerShipId, ShipConfig, ShipId, TimeOfDay, TrafficShip, WeatherKeyframe, WeatherType, WaveState } from '../data/types';
 import { checkReachability } from './reachability';
 import { WorldMap } from './map';
 
@@ -40,15 +40,23 @@ function rng(seed: number): () => number {
 const pick = <T>(r: () => number, a: readonly T[]): T => a[Math.floor(r() * a.length)]!;
 
 /** Bölüm → gemi. Gemiler, açıldıkları bölümden sonra gelir (balıkçı 3, feribot 4, yük 29, konteyner 49, tanker 69). */
-export function shipForOrder(n: number): ShipId {
+/**
+ * Oyuncu teknelerinin açıldığı bölüm (bu bölüm bitince açılır; ship JSON unlockRule ile aynı, D-16).
+ * Sıra Filo ekranındaki sırayla aynıdır.
+ */
+export const BOAT_UNLOCK_ORDER: readonly [PlayerShipId, number][] = [
+  ['bowrider', 0], ['rib', 2], ['center_console', 4], ['cabin_cruiser', 9], ['pilot_boat', 14],
+  ['sport_cruiser', 19], ['patrol_boat', 29], ['flybridge', 39], ['trawler_yacht', 54], ['superyacht', 69],
+];
+
+/** Üretilen bölümün teknesi: açılışın hemen ardından yeni tekne; sonra açılmış teknelerden, yeniler ağırlıklı. */
+export function shipForOrder(n: number): PlayerShipId {
   const r = rng(n * 7919);
-  if (n <= 10) return n % 2 ? 'motorboat' : 'fishing';
-  if (n <= 20) return pick(r, ['motorboat', 'fishing', 'fishing'] as const);
-  if (n <= 29) return pick(r, ['motorboat', 'fishing', 'ferry'] as const);
-  if (n <= 40) return n === 30 ? 'cargo' : pick(r, ['fishing', 'ferry', 'cargo'] as const);
-  if (n <= 49) return pick(r, ['motorboat', 'fishing', 'ferry', 'cargo'] as const);
-  if (n <= 69) return n === 50 ? 'container' : pick(r, ['motorboat', 'fishing', 'ferry', 'cargo', 'container'] as const);
-  return n === 70 ? 'tanker' : pick(r, ['motorboat', 'fishing', 'ferry', 'cargo', 'container', 'tanker'] as const);
+  const owned = BOAT_UNLOCK_ORDER.filter(([, k]) => k < n);
+  const fresh = owned.find(([, k]) => k === n - 1);
+  if (fresh) return fresh[0];
+  const newest = owned.slice(-3);
+  return (r() < 0.6 ? pick(r, newest) : pick(r, owned))[0];
 }
 
 export function timeOfDayFor(n: number): TimeOfDay {
@@ -160,8 +168,12 @@ function attempt(n: number, sub: number, ship: ShipConfig, catalog: Record<strin
   const narrowPh = r() * Math.PI * 2;
   const hw = (y: number) => hw0 * (1 + 0.22 * Math.sin((2 * Math.PI * y) / (lambda * 0.7) + narrowPh));
   const scen = scenarioFor(n);
-  const npcPool = (['fishing', 'motorboat', 'ferry', 'cargo', 'container', 'tanker'] as const).map((id) => catalog[id]!).filter(Boolean);
-  const waterDepth = Math.round(Math.max(6, ship.draft * 1.6 + 3, ...npcPool.filter((s) => s.dimensions.length < hw0 * 1.4).map((s) => s.draft + 2)) * 10) / 10;
+  // Kanal trafiği (karşıdan gelen / yetişilen): kanala sığan gemiler — balıkçı, yelkenli, motorbot, feribot...
+  const npcPool = (['fishing', 'sailboat', 'motorboat', 'ferry', 'cargo', 'container', 'tanker'] as const).map((id) => catalog[id]!).filter(Boolean);
+  // Kesişen trafik (geçitten önümüzden geçen): ağırlıkla tanker, yük ve konteyner gemisi; bazen yelkenli/balıkçı (D-17)
+  const crossPool = (['tanker', 'cargo', 'container', 'ferry', 'sailboat', 'fishing'] as const).map((id) => catalog[id]!).filter(Boolean);
+  const crossShip = crossPool[Math.floor(r() * crossPool.length)];
+  const waterDepth = Math.round(Math.max(6, ship.draft * 1.6 + 3, (crossShip?.draft ?? 0) + 2, ...npcPool.filter((s) => s.dimensions.length < hw0 * 1.4).map((s) => s.draft + 2)) * 10) / 10;
   const shoreSlope = Math.round((waterDepth / (hw0 * 0.38)) * 1000) / 1000;
   const spawnY = H - 40 - L * 0.8;
   // hedefin ötesinde büyük gemiye de durma/dönme payı kalsın
@@ -171,10 +183,11 @@ function attempt(n: number, sub: number, ship: ShipConfig, catalog: Record<strin
 
   // kesişme geçitleri (kıyıda açıklık)
   const gaps: { y: number; g: number }[] = [];
-  const crossings = scen === 'crossing' ? 1 : scen === 'multi' ? (n % 2 ? 1 : 0) : scen === 'expert' ? 2 : 0;
+  // Her üretilen bölümde en az bir geçit: büyük gemiler önümüzden geçsin (D-17)
+  const crossings = scen === 'expert' ? 2 : 1;
   for (let i = 0; i < crossings; i++) {
     const y = goalY + (spawnY - goalY) * (crossings === 1 ? 0.45 + r() * 0.1 : 0.3 + i * 0.4);
-    gaps.push({ y, g: Math.max(hw0 * 1.7, 90) });
+    gaps.push({ y, g: Math.max(hw0 * 1.7, 90, (crossShip?.dimensions.beam ?? 0) * 3.5) });
   }
   const inGap = (y: number) => gaps.some((q) => Math.abs(y - q.y) < q.g / 2);
 
@@ -280,15 +293,15 @@ function attempt(n: number, sub: number, ship: ShipConfig, catalog: Record<strin
   const addCrossing = (i: number) => {
     const q = gaps[i];
     if (!q) return;
-    const s = npcShip(0.15 + i * 0.5);
+    const s = i === 0 && crossShip ? crossShip : npcShip(0.15 + i * 0.5);
     const v = Math.min(s.movement.maxSpeed * 0.55, 6);
     const fromEast = (n + i) % 2 === 0;
     const xs = fromEast ? [W - 20, cx(q.y), 20] : [20, cx(q.y), W - 20];
     const delay = Math.max(0, playerEta(q.y) - Math.abs(xs[0]! - xs[1]!) / v);
     traffic.push({ id: `cross_${i}`, shipId: s.id, route: xs.map((x) => [Math.round(x), Math.round(q.y)] as [number, number]), speed: Math.round(v * 10) / 10, loop: false, startDelaySec: Math.round(delay) });
   };
-  if (scen === 'head_on') addHeadOn(0);
-  if (scen === 'overtaking') { addOvertake(0); if (n > 34 || n <= 10) addHeadOn(1); }
+  if (scen === 'head_on' || scen === 'basic') { if (scen === 'head_on') addHeadOn(0); addCrossing(0); }
+  if (scen === 'overtaking') { addOvertake(0); addCrossing(0); if (n > 34 || n <= 10) addHeadOn(1); }
   if (scen === 'crossing') { addCrossing(0); if (n > 25) addHeadOn(1); }
   if (scen === 'multi') { addHeadOn(0); addCrossing(0); if (n > 45) addOvertake(1); if (n > 75) addHeadOn(2); }
   if (scen === 'expert') { addHeadOn(0); addCrossing(0); addCrossing(1); addOvertake(1); addHeadOn(2); }
