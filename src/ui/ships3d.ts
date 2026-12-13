@@ -510,8 +510,42 @@ function helmConsole(g: THREE.Group, x: number, y: number, z: number, body = '#e
   c.position.set(x, y, z);
   g.add(c);
   g.userData.wheel = wheel;
-  // göz: simidin ~2 m gerisinde, 0,9 m yukarısında — konsol ekranın alt-ortasında, HUD'un üstünde kalır
-  g.userData.helm = { x: x - 0.05, y: y + (eyeH ?? (standing ? 1.95 : 1.85)), z: z + 2.3 };
+  // göz: simidin ~1,4 m gerisinde, ~0,8 m yukarısında — konsol ekranın alt yarısını doldurur (D-21)
+  const eye = { x: x - 0.05, y: y + (eyeH ?? (standing ? 1.95 : 1.85)) - 0.1, z: z + 1.7 };
+  g.userData.helm = eye;
+  g.userData.shell = cockpitShell(eye);
+  g.add(g.userData.shell as THREE.Group);
+}
+
+/**
+ * Kokpit kabuğu (D-21): yalnızca iç kamerada görünür. Gözün üstünde tavan döşemesi, önde cam üst çerçevesi
+ * ve iki ön dikme — ekranın üstü gökyüzü/çatı kesiği yerine kabin içi gibi görünür.
+ */
+function cockpitShell(eye: { x: number; y: number; z: number }): THREE.Group {
+  const sh = new THREE.Group();
+  const lining = new THREE.MeshStandardMaterial({ color: '#d9d2c3', emissive: '#a39c8e', emissiveIntensity: 0.85, roughness: 0.95, side: THREE.DoubleSide });
+  const trim = new THREE.MeshStandardMaterial({ color: '#23292e', roughness: 0.6 });
+  const top = eye.y + 0.42, front = eye.z - 1.25, back = eye.z + 0.6;
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.05, back - front), lining);
+  roof.position.set(eye.x, top + 0.025, (front + back) / 2);
+  const header = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.16, 0.1), trim);
+  header.position.set(eye.x, top - 0.05, front);
+  sh.add(roof, header);
+  for (const sx of [-1, 1]) {
+    const h = 1.15;
+    const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.08, h, 0.09), trim);
+    pillar.position.set(eye.x + sx * 0.42, top - h / 2, front + 0.18);
+    pillar.rotation.x = -0.22;
+    pillar.rotation.z = sx * 0.06;
+    sh.add(pillar);
+    // tavan kenar şeridi (yanlarda çerçeve hissi)
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, back - front), trim);
+    rail.position.set(eye.x + sx * 0.92, top - 0.04, (front + back) / 2);
+    sh.add(rail);
+  }
+  sh.visible = false;
+  sh.userData.cockpitOnly = true;
+  return sh;
 }
 
 /** Ortak hızlı tekne gövdesi (V karina, ayna kıç, yükselen baş). */
@@ -581,13 +615,13 @@ function centerConsole(L: number, B: number): THREE.Group {
   helmConsole(g, 0, y0 - 0.2, -L * 0.02, '#f7f8f8', 0.9);
   g.add(windshield(1.0, 0.35, y0 + 0.65, -L * 0.02 - 0.32, 0.5));
   // T-top: dört boru, tente
-  for (const sx of [-1, 1]) for (const dz of [-0.55, 0.85]) g.add(cyl(0.035, 1.6, chrome(), sx * 0.5, y0 + 1.0, -L * 0.02 + dz, 6));
-  g.add(box(1.5, 0.08, 1.9, mat('#e9eef1'), 0, y0 + 1.82, -L * 0.02 + 0.15));
+  for (const sx of [-1, 1]) for (const dz of [-0.55, 0.85]) g.add(cyl(0.035, 2.1, chrome(), sx * 0.5, y0 + 1.25, -L * 0.02 + dz, 6));
+  g.add(box(1.5, 0.08, 1.9, mat('#e9eef1'), 0, y0 + 2.32, -L * 0.02 + 0.15));
   g.add(box(0.8, 0.8, 0.5, mat('#e9e5db'), 0, y0 + 0.2, L * 0.13));
   g.add(box(0.7, 0.45, 0.5, mat('#e9e5db'), 0, y0 + 0.1, -L * 0.25));
   outboards(g, 2, L, B, y0);
   g.add(railing(edge, Math.round(ST * 0.7), ST - 1, 0.28, 0.022, chrome()));
-  navLights(g, B * 0.44, y0 + 0.15, -L * 0.32, { y: y0 + 2.0, z: -L * 0.02 }, { y: y0 + 2.0, z: -L * 0.02 });
+  navLights(g, B * 0.44, y0 + 0.15, -L * 0.32, { y: y0 + 2.5, z: -L * 0.02 }, { y: y0 + 2.5, z: -L * 0.02 });
   return g;
 }
 

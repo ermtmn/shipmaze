@@ -843,12 +843,14 @@ export class Scene3D {
       this.camera.fov = cockpit ? COCKPIT_FOV : FOV_DEG;
       this.camera.updateProjectionMatrix();
       sm.traverse((o) => { if (o.userData.glow) o.visible = !cockpit; });
+      const shell = sm.userData.shell as THREE.Object3D | undefined;
+      if (shell) shell.visible = cockpit;
     }
     if (cockpit && helm) {
       // Göz: dümen başı; geminin baş-kıç/yalpa hareketiyle birlikte sallanır
       sm.updateMatrixWorld();
       const eye = new THREE.Vector3(helm.x, helm.y, helm.z).applyMatrix4(sm.matrixWorld);
-      const look = new THREE.Vector3(helm.x, helm.y - 4.2, helm.z - 30).applyMatrix4(sm.matrixWorld); // ~8° aşağı
+      const look = new THREE.Vector3(helm.x, helm.y - 3.6, helm.z - 30).applyMatrix4(sm.matrixWorld); // ~7° aşağı
       const up = new THREE.Vector3(0, 1, 0).transformDirection(sm.matrixWorld);
       const sh = this.shake * 0.25;
       this.camera.position.set(eye.x + Math.sin(this.time * 60) * sh * 0.3, eye.y + Math.cos(this.time * 47) * sh * 0.2, eye.z);

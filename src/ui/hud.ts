@@ -87,9 +87,11 @@ export class Hud {
         <div class="hull" aria-label="${t('result.hull')}">${ZONES.map((z) => `<i class="hz hz-${z}"></i>`).join('')}</div>
         <div class="sys"><span class="flood-l">${t('hud.flood')}</span><div class="flood"><b></b></div><span class="sys-eng">⚙</span><span class="sys-rud">⎈</span></div>
       </div>
-      <div class="hint"></div>
-      <div class="warn" role="alert"></div>
-      <div class="assist" role="status" aria-live="polite"></div>
+      <div class="msgs">
+        <div class="warn" role="alert"></div>
+        <div class="assist" role="status" aria-live="polite" data-label="⚓ ${t('hud.captain')}"></div>
+        <div class="hint"></div>
+      </div>
       <div class="panel instr"><div class="rudder">${rudderSVG()}</div><div class="speed">0.0<small>kn</small></div><div class="order">STOP</div></div>
       <div class="bottom"></div>`;
     this.helm = new Helm(() => undefined);
@@ -117,6 +119,8 @@ export class Hud {
     this.q<HTMLElement>('.mini').style.display = rig.mode === 'follow' || cockpit ? 'block' : 'none';
     this.q<HTMLElement>('.cam-flip').style.visibility = cockpit ? 'hidden' : 'visible';
     this.q<HTMLElement>('.cam-view').classList.toggle('on', cockpit);
+    // kokpitte tam ekran düzeni: başlık gizli, pusula şeridi üstte tek satır, mesajlar üstte üst üste (D-21)
+    this.root.classList.toggle('cockpit', cockpit);
     this.q<HTMLElement>('.cam-view-lbl').textContent = cockpit ? t('hud.view_out') : t('hud.view_in');
   }
 
