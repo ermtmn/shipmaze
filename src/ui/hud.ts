@@ -98,6 +98,11 @@ export class Hud {
     this.telegraph = new Telegraph({ onOrder: cb.onOrder });
     // gösterge dümen ile telgraf arasına oturur (tekneyi örtmez)
     this.q<HTMLElement>('.bottom').append(this.helm.el, this.q<HTMLElement>('.instr'), this.telegraph.el);
+    // kokpitte yarı saydam kontroller dokunulurken tam görünür (D-22)
+    for (const el of [this.helm.el, this.telegraph.el]) {
+      el.addEventListener('pointerdown', () => el.classList.add('touching'));
+      for (const ev of ['pointerup', 'pointercancel'] as const) window.addEventListener(ev, () => el.classList.remove('touching'));
+    }
     this.q<HTMLElement>('.hud-pause').addEventListener('pointerdown', (e) => {
       e.preventDefault();
       cb.onPause();

@@ -31,7 +31,7 @@ Sonuçları her madde için ✅ / ❌ ve kısa not olarak buraya işle.
 | D22 | Geri bildirim | Menüde ✉️ → Hata bildir | E-posta uygulaması support@azaleasan.com, konu ve teknik bilgiyle açılır | | |
 | D23 | Puanlama isteği | Yeni kurulumda Bölüm 1'i bitir | Bir kez "beğendin mi?" penceresi; Evet → App Store / Play puanlama penceresi; tekrar çıkmaz | | |
 | D28 | Ana menü | Açılış | Logo küçük, harita ekranın çoğunu kaplıyor ve keskin (bulanık değil); altta Filo ve Ayarlar ikonları, ortada parlayan OYNA | | |
-| D29 | Kokpit kamerası | Herhangi bir bölüm, sağdaki dümen simidi ikonlu düğme | Dümen başından tam ekran görünüm: üstte kabin tavanı ve çerçeve, altta büyük konsol ve dümen simidi (dümeni çevirince simit de döner); kaptan mesajı ve ipuçları ekranın üstünde; tekrar basınca dış görünüm | | |
+| D29 | Kokpit kamerası | Herhangi bir bölüm, sağdaki dümen simidi ikonlu düğme | Dümen başından tam ekran görünüm: üstte kabin tavanı ve çerçeve, altta büyük konsol ve dümen simidi (dümeni çevirince simit de döner); kaptan mesajı ve ipuçları ekranın üstünde; dümen, gösterge ve telgraf küçük ve yarı saydam, dokununca netleşir ve sorunsuz çevrilir; tekrar basınca dış görünüm | | |
 | D30 | Filo | Ana menü, sol alttaki 🚤 | Ekran başlığı "Filom"; 10 tekne kaydırılabilir sekmelerde; kilitliler 🔒 | | |
 | D31 | Trafik | 4. bölüm; 7. bölümden sonraki bölümler | 4. bölümde karşıdan yelkenli (Kural 18 ipucu); üretilen bölümlerde geçitten tanker/yük gemisi geçer | | |
 | D27 | Sınır şamandıraları | Bölüm 5, adanın doğusu | Haritanın kenarında sarı X tepelikli şamandıra sırası; mini haritada sarı kesik çizgi; gece sarı şamandıralar seçilebilir | | |
