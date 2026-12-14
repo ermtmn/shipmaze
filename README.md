@@ -72,7 +72,7 @@ src/
   ships/      gemi fiziği ve gövde noktaları (physics.ts)
   rules/      görev kuralları + hasar/su alma (mission.ts), puanlama (scoring.ts), hava/akıntı (weather.ts),
               COLREG hakemi (colreg.ts), COLREG'e uyan trafik gemileri (traffic.ts)
-  ui/         3D sahne (scene3d, ships3d), hibrit 3D kamera, HUD, pirinç telgraf, metinler, stil
+  ui/         3D sahne (scene3d, ships3d), hibrit 3D kamera, HUD, yat dümeni ve gaz kolu, C&C tarzı tekneler (pbr, yachts3d), metinler, stil
   audio/      WebAudio ile üretilen motor, ortam, zil ve müzik
   audio/      müzik ve efektler
   services/   bulut, sıralama, reklam, satın alma (simülasyondan ayrı)
