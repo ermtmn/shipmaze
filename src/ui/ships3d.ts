@@ -458,27 +458,44 @@ function profileBlock(w: number, pts: [number, number][], m: THREE.Material, x =
  * Kokpit kabuğu (D-21): yalnızca iç kamerada görünür. Gözün üstünde tavan döşemesi, önde cam üst çerçevesi
  * ve iki ön dikme — ekranın üstü gökyüzü/çatı kesiği yerine kabin içi gibi görünür.
  */
-export function cockpitShell(eye: { x: number; y: number; z: number }): THREE.Group {
+export function cockpitShell(eye: { x: number; y: number; z: number }, o: { w?: number; depth?: number; tall?: number } = {}): THREE.Group {
+  // D-43: küçük teknede dar tente; büyük teknede dümen evi genişliğinde tavan, geniş ön cam ve yan pencere dikmeleri
+  const W = o.w ?? 1.9, big = W > 2.4;
   const sh = new THREE.Group();
   const lining = new THREE.MeshStandardMaterial({ color: '#d9d2c3', emissive: '#a39c8e', emissiveIntensity: 0.85, roughness: 0.95, side: THREE.DoubleSide });
   const trim = new THREE.MeshStandardMaterial({ color: '#23292e', roughness: 0.6 });
-  const top = eye.y + 0.42, front = eye.z - 1.25, back = eye.z + 0.6;
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.05, back - front), lining);
+  const top = eye.y + (o.tall ?? (big ? 0.55 : 0.42)), front = eye.z - (o.depth ?? (big ? 2.1 : 1.25)), back = eye.z + 0.6;
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(W, 0.05, back - front), lining);
   roof.position.set(eye.x, top + 0.025, (front + back) / 2);
-  const header = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.16, 0.1), trim);
+  const header = new THREE.Mesh(new THREE.BoxGeometry(W, big ? 0.22 : 0.16, 0.1), trim);
   header.position.set(eye.x, top - 0.05, front);
   sh.add(roof, header);
-  for (const sx of [-1, 1]) {
-    const h = 1.15;
-    const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.08, h, 0.09), trim);
-    pillar.position.set(eye.x + sx * 0.42, top - h / 2, front + 0.18);
-    pillar.rotation.x = -0.22;
-    pillar.rotation.z = sx * 0.06;
+  const ph = big ? 1.5 : 1.15;
+  // ön cam dikmeleri: küçükte iki, büyükte üç bölmeli geniş cam (ortada dikme yok, görüş açık)
+  const posts = big ? [-0.5, -0.22, 0.22, 0.5].map((f) => f * W) : [-0.42, 0.42];
+  for (const px of posts) {
+    const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.08, ph, 0.09), trim);
+    pillar.position.set(eye.x + px, top - ph / 2, front + 0.18);
+    pillar.rotation.x = big ? -0.12 : -0.22;
+    pillar.rotation.z = Math.sign(px) * 0.06;
     sh.add(pillar);
+  }
+  for (const sx of [-1, 1]) {
     // tavan kenar şeridi (yanlarda çerçeve hissi)
     const rail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, back - front), trim);
-    rail.position.set(eye.x + sx * 0.92, top - 0.04, (front + back) / 2);
+    rail.position.set(eye.x + sx * (W / 2 - 0.03), top - 0.04, (front + back) / 2);
     sh.add(rail);
+    if (big) {
+      // yan pencere: alt ve üst çerçeve, arka dikme
+      for (const y of [top - ph + 0.55, top - 0.25]) {
+        const sill = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, back - front - 0.2), trim);
+        sill.position.set(eye.x + sx * (W / 2 - 0.02), y, (front + back) / 2 + 0.1);
+        sh.add(sill);
+      }
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.09, ph, 0.09), trim);
+      post.position.set(eye.x + sx * (W / 2 - 0.02), top - ph / 2, eye.z - 0.4);
+      sh.add(post);
+    }
   }
   sh.visible = false;
   sh.userData.cockpitOnly = true;

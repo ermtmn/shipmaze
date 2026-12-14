@@ -76,7 +76,7 @@ export class Hud {
     }
     this.root.innerHTML = `
       <div class="top">
-        <button class="panel hud-pause" aria-label="${t('pause.title')}"><span aria-hidden="true">❚❚</span></button>
+        <button class="panel hud-pause" aria-label="${t('pause.menu_btn')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
         <div class="panel mission"><b class="m-title"></b><span class="m-sub"></span></div>
         <div class="panel tape"><div class="ticks">${ticks}</div><div class="lub"></div><div class="hdg">000°</div><div class="goal-mark" title="${t('hud.goal')}"></div></div>
       </div>

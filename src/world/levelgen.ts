@@ -148,7 +148,7 @@ interface Built {
 }
 
 /** Tek deneme: kanal haritası + görev. */
-function attempt(n: number, sub: number, ship: ShipConfig, catalog: Record<string, ShipConfig>, seed = n * 1_000_003): Built {
+function attempt(n: number, sub: number, ship: ShipConfig, catalog: Record<string, ShipConfig>, seed = n * 1_000_003, slalom = false): Built {
   const r = rng(seed + sub * 7_777);
   const L = ship.dimensions.length, B = ship.dimensions.beam;
   const cruise = ship.movement.maxSpeed * ship.movement.engineOrderRatios.half;
@@ -212,21 +212,23 @@ function attempt(n: number, sub: number, ship: ShipConfig, catalog: Record<strin
   shore(1);
 
   // engeller: kayalar ve sığlıklar kanal kenarına yakın, karşı tarafta geniş yol bırakır
-  const nObs = Math.min(10, 4 + Math.floor(diff * 7 + r() * 2));
+  // slalom (günlük görev, D-42): daha çok engel, kanalın ortasına yakın, iki yana sırayla → zikzak gerekir
+  const nObs = slalom ? Math.min(14, 7 + Math.floor(diff * 6 + r() * 2)) : Math.min(10, 4 + Math.floor(diff * 7 + r() * 2));
+  const reach = slalom ? 0.42 - (sub > 3 ? 0.08 : 0) - (sub > 7 ? 0.08 : 0) : 0.7;
   const span = spawnY - goalY - 2 * L - 80;
   for (let i = 0; i < nObs; i++) {
     const y = goalY + L + 40 + (span * (i + 0.5)) / nObs + (r() - 0.5) * 30;
     if (inGap(y) || gaps.some((q) => Math.abs(y - q.y) < q.g)) continue;
     const side = i % 2 ? 1 : -1;
     const k = hw(y);
-    const ox = cx(y) + side * k * 0.7;
-    const rad = Math.max(5, k * 0.13);
+    const ox = cx(y) + side * k * reach;
+    const rad = Math.max(5, k * (slalom ? 0.18 : 0.13));
     if (r() < 0.6) {
       areas.push({ kind: 'rock', points: octagon(ox, y, rad, r) });
       // kardinal şamandıra: tehlikenin kanal tarafında, güvenli suyu gösterir (her kayaya değil, kanal tıkanmasın)
       if (i % 2 === 0) buoys.push({ x: Math.round(cx(y) + side * k * 0.6), y: Math.round(y - rad - 6), type: side < 0 ? 'east' : 'west' });
     } else {
-      areas.push({ kind: 'shoal', depth: Math.max(0.6, Math.round(ship.draft * 0.5 * 10) / 10), points: octagon(cx(y) + side * k * 0.78, y, rad, r) });
+      areas.push({ kind: 'shoal', depth: Math.max(0.6, Math.round(ship.draft * 0.5 * 10) / 10), points: octagon(cx(y) + side * k * (slalom ? reach + 0.06 : 0.78), y, rad, r) });
     }
   }
   // yolda kalmış tekneler ve deniz feneri (D-12): ilk üretilen bölümden itibaren, zorlukla artar.
@@ -378,16 +380,22 @@ export function buildGenerated(n: number, catalog: Record<string, ShipConfig>): 
  * Sonsuz Deniz ve Günlük Görev (şartname §7): aynı üretici, serbest tohum ve zorluk (7–99 ölçeğinde).
  * Kariyer ipuçları verilmez; sis/gece/liman ipuçları kalır. Doğrulamadan geçmezse alt tohum denenir.
  */
-export function buildCustom(p: { id: string; title: { tr: string; en: string }; seed: number; difficulty: number; shipId: ShipId }, catalog: Record<string, ShipConfig>): Built & { errors: string[] } {
+export function buildCustom(p: { id: string; title: { tr: string; en: string }; seed: number; difficulty: number; shipId: ShipId; slalom?: boolean }, catalog: Record<string, ShipConfig>): Built & { errors: string[] } {
   const n = Math.max(7, Math.min(99, Math.round(p.difficulty)));
   const ship = catalog[p.shipId]!;
   let last: Built | null = null;
   let errs: string[] = [];
   for (let sub = 0; sub < 12; sub++) {
-    const b = attempt(n, sub, ship, catalog, (p.seed >>> 0) % 2_000_000_000);
+    const b = attempt(n, sub, ship, catalog, (p.seed >>> 0) % 2_000_000_000, p.slalom ?? false);
     b.level = { ...b.level, id: p.id, title: p.title, mapId: `map_${p.id}`, tutorialHints: b.level.tutorialHints.filter((h) => !/^hint\.(cardinal|colreg_|overtaking|multi|night_lights|rough|expert)/.test(h.textKey)) };
     b.map = { ...b.map, id: b.level.mapId, name: p.title };
     errs = validateBuilt(b, catalog);
+    // slalom: engellerden geçemeyen trafik gemisi çıkarılır (rota yeniden çizilmez)
+    if (p.slalom && errs.length && errs.every((e) => /^trafik /.test(e))) {
+      const bad = new Set(errs.map((e) => e.split(' ')[1]));
+      b.level = { ...b.level, traffic: (b.level.traffic ?? []).filter((tr) => !bad.has(tr.id)) };
+      errs = validateBuilt(b, catalog);
+    }
     if (!errs.length) return { ...b, errors: [] };
     last = b;
   }

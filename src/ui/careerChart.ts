@@ -5,6 +5,8 @@
  * (gece bölgesi karanlık, fırtına bölgesi gri). Deterministik; bir kez çizilip önbellekte tutulur.
  */
 
+import type { ChartSprites } from './natureSprites';
+
 export interface ChartBand {
   from: number;
   to: number;
@@ -158,10 +160,10 @@ function buildModel(W: number, H: number, path: P[], nodes: P[], bandOf: (y: num
  * (telefonda ~6× bulanık). Şimdi: yükseklik alanı harita biriminde 1 örnek, karo tuvali `scale` (cihaz pikseli /
  * harita birimi, en çok 2,5) ile; ağaç, kaya, tekne, fener gibi süslemeler vektörel ve keskin.
  */
-export function careerChartTile(W: number, H: number, path: P[], nodes: P[], bandOf: (y: number) => ChartBand['kind'], tileIndex: number, scale: number): HTMLCanvasElement {
+export function careerChartTile(W: number, H: number, path: P[], nodes: P[], bandOf: (y: number) => ChartBand['kind'], tileIndex: number, scale: number, sprites?: ChartSprites | null): HTMLCanvasElement {
   const m = buildModel(W, H, path, nodes, bandOf);
   const k = Math.round(Math.min(2.5, Math.max(1, scale)) * 4) / 4;
-  const ck = `${tileIndex}@${k}`;
+  const ck = `${tileIndex}@${k}${sprites ? 'q' : ''}`;
   const hit = tileCache.get(ck);
   if (hit) return hit;
   const y0 = tileIndex * TILE_H, y1 = Math.min(H, y0 + TILE_H), th = y1 - y0;
@@ -229,6 +231,20 @@ export function careerChartTile(W: number, H: number, path: P[], nodes: P[], ban
     if (!inTile(t.y, 12)) continue;
     const { x, y, s } = t;
     const night = bandOf(y) === 'night';
+    // D-46: Quaternius modellerinden çizilmiş resim (yüksekte çam, alçakta yapraklı ağaç, arada çalı)
+    if (sprites && sprites.trees.length) {
+      const hv = hash(Math.round(x * 3), Math.round(y * 3));
+      const hh = m.heightAt(x, y);
+      const set = s < 2.7 && hv < 0.35 ? sprites.bushes : hh > 0.42 || hv > 0.72 ? sprites.pines : sprites.trees;
+      const sp = set[Math.floor(hv * 997) % set.length] ?? sprites.trees[0]!;
+      const d = s * (set === sprites.bushes ? 2.8 : 4.2);
+      g.fillStyle = 'rgba(0,0,0,.22)';
+      g.beginPath();
+      g.ellipse(x + s * 0.7, y + s * 0.55, s * 0.95, s * 0.7, 0, 0, Math.PI * 2);
+      g.fill();
+      g.drawImage(night ? sp.night : sp.day, x - d / 2, y - d * 0.62, d, d);
+      continue;
+    }
     g.fillStyle = 'rgba(0,0,0,.28)';
     g.beginPath();
     g.ellipse(x + s * 0.6, y + s * 0.6, s, s * 0.8, 0, 0, Math.PI * 2);
@@ -245,6 +261,15 @@ export function careerChartTile(W: number, H: number, path: P[], nodes: P[], ban
   for (const o of m.rocks) {
     if (!inTile(o.y, 10)) continue;
     const { x, y } = o;
+    if (sprites && sprites.rocks.length) {
+      const sp = sprites.rocks[Math.floor(o.rot * 997) % sprites.rocks.length]!;
+      g.fillStyle = 'rgba(255,255,255,.5)';
+      g.beginPath();
+      g.ellipse(x, y + 1.5, 7, 4.5, 0, 0, Math.PI * 2);
+      g.fill();
+      g.drawImage(bandOf(y) === 'night' ? sp.night : sp.day, x - 7, y - 7.5, 14, 14);
+      continue;
+    }
     g.fillStyle = 'rgba(255,255,255,.55)';
     g.beginPath();
     g.ellipse(x, y + 1, 6, 4, 0, 0, Math.PI * 2);

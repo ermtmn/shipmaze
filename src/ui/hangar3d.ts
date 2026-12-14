@@ -60,7 +60,14 @@ export class HangarPreview {
     this.size = L;
     const water = this.scene.getObjectByName('water')!;
     water.scale.setScalar(L * 0.9);
-    this.camera.position.set(0, L * 0.55, L * 1.75);
+    this.placeCamera();
+  }
+
+  /** Dar/uzun görünümde tekne kesilmesin: kamera en-boy oranına göre uzaklaşır (D-44). */
+  private placeCamera(): void {
+    const L = this.size || 8;
+    const k = Math.max(1, 0.8 / Math.max(0.3, this.camera.aspect));
+    this.camera.position.set(0, L * 0.55 * k, L * 1.75 * k);
     this.camera.lookAt(0, L * 0.05, 0);
   }
 
@@ -73,6 +80,7 @@ export class HangarPreview {
       this.renderer.setSize(w, h, false);
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
+      this.placeCamera();
     }
     if (this.dragX === null) this.angle += dt * 0.35;
     if (this.model) {

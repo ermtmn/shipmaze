@@ -62,6 +62,8 @@ export function loadNature(): Promise<NatureLib | null> {
             mat.side = THREE.DoubleSide;
             // uzakta küçülen dokuda yapraklar kaybolmasın: mip düzeyleri alfayı inceltir
             if (mat.map) { mat.map.generateMipmaps = false; mat.map.minFilter = THREE.LinearFilter; mat.map.needsUpdate = true; }
+            // yaprak kartlarının arka yüzü ışık almaz ve kararır: dokunun kendisinden hafif öz ışık
+            if (/Lea|Flower/.test(src.name) && mat.map) { mat.emissive = new THREE.Color('#ffffff'); mat.emissiveMap = mat.map; mat.emissiveIntensity = 0.38; }
           }
           parts.push({ geo, mat });
         });

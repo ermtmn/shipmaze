@@ -16,6 +16,7 @@ import { afterInterstitial, continueNeedsAd, countCompletedLevel, rewardGranted,
 import { FakeAdService, InstantAdService, type AdService } from './services/ads';
 import { getLanguage, loc, setLanguage, t, type Lang } from './ui/i18n';
 import { careerChartTile, TILE_H } from './ui/careerChart';
+import { chartSprites, type ChartSprites } from './ui/natureSprites';
 import { badgeSVG, logoSVG } from './ui/logo';
 import './ui/style.css';
 
@@ -224,7 +225,7 @@ function mapPathSamples(): { x: number; y: number }[] {
  * önbellekte kalır; menü yeniden çizildiğinde (dil, geri dönüş) aynı zemin aynı karede geri takılır (D-38).
  * İlk açılışta görünen karolar tamamlanana kadar zemin gizli kalır, sonra bir kerede belirir (kesik görünmez).
  */
-let chartCache: { box: HTMLDivElement; slots: HTMLDivElement[]; done: Set<number>; scale: number; ready: boolean } | null = null;
+let chartCache: { box: HTMLDivElement; slots: HTMLDivElement[]; done: Set<number>; scale: number; ready: boolean; sprites: ChartSprites | null | undefined } | null = null;
 
 function mountCareerChart(stack: HTMLElement, scroller: HTMLElement): void {
   const scale = (stack.clientWidth * (window.devicePixelRatio || 1)) / MAP_W;
@@ -242,7 +243,7 @@ function mountCareerChart(stack: HTMLElement, scroller: HTMLElement): void {
       box.append(sl);
       slots.push(sl);
     }
-    chartCache = { box, slots, done: new Set(), scale, ready: false };
+    chartCache = { box, slots, done: new Set(), scale, ready: false, sprites: undefined };
   }
   const cache = chartCache;
   stack.prepend(cache.box);
@@ -255,7 +256,7 @@ function mountCareerChart(stack: HTMLElement, scroller: HTMLElement): void {
   const draw = (i: number) => {
     if (cache.done.has(i)) return;
     cache.done.add(i);
-    cache.slots[i]!.append(careerChartTile(MAP_W, MAP_H, path, nodes, bandOf, i, scale));
+    cache.slots[i]!.append(careerChartTile(MAP_W, MAP_H, path, nodes, bandOf, i, scale, cache.sprites));
   };
   const visible = (): number[] => {
     const h = Math.max(1, stack.clientHeight);
@@ -285,8 +286,13 @@ function mountCareerChart(stack: HTMLElement, scroller: HTMLElement): void {
     draw(next);
     setTimeout(step, 60);
   };
-  scroller.addEventListener('scroll', () => { for (const i of visible()) draw(i); }, { passive: true });
-  requestAnimationFrame(step);
+  scroller.addEventListener('scroll', () => { if (cache.sprites !== undefined) for (const i of visible()) draw(i); }, { passive: true });
+  // D-46: ilk çizimden önce Quaternius resimleri hazırlanır (en çok 4 sn beklenir; olmazsa basit çizim)
+  if (cache.sprites !== undefined) requestAnimationFrame(step);
+  else void Promise.race([chartSprites(), new Promise<null>((r) => setTimeout(() => r(null), 4000))]).then((sp) => {
+    if (cache.sprites === undefined) cache.sprites = sp;
+    requestAnimationFrame(step);
+  });
 }
 
 /** Kariyer haritası: durakların, rotanın ve konu etiketlerinin katmanı (zemin tuval ayrı). */
@@ -360,6 +366,51 @@ function bindTabbar(active: Page) {
   );
 }
 
+/**
+ * Menü sayfaları için ortak çerçeve (D-44): üstte sabit başlık (rozet + tam ad, dil, geri bildirim, müzik), ortada
+ * sayfa, altta gezinme çubuğu ve sürüm satırı. Sayfalar arasında geçişte başlık yeniden kurulmaz (yerinde kalır);
+ * yalnız orta bölüm ve alt çubuk değişir. Dil değişince sayfa baştan çizilir.
+ */
+function menuHeader(): string {
+  const musicOn = save.settings.volumes.music > 0.01;
+  return `<header class="menu-top">
+      <div class="brand"><svg class="brand-ic" viewBox="-104 -104 208 208" aria-hidden="true">${badgeSVG()}</svg><span class="brand-name">Captain's Challenge:<b>ShipMaze</b></span></div>
+      <div class="menu-top-r">${langToggle()}<button class="icon-btn" data-act="feedback" aria-label="${t('fb.title')}">✉️</button><button class="icon-btn" data-act="music" aria-label="${t('menu.music')}" aria-pressed="${musicOn}">${musicIcon()}</button></div>
+    </header>`;
+}
+
+function pageShell(active: Page, body: string, rerender: () => void): void {
+  hangarPreview?.dispose();
+  hangarPreview = null;
+  const inner = `<div class="page-slot page-${active}">${body}</div>${tabbar(active)}<p class="menu-foot">@azaleasan · v${GAME_VERSION}</p>`;
+  const wrap = overlay.classList.contains('menu') && !overlay.hidden ? overlay.querySelector<HTMLElement>('.menu-screen > .page-wrap') : null;
+  if (wrap && overlay.dataset.lang === getLanguage()) {
+    wrap.innerHTML = inner;
+  } else {
+    showRaw(`<div class="menu-screen">${menuHeader()}<div class="page-wrap">${inner}</div></div>`, 'menu');
+    overlay.dataset.lang = getLanguage();
+    // başlık düğmeleri: bir kez bağlanır, sayfa değişse de yerinde kalır
+    bindLang(() => { overlay.dataset.lang = ''; currentRerender(); });
+    overlay.querySelector<HTMLElement>('.menu-top [data-act="feedback"]')?.addEventListener('click', () => { audio.unlock(); feedbackScreen(() => currentRerender()); });
+    overlay.querySelector<HTMLElement>('.menu-top [data-act="music"]')?.addEventListener('click', (e) => {
+      audio.unlock();
+      const v = save.settings.volumes;
+      v.music = v.music > 0.01 ? 0 : 0.7;
+      audio.setVolumes(v);
+      persist();
+      const b = e.currentTarget as HTMLElement;
+      b.textContent = musicIcon();
+      b.setAttribute('aria-pressed', String(v.music > 0.01));
+      const sl = overlay.querySelector<HTMLInputElement>('[data-vol="music"]');
+      if (sl) { sl.value = String(v.music); sl.nextElementSibling!.textContent = String(Math.round(v.music * 100)); }
+    });
+  }
+  overlay.dataset.page = active;
+  currentRerender = rerender;
+  bindTabbar(active);
+}
+let currentRerender: () => void = () => homeScreen();
+
 /** Sonsuz Deniz ve Günlük Görev ne işe yarar (D-24). */
 function modesInfo() {
   const modal = document.createElement('div');
@@ -386,22 +437,17 @@ function homeScreen() {
   if (!save.playerName) return nameScreen(homeScreen);
   audio.startMenuMusic();
   // yeniden çizimde (dil değişimi) harita kaydırma yeri korunur
-  const prevScroll = overlay.classList.contains('home') ? overlay.querySelector<HTMLElement>('.map-scroll')?.scrollTop : undefined;
+  const prevScroll = overlay.dataset.page === 'home' ? overlay.querySelector<HTMLElement>('.map-scroll')?.scrollTop : undefined;
   const cur = currentOrder();
   const allDone = career.every(isDone);
   const curMeta = career[cur - 1]!;
   const starsTotal = Object.values(save.stars).reduce<number>((a, b) => a + b, 0);
-  const musicOn = save.settings.volumes.music > 0.01;
   const errors = content.errors.length ? `<p class="err">${t('app.content_error')}: ${content.errors.map(esc).join('<br>')}</p>` : '';
   const recovered = loaded.recovered ? `<p class="err">${t('app.save_recovered')}</p>` : '';
   const nextTxt = allDone ? t('menu.all_done') : `${loc(curMeta.title)} · ${loc(shipById(curMeta.shipId).displayName)}`;
-  showRaw(
-    `<div class="menu-screen">
-      <header class="menu-top">
-        <div class="brand"><svg class="brand-ic" viewBox="-104 -104 208 208" aria-hidden="true">${badgeSVG()}</svg><span class="brand-name">Captain's Challenge:<b>ShipMaze</b></span></div>
-        <div class="menu-top-r">${langToggle()}<button class="icon-btn" data-act="feedback" aria-label="${t('fb.title')}">✉️</button><button class="icon-btn" data-act="music" aria-label="${t('menu.music')}" aria-pressed="${musicOn}">${musicIcon()}</button></div>
-      </header>
-      <div class="menu-grid">
+  pageShell(
+    'home',
+    `<div class="menu-grid">
         <button class="mbox" data-act="play"><span class="mbox-ic">🧭</span><b>${t('menu.progress', { n: cur, total: CAREER_COUNT })}</b><small>${esc(nextTxt)}</small></button>
         <div class="mbox"><span class="mbox-ic">⚓</span><b>${esc(t('menu.captain', { name: save.playerName }))}</b><small>★ ${t('menu.stars_total', { n: starsTotal })}</small></div>
         <button class="mbox" data-act="endless"><span class="mbox-ic">🌊</span><b>${t('menu.endless')}</b><small>${t('menu.endless_best', { n: save.endless.bestStreak })}</small></button>
@@ -410,11 +456,8 @@ function homeScreen() {
       </div>
       ${errors}${recovered}
       <div class="map-scroll"><div class="map-stack">${careerMapSVG(cur)}</div></div>
-      ${DEV ? `<p class="dev-note">${t('app.devmode')}</p>` : ''}
-      ${tabbar('home')}
-      <p class="menu-foot">@azaleasan · v${GAME_VERSION}</p>
-    </div>`,
-    'menu home',
+      ${DEV ? `<p class="dev-note">${t('app.devmode')}</p>` : ''}`,
+    homeScreen,
   );
   const sc = overlay.querySelector<HTMLElement>('.map-scroll')!;
   const stack = overlay.querySelector<HTMLElement>('.map-stack')!;
@@ -433,24 +476,10 @@ function homeScreen() {
       if (DEV || n === cur) playLevel(n);
     }),
   );
-  bindLang(homeScreen);
-  bindTabbar('home');
-  // müzik düğmesi yalnızca kendini günceller (ekran yeniden çizilmez)
-  overlay.querySelector<HTMLElement>('[data-act="music"]')?.addEventListener('click', (e) => {
-    audio.unlock();
-    const v = save.settings.volumes;
-    v.music = v.music > 0.01 ? 0 : 0.7;
-    audio.setVolumes(v);
-    persist();
-    const b = e.currentTarget as HTMLElement;
-    b.textContent = musicIcon();
-    b.setAttribute('aria-pressed', String(v.music > 0.01));
-  });
   overlay.querySelectorAll<HTMLElement>('[data-act="play"]').forEach((b) => b.addEventListener('click', () => { audio.unlock(); playLevel(cur); }));
   on('endless', () => { audio.unlock(); startEndless(1, 0); });
   on('modes-info', modesInfo);
   on('daily', () => { audio.unlock(); startDaily(); });
-  on('feedback', () => feedbackScreen(homeScreen));
 }
 
 /** Geri bildirim: oyuncunun e-posta uygulamasını hazır konu ve teknik bilgiyle açar (support@azaleasan.com). */
@@ -555,20 +584,17 @@ function hangarScreen(selectedId?: string) {
   const list = ships
     .map((s, i) => `<li><button class="fl-item ${s.id === sel.id ? 'on' : ''} ${shipUnlocked(s) ? '' : 'locked'}" data-ship="${esc(s.id)}"><span class="fl-n">${i + 1}</span><span class="fl-name">${esc(loc(s.displayName))}</span>${shipUnlocked(s) ? '' : '<span class="fl-lock">🔒</span>'}</button></li>`)
     .join('');
-  showRaw(
-    `<div class="menu-screen page">
-      <header class="page-top"><h2>${t('app.hangar')}</h2></header>
-      <div class="fleet">
+  pageShell(
+    'fleet',
+    `<div class="fleet">
         <ul class="fleet-list">${list}</ul>
         <div class="fleet-main">
           <canvas class="hg-view" aria-label="${esc(loc(sel.displayName))}"></canvas>
           <div class="fleet-detail">${detail(sel)}</div>
           <p class="hg-note">${t('hangar.note')}</p>
         </div>
-      </div>
-      ${tabbar('fleet')}
-    </div>`,
-    'menu page',
+      </div>`,
+    () => hangarScreen(sel.id),
   );
   hangarPreview = new HangarPreview(overlay.querySelector<HTMLCanvasElement>('.hg-view')!);
   hangarPreview.show(sel, !shipUnlocked(sel));
@@ -583,7 +609,6 @@ function hangarScreen(selectedId?: string) {
       hangarPreview?.show(sel, !shipUnlocked(sel));
     }),
   );
-  bindTabbar('fleet');
 }
 
 /**
@@ -596,23 +621,18 @@ function settingsScreen(back: () => void) {
   const v = save.settings.volumes;
   const row = (k: keyof typeof v) => `<label class="slider">${t(`settings.${k}`)} <input type="range" data-vol="${k}" min="0" max="1" step="0.05" value="${v[k]}"><span>${Math.round(v[k] * 100)}</span></label>`;
   const modes = (['off', 'basic', 'full'] as const).map((m) => `<button data-assist="${m}" class="${save.settings.assistantMode === m ? 'on' : ''}">${t(`settings.assist.${m}`)}</button>`).join('');
-  const body = `<div class="set-row"><span>${t('settings.language')}</span>${langToggle()}</div>
-     <label class="set-name">${t('settings.name')} <input id="set-name" maxlength="16" value="${esc(save.playerName)}"></label>
+  // menüde dil seçimi üst başlıkta; seyirde kaptan adı değiştirilemez (D-45)
+  const body = `${inGame ? `<div class="set-row"><span>${t('settings.language')}</span>${langToggle()}</div>` : ''}
+     <label class="set-name">${t('settings.name')} <input id="set-name" maxlength="16" value="${esc(save.playerName)}" ${inGame ? 'disabled' : ''}>${inGame ? `<small class="muted">${t('settings.name_locked')}</small>` : ''}</label>
      <div class="set-row col"><span>${t('settings.assistant_mode')}</span><div class="seg">${modes}</div><small class="muted">${t('settings.assist_help')}</small></div>
      ${row('music')}${row('sfx')}${row('ambient')}${row('assistant')}`;
   if (inGame) {
     show(`<h2>${t('settings.title')}</h2>${body}<button class="btn primary" data-act="done">${t('settings.done')}</button>`, 'dim');
   } else {
-    showRaw(
-      `<div class="menu-screen page">
-        <header class="page-top"><h2>${t('settings.title')}</h2></header>
-        <div class="page-body settings-body">${body}</div>
-        ${tabbar('settings')}
-      </div>`,
-      'menu page',
-    );
+    pageShell('settings', `<div class="page-body settings-body"><h2 class="page-h">${t('settings.title')}</h2>${body}</div>`, () => settingsScreen(back));
   }
   const commit = () => {
+    if (inGame) return persist();
     const nm = overlay.querySelector<HTMLInputElement>('#set-name')!.value.trim();
     if (nm.length >= 2) save.playerName = nm.slice(0, 16);
     persist();
@@ -636,9 +656,10 @@ function settingsScreen(back: () => void) {
       persist();
     }),
   );
-  bindLang(() => { commit(); settingsScreen(back); });
-  if (inGame) on('done', () => { commit(); back(); });
-  else bindTabbar('settings');
+  if (inGame) {
+    bindLang(() => { commit(); settingsScreen(back); });
+    on('done', () => { commit(); back(); });
+  }
 }
 
 function playLevel(order: number) {
@@ -679,7 +700,7 @@ function dailyMission(date: string): { level: LevelConfig; map: MapConfig } {
   const seed = hash32(`${date}|${GAME_VERSION.split('.').slice(0, 2).join('.')}`);
   const ships = content.ships.filter((s) => s.role === 'player').sort((a, b) => a.id.localeCompare(b.id));
   const ship = ships[seed % ships.length]!;
-  const b = buildCustom({ id: `daily_${date.replaceAll('-', '')}`, title: { tr: `Günlük Görev · ${date}`, en: `Daily Mission · ${date}` }, seed, difficulty: 25 + (seed % 60), shipId: ship.id }, catalog());
+  const b = buildCustom({ id: `daily_${date.replaceAll('-', '')}`, title: { tr: `Günlük Görev · ${date}`, en: `Daily Mission · ${date}` }, seed, difficulty: 35 + (seed % 55), shipId: ship.id, slalom: true }, catalog());
   return { level: b.level, map: b.map };
 }
 
@@ -741,7 +762,7 @@ function pauseScreen(level: LevelConfig) {
      <button class="btn primary" data-act="resume">${t('pause.resume')}</button>
      <button class="btn" data-act="restart">${t('pause.restart')}</button>
      <button class="btn" data-act="settings">${t('pause.settings')}</button>
-     <button class="btn ghost" data-act="levels">${t('pause.menu')}</button>`,
+     <button class="btn" data-act="levels">🏠 ${t('pause.menu')}</button>`,
     'dim',
   );
   const resume = () => {

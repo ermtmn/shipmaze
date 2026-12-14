@@ -70,6 +70,23 @@ describe('Sonsuz Deniz ve Günlük Görev üretimi (şartname §7)', () => {
     expect(bad).toEqual([]);
   }, 300_000);
 
+  it('günlük görev (slalom, D-42): oyuncu teknelerinin hepsinde geçerli ve kariyerden daha engelli', () => {
+    const bad: string[] = [];
+    let seed = 777;
+    const players = Object.values(catalog).filter((s) => s!.role === 'player').map((s) => s!.id);
+    for (let k = 0; k < 20; k++) {
+      seed = (seed * 1103515245 + 12345) >>> 0;
+      const shipId = players[k % players.length]!;
+      const p = { id: `daily_${k}`, title: { tr: 'g', en: 'd' }, seed, difficulty: 35 + (seed % 55), shipId };
+      const d = buildCustom({ ...p, slalom: true }, catalog);
+      if (d.errors.length) bad.push(`${shipId}: ${d.errors.join(', ')}`);
+      const obs = (b: typeof d) => b.map.areas.filter((a) => a.kind === 'rock' || a.kind === 'shoal').length;
+      if (obs(d) < 7) bad.push(`${shipId}: engel az (${obs(d)})`);
+      if (obs(d) <= obs(buildCustom(p, catalog))) bad.push(`${shipId}: slalom kariyerden engelli değil`);
+    }
+    expect(bad).toEqual([]);
+  }, 300_000);
+
   it('aynı tohum aynı görevi verir (günlük görev herkes için aynı)', () => {
     const p = { id: 'daily_20261212', title: { tr: 'g', en: 'd' }, seed: 987654321, difficulty: 44, shipId: 'ferry' as const };
     expect(JSON.stringify(buildCustom(p, catalog))).toBe(JSON.stringify(buildCustom(p, catalog)));

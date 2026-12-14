@@ -225,7 +225,7 @@ function hull(g: Geo, o: HullOpts): HullInfo {
 }
 
 /** Kokpit konsolu (dümen yeri): gövde, eğimli pano, saatler, harita ekranı, pusula, gaz kolu ve ayrı dönen dümen. */
-function console3d(root: THREE.Group, g: Geo, x: number, y: number, z: number, o: { w?: number; body?: RGB; standing?: boolean; eyeH?: number; screen?: boolean; wind?: boolean } = {}): void {
+function console3d(root: THREE.Group, g: Geo, x: number, y: number, z: number, o: { w?: number; body?: RGB; standing?: boolean; eyeH?: number; screen?: boolean; wind?: boolean; cabin?: number } = {}): void {
   const w = o.w ?? 0.9, body = o.body ?? C.white;
   g.mat = 'super';
   g.cush(x, y + 0.42, z, w, 0.84, 0.6, body, 0.06);
@@ -303,9 +303,11 @@ function console3d(root: THREE.Group, g: Geo, x: number, y: number, z: number, o
   root.userData.wheel = wheel;
   // kokpit kamerası göz noktası, kabuğu ve dümendeki kaptan (D-19..D-23)
   // D-37: göz (ve kokpit kabuğu) teknenin orta hattında; dümen konsolu yanda olabilir
-  const eye = { x: 0, y: y + (o.eyeH ?? (o.standing === false ? 1.75 : 1.85)), z: z + 1.7 };
+  // büyük teknede (dümen evi) göz daha geride ve yüksekte: geniş konsol, ön cam ve dikmeler görünür (D-43)
+  const big = (o.cabin ?? 0) > 2.4;
+  const eye = { x: 0, y: y + (o.eyeH ?? (o.standing === false ? 1.75 : 1.85)) + (big ? 0.2 : 0), z: z + (big ? 2.5 : 1.7) };
   root.userData.helm = eye;
-  root.userData.shell = cockpitShell(eye);
+  root.userData.shell = cockpitShell(eye, { w: o.cabin, depth: big ? 2.85 : undefined });
   root.add(root.userData.shell as THREE.Group);
   const cap = captainFigure();
   cap.position.set(x - 0.05, y, z + 0.62);
@@ -496,7 +498,7 @@ export function pilotBoat(L: number, B: number): THREE.Group {
   house(g, B * 0.72, [[zf, sy], [zf + 0.35, sy + 2.25], [za, sy + 2.3], [za, sy]], [[zf + 0.05, sy + 1.25], [zf + 0.33, sy + 2.05], [za + 0.05, sy + 2.08], [za + 0.05, sy + 1.25]]);
   g.mat = 'super';
   g.cush(0, sy + 2.36, (zf + za) / 2, B * 0.78, 0.12, za - zf + 0.4, C.white, 0.04);
-  console3d(root, g, 0, sy, zf + 0.45, { w: 1.1, body: hex3('#5C6368'), eyeH: 1.6 });
+  console3d(root, g, 0, sy, zf + 0.45, { w: 1.6, body: hex3('#5C6368'), eyeH: 1.6, cabin: B * 0.78 });
   seat(g, 0, sy + 0.3, zf + 1.3, 0.6, hex3('#2B2F34'));
   // direk, radar, projektör
   g.mat = 'steel';
@@ -527,7 +529,7 @@ export function sportCruiser(L: number, B: number): THREE.Group {
   // baş güneşlenme minderleri
   g.mat = 'leather';
   g.cush(0, h.top(0.86) + 0.12, h.z(0.86), B * 0.5, 0.16, L * 0.12, C.cream, 0.05);
-  console3d(root, g, B * 0.2, sy, h.z(0.46), { w: 0.8, standing: false, eyeH: 1.75 });
+  console3d(root, g, B * 0.2, sy, h.z(0.46), { w: 1.1, standing: false, eyeH: 1.75, cabin: B * 0.72 });
   seat(g, B * 0.2, sy + 0.2, h.z(0.37), 0.62);
   g.mat = 'leather';
   g.cush(-B * 0.18, sy + 0.25, h.z(0.3), 0.7, 0.32, L * 0.14, C.cream, 0.05);
@@ -545,7 +547,7 @@ export function patrolBoat(L: number, B: number): THREE.Group {
   const sy = h.soleY[0]!;
   const zf = h.z(0.68), za = h.z(0.42);
   house(g, B * 0.74, [[zf, sy], [zf + 0.45, sy + 2.3], [za, sy + 2.35], [za, sy]], [[zf + 0.08, sy + 1.3], [zf + 0.42, sy + 2.12], [za + 0.05, sy + 2.15], [za + 0.05, sy + 1.3]], hex3('#CDD3D7'));
-  console3d(root, g, 0, sy, zf + 0.5, { w: 1.1, body: hex3('#4E575E'), eyeH: 1.6 });
+  console3d(root, g, 0, sy, zf + 0.5, { w: 1.7, body: hex3('#4E575E'), eyeH: 1.6, cabin: B * 0.78 });
   seat(g, 0, sy + 0.3, zf + 1.35, 0.6, hex3('#2B2F34'));
   // direk, ışık çubuğu, mavi tepe lambası
   g.mat = 'super';
@@ -578,7 +580,7 @@ export function flybridge(L: number, B: number): THREE.Group {
   g.prism(B * 0.84, [[sf + 1.4, fb], [sf + 1.5, fb + 0.4], [sa + 0.6, fb + 0.4], [sa + 0.6, fb]], C.white);
   g.mat = 'nonskid';
   g.box(0, fb + 0.41, (sf + 1.5 + sa + 0.6) / 2, B * 0.8, 0.01, sa - sf - 0.1, C.nonskid);
-  console3d(root, g, B * 0.1, fb + 0.4, sf + 1.9, { w: 0.95, standing: false });
+  console3d(root, g, B * 0.1, fb + 0.4, sf + 1.9, { w: 1.4, standing: false, cabin: B * 0.7 });
   seat(g, B * 0.1, fb + 0.62, sf + 2.8, 1.1);
   g.mat = 'leather';
   g.cush(-B * 0.26, fb + 0.65, sf + 3.2, 0.6, 0.32, 1.6, C.cream, 0.05);
@@ -611,7 +613,7 @@ export function trawlerYacht(L: number, B: number): THREE.Group {
   house(g, B * 0.82, [[sf, t], [sf, t + 2.0], [sa, t + 2.0], [sa, t]], [[sf + 0.1, t + 1.0], [sf + 0.1, t + 1.7], [sa + 0.15, t + 1.7], [sa + 0.15, t + 1.0]], cream);
   const ph = t + 2.0, pf = sf + 0.4, pa = sf + 3.6;
   house(g, B * 0.66, [[pf, ph], [pf + 0.15, ph + 1.95], [pa, ph + 1.95], [pa, ph]], [[pf + 0.03, ph + 0.85], [pf + 0.15, ph + 1.82], [pa - 0.1, ph + 1.82], [pa - 0.1, ph + 0.85]], cream);
-  console3d(root, g, 0, ph - 0.2, pf + 0.55, { w: 1.0, body: hex3('#7A5638'), eyeH: 1.85 });
+  console3d(root, g, 0, ph - 0.2, pf + 0.55, { w: 1.6, body: hex3('#7A5638'), eyeH: 1.85, cabin: B * 0.62 });
   // direk ve bumba
   g.mat = 'steel';
   g.cyl([0, ph + 1.95, pa + 0.5], [0, ph + 5.2, pa + 0.5], 0.08, 0.06, 8, C.steel);
@@ -644,7 +646,7 @@ export function superyacht(L: number, B: number): THREE.Group {
   }
   // açık köprü (en üstte) ve radar kemeri
   const zb = h.z(0.53);
-  console3d(root, g, 0, y, zb, { w: 1.1, body: C.dark, wind: true });
+  console3d(root, g, 0, y, zb, { w: 1.9, body: C.dark, wind: true, cabin: B * 0.62 });
   seat(g, 0, y + 0.2, zb + 0.95, 1.0, C.cream);
   g.mat = 'super';
   g.torus([0, y, h.z(0.4)], B * 0.26, 0.14, C.white, 18, 8, 'z');
