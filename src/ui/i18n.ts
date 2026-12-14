@@ -195,7 +195,7 @@ const tr = {
   'menu.name_title': 'Kaptan, adın ne?',
   'menu.name_sub': 'Adın sıralama listesinde görünecek. Sonra ayarlardan değiştirebilirsin.',
   'menu.name_placeholder': 'Kaptan adı',
-  'menu.start': 'Denize aç',
+  'menu.start': 'Seyre çık',
   'menu.captain': 'Kpt. {name}',
   'menu.progress': 'Bölüm {n} / {total}',
   'menu.next': 'Sıradaki: {title}',

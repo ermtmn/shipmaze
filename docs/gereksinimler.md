@@ -71,7 +71,7 @@ Durum: ✅ tamamlandı (test geçti) · 🟡 kısmen · ⬜ başlamadı.
 | REQ-052 | Yanaşma: daireye ok yönünde girmek yeterli, hız şartı yok | D-11 | P0 | 5 | mission.test.ts | ✅ |
 | REQ-046 | Mobil motor kararı, aynı fizik testleri | §17, §19 Faz 3, D-05 | P0 | 3 | Kabul testleri + mobile.yml | 🟡 (Capacitor seçildi; Android APK ve iOS simülatör derlemesi CI'da; aynı kod → aynı 126 test; TestFlight için Apple secret'ları ve cihaz testi bekliyor) |
 | REQ-047 | Performans: 60 FPS hedef, 30 FPS alt sınır, ölçümle | §23 | P1 | 3, 7 | T13 | ⬜ |
-| REQ-048 | "Eğitim amaçlıdır, gerçek seyirde kullanılmaz" uyarısı; gerçek harita iddiası yok | §7, §11 | P0 | 0+ | İnceleme | 🟡 (açılış ekranında) |
+| REQ-048 | "Eğitim amaçlıdır, gerçek seyirde kullanılmaz" uyarısı; gerçek harita iddiası yok | §7, §11 | P0 | 0+ | İnceleme | 🟡 (açılış ekranından kaldırıldı, D-56; mağaza açıklamasında yer alacak) |
 | REQ-049 | Analitik: tutorial, bölüm başarısı, retention, reklam, çökme, izin reddi | §15 | P1 | 6 | İnceleme | ⬜ |
 | REQ-050 | Olay günlüğü (EventLog) deterministik replay için | §11, §18 | P0 | 1-4 | mission.test.ts | ✅ (çarpışma/oturma/hedef olayları; deterministik tekrar testi) |
 

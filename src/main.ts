@@ -177,7 +177,6 @@ function nameScreen(after: () => void, draft?: string) {
        <p class="muted">${t('menu.name_sub')}</p>
        <input id="cap-name" maxlength="16" autocomplete="nickname" placeholder="${esc(t('menu.name_placeholder'))}" value="${esc(draft ?? save.playerName)}">
        <button class="btn primary big" data-act="start" disabled>${t('menu.start')}</button>
-       <p class="muted small">${t('app.disclaimer')}</p>
      </div>`,
     'menu',
   );
