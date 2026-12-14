@@ -461,3 +461,9 @@ div.mbox { cursor: default; }
 @media (max-width: 350px) { .hud .bottom > .tele { width: 104px; height: 104px; } .hud .bottom > .helm { width: 128px; height: 128px; } }
 .btn.back-btn { margin-top: 10px; border: 2px solid var(--gold); background: rgb(216 180 90 / .18); color: #ffe7a6; font-weight: 800; font-size: 17px; }
 .btn.back-btn span { font-size: 20px; margin-right: 4px; }
+/* D-52: oyun içi menü düğmesi üst satırın en sağında */
+.hud .top { grid-template-columns: minmax(0, 1fr) 44px; }
+.hud .top > .hud-pause { grid-column: 2; grid-row: 1; }
+.hud .top > .mission { grid-column: 1; grid-row: 1; }
+.hud .top > .tape { grid-column: 1 / -1; grid-row: 2; }
+.hud.cockpit .top > .tape { grid-column: 1; grid-row: 1; }
