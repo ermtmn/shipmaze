@@ -46,6 +46,8 @@ GitHub → depo → **Settings** → **Secrets and variables** → **Actions** �
 Bu bilgiler gizlidir: depoya dosya olarak eklenmez, sohbete yazılmaz.
 
 ### 4. Derleme ve TestFlight
+Not: iOS işi `macos-26-intel` sunucusunda Xcode 26 ile derlenir. Arşiv imzasız alınır; App Store dağıtım imzası yükleme sırasında API anahtarıyla bulutta atılır, bu yüzden hesaba iPhone kaydetmek gerekmez. İlk başarılı yükleme: 2026-12-14, v0.11.2 (derleme 24).
+
 1. GitHub → **Actions** → **Mobile** → **Run workflow** → *TestFlight'a yükle* kutusunu işaretle → **Run**.
 2. ~15 dk sonra derleme App Store Connect → uygulama → **TestFlight** sekmesinde görünür (Apple'ın işlemesi 5–30 dk sürebilir).
 3. İlk seferde "Export Compliance" sorusu çıkarsa: şifreleme yok (Info.plist'te `ITSAppUsesNonExemptEncryption = NO` ayarlı, genelde sorulmaz).
