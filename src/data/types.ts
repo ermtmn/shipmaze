@@ -247,6 +247,11 @@ export interface SaveGame {
   daily: { date: string; best: number; stars: 0 | 1 | 2 | 3 };
   /** Tek seferlik istemler (kayıt v5): puanlama isteği gösterildi mi. */
   prompts: { rateShown: boolean };
+  /**
+   * Reklam durumu (kayıt v6, D-31/D-33): reklam kaldırma satın alındı mı, son geçiş reklamından beri tamamlanan
+   * bölüm, uygulama açılış sayısı ve ilk açılış zamanı (ms).
+   */
+  ads: { removeAds: boolean; levelsSinceAd: number; sessions: number; firstSessionAt: number };
   /** Her yerel değişiklikte +1; çakışma çözümünde kullanılır. */
   localRevision: number;
   completedLevels: string[];
@@ -273,7 +278,8 @@ export type EventType =
   | 'goal_reached'
   | 'level_failed'
   | 'level_complete'
-  | 'rescue';
+  | 'rescue'
+  | 'revive';
 
 export interface EventLogEntry {
   eventId: string;

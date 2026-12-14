@@ -53,14 +53,24 @@ export class GameAudio {
     const mk = () => { const g = c.createGain(); g.connect(this.master!); return g; };
     this.bus = { music: mk(), sfx: mk(), ambient: mk(), assistant: mk() };
     this.applyVolumes();
+    // iOS: uygulama arka plandan dönünce ses bağlamı "interrupted" kalabilir
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && this.ctx && this.ctx.state !== 'running') void this.ctx.resume().catch(() => undefined);
+    });
     if (this.menuWanted) this.startMenuMusic();
   }
 
   /** Menüde denizci şarkısı. Ses bağlamı henüz açılmadıysa ilk dokunuşta başlar. */
   startMenuMusic(): void {
     this.menuWanted = true;
-    if (!this.ctx || !this.bus) return;
-    this.shanty ??= new ShantyPlayer(this.ctx, this.bus.music);
+    const c = this.ctx;
+    if (!c || !this.bus) return;
+    this.shanty ??= new ShantyPlayer(c, this.bus.music);
+    // bağlam henüz çalışmıyorsa (ilk dokunuş, iOS kesintisi) hazır olunca başla: ilk notalar kesilmesin
+    if (c.state !== 'running') {
+      void c.resume().then(() => { if (this.menuWanted) this.shanty?.start(); }, () => undefined);
+      return;
+    }
     this.shanty.start();
   }
 

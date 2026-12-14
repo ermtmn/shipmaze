@@ -50,6 +50,11 @@ export class HangarPreview {
     if (this.model) this.scene.remove(this.model);
     this.model = buildShipModel(ship);
     this.locked = locked;
+    // gündüz önizlemesi: seyir fenerleri sönük (D-36)
+    this.model.traverse((o) => {
+      if (o.userData.glow) o.visible = false;
+      if (o.userData.navLamp !== undefined) ((o as THREE.Mesh).material as THREE.MeshBasicMaterial).color.set(new THREE.Color(o.userData.navLamp as number).multiplyScalar(0.18).lerp(new THREE.Color('#1a2228'), 0.55));
+    });
     this.scene.add(this.model);
     const L = ship.dimensions.length;
     this.size = L;

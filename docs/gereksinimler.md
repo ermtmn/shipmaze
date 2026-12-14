@@ -39,8 +39,8 @@ Durum: ✅ tamamlandı (test geçti) · 🟡 kısmen · ⬜ başlamadı.
 | REQ-031 | Senkron: işlem kimliği, zaman damgası, sürüm, idempotent ödül, çakışma politikası | §14 | P0 | 6 | T09 | 🟡 (SyncEvent şeması) |
 | REQ-032 | Bulut kayıt ve cihaz değişimi | §2 | P0 | 6 | T12 | ⬜ |
 | REQ-033 | Liderlik tablosu: görev + gemi sınıfı + sürüm + doğrulanmış skor | §12, §14 | P0 | 6 | Birim | ⬜ |
-| REQ-034 | AdMob geçiş reklamı 3-5 bölümde bir, seyir sırasında asla | §2, §15 | P0 | 6 | T10 | ⬜ |
-| REQ-035 | Ödüllü reklam: isteğe bağlı, doğrulanmış callback sonrası tek ödül | §15 | P0 | 6 | T09 | ⬜ |
+| REQ-034 | AdMob geçiş reklamı 3-5 bölümde bir, seyir sırasında asla | §2, §15 | P0 | 6 | T10 | 🟡 (kurallar + sahte servis, ads.test.ts T10; gerçek AdMob Faz 6-C) |
+| REQ-035 | Ödüllü reklam: isteğe bağlı, doğrulanmış callback sonrası tek ödül | §15 | P0 | 6 | T09 | 🟡 (devam et akışı, tekil ödül, ads.test.ts T09; gerçek AdMob Faz 6-C) |
 | REQ-036 | Reklam kaldırma satın alımı + geri yükleme | §15 | P0 | 6 | Manuel | ⬜ |
 | REQ-037 | Gizlilik: GDPR/KVKK, izinler, hesap/veri silme, gizli anahtar istemcide yok | §15 | P0 | 6-7 | Manuel + inceleme | ⬜ |
 | REQ-038 | Dinamik müzik, gemi/motor/çevre sesleri, yönlü stereo, ayrı ses düzeyleri | §16 | P0 | 2 | Tarayıcı | 🟡 (WebAudio: motor, dalga, yağmur, zil, çarpma, alarm, sakin/tehlike/başarı müziği, 4 ayrı düzey ✅; yönlü stereo Faz 4) |

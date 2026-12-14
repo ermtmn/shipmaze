@@ -290,7 +290,8 @@ dl.brief dd { margin: 0; }
 .map-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; touch-action: pan-y; border-radius: 18px;
   border: 2px solid rgb(201 162 74 / .6); box-shadow: inset 0 0 24px rgb(0 0 0 / .5); background: #0d3b55; -webkit-overflow-scrolling: touch; }
 .map-stack { position: relative; background: linear-gradient(#1a6f8a, #0f5a74); }
-.career-chart { position: absolute; inset: 0; width: 100%; height: 100%; }
+.career-chart { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .25s; }
+.career-chart.ready { opacity: 1; }
 .chart-tile { position: absolute; left: 0; width: 100%; }
 .chart-tile canvas { display: block; width: 100%; height: 100%; }
 .career-map { position: relative; display: block; width: 100%; height: auto; }
@@ -366,3 +367,61 @@ dl.brief dd { margin: 0; }
 .hud.cockpit .bottom > :last-child { transform: scale(.72); transform-origin: right bottom; }
 .hud.cockpit .bottom > .instr { transform: scale(.8); transform-origin: center bottom; margin-bottom: 4px; }
 .hud.cockpit .bottom > .touching { opacity: .95; }
+
+/* ---------- D-38: küçük başlık, 4 eşit kutu, ortak alt çubuk, Filom / Ayarlar sayfaları ---------- */
+.menu-top { min-height: 40px; }
+.brand { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.brand-ic { width: 36px; height: 36px; flex: none; filter: drop-shadow(0 1px 2px rgb(0 0 0 / .5)); }
+.brand-name { display: flex; flex-direction: column; min-width: 0; font: 700 11px/1.15 Georgia, 'Times New Roman', serif; color: #f3e4b8; letter-spacing: .02em; white-space: nowrap; }
+.brand-name b { font: 900 17px/1.05 'Arial Black', 'Trebuchet MS', system-ui, sans-serif; color: var(--gold); letter-spacing: .01em; }
+.menu-top-r { gap: 6px; }
+.menu-top-r .icon-btn { width: 34px; height: 34px; font-size: 15px; }
+.menu-top-r .lang-toggle button { padding: 6px 8px; min-width: 32px; font-size: 12px; }
+.menu-grid { position: relative; flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 6px 0 8px; }
+.mbox { appearance: none; display: grid; grid-template-columns: 26px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 7px; align-items: center; text-align: left;
+  height: 50px; padding: 5px 9px; border-radius: 12px; border: 1px solid rgb(255 209 102 / .45); background: linear-gradient(rgb(255 255 255 / .1), rgb(0 0 0 / .25));
+  color: var(--foam); font: inherit; cursor: pointer; min-width: 0; }
+div.mbox { cursor: default; }
+.mbox-ic { grid-row: span 2; font-size: 20px; text-align: center; }
+.mbox b { font-size: 13px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mbox small { font-size: 11px; line-height: 1.2; color: var(--gold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mbox:active { transform: translateY(1px); }
+.mbox-info { position: absolute; right: -4px; bottom: -6px; width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgb(255 255 255 / .35);
+  background: #0b3d57; color: var(--turquoise); font: 800 13px/1 system-ui, sans-serif; padding: 0; cursor: pointer; }
+.tabbar { min-height: 76px; padding: 6px 14px calc(6px + var(--safe-bottom)); }
+.tabbar .tab:not(.tab-play) { width: 66px; height: 54px; border-radius: 16px; display: flex; flex-direction: column; gap: 2px; align-items: center; justify-content: center; }
+.tabbar .tab:not(.tab-play) .tab-ic { font-size: 21px; }
+.tab-lbl { font: 700 10.5px/1 system-ui, sans-serif; opacity: .85; }
+.tabbar .tab.on { border-color: var(--gold); background: rgb(216 180 90 / .22); }
+.tab-map { animation: none; }
+.tab-map svg { width: 26px; height: 26px; }
+/* Sayfalar (Filom, Ayarlar) */
+.page-top { flex: none; display: flex; align-items: center; min-height: 40px; }
+.page-top h2 { margin: 0; font-size: 22px; }
+.page-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; touch-action: pan-y; display: flex; flex-direction: column; gap: 12px; padding: 6px 2px 12px; }
+.fleet { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 10px; padding-top: 6px; }
+.fleet-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; min-height: 0; }
+.fl-item { appearance: none; width: 100%; display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 5px; text-align: left;
+  min-height: 40px; padding: 4px 7px; border-radius: 10px; border: 1px solid rgb(255 255 255 / .16); background: rgb(255 255 255 / .06);
+  color: var(--foam); font: 700 11.5px/1.15 system-ui, sans-serif; cursor: pointer; }
+.fl-item.on { border-color: var(--gold); background: rgb(216 180 90 / .2); }
+.fl-item.locked { opacity: .72; }
+.fl-n { font-size: 11px; color: var(--gold); text-align: center; }
+.fl-lock { font-size: 10px; }
+.fleet-main { min-width: 0; min-height: 0; overflow-y: auto; touch-action: pan-y; display: flex; flex-direction: column; gap: 8px; }
+.fleet-main .hg-view { height: 190px; }
+.fleet-detail { display: flex; flex-direction: column; gap: 7px; }
+.fleet-detail .hg-name { margin: 0; font-size: 18px; }
+.hg-unlock, .hg-levels, .hg-note { margin: 0; font-size: 12.5px; opacity: .75; line-height: 1.35; }
+.fleet-detail .hg-dims { margin: 0; font-size: 12.5px; }
+.fleet-detail .hg-stat { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; gap: 3px 8px; font-size: 13px; }
+.fleet-detail .hg-stat .sl-bar { grid-column: span 2; }
+@media (max-width: 350px) { .fleet { grid-template-columns: 104px minmax(0, 1fr); } .brand-name b { font-size: 15px; } }
+
+/* Sahte reklam (Faz 6-A) ve devam düğmesi */
+.fake-ad { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: #000; }
+.fake-ad-card { display: flex; flex-direction: column; align-items: center; gap: 14px; color: #fff; text-align: center; padding: 24px; }
+.fake-ad-card b { font-size: 26px; letter-spacing: .05em; }
+.fake-ad-t { font-size: 15px; opacity: .8; min-height: 1.2em; }
+.btn.revive { background: linear-gradient(#fff0b0, #ffc93c 45%, #e8920f); color: #3a2306; border: 0; font-weight: 800; }
+.settings-body .slider input[type=range] { accent-color: var(--gold); }

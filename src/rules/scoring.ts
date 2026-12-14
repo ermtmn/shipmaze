@@ -47,7 +47,8 @@ export function scoreMission(m: Mission): ScoreResult {
   const zones = Object.keys(m.ship.hpByZone) as HullZone[];
   const hull = zones.reduce((a, z) => a + m.state.hp[z] / m.ship.hpByZone[z], 0) / zones.length;
   const sysFail = (m.state.rudderJammed ? 0.3 : 0) + (m.state.engineHP <= 0 ? 0.3 : 0);
-  const damage = clamp(hull * (1 - m.state.flood) - sysFail, 0, 1);
+  // D-31: reklamla devam edildiyse hasar ölçütü sıfır (onarım bedava puan getirmez)
+  const damage = m.revives > 0 ? 0 : clamp(hull * (1 - m.state.flood) - sysFail, 0, 1);
 
   // Manevra: dümen hareketi / kat edilen mesafe (gereksiz zikzak) + varış kalitesi
   const work = m.distanceTravelled > 1 ? m.metrics.rudderWork / m.distanceTravelled : 0;
@@ -90,7 +91,7 @@ export function scoreMission(m: Mission): ScoreResult {
   });
 
   const total = ok ? Math.round(lines.reduce((a, l) => a + l.points, 0)) : 0;
-  const criticalViolation = m.collisions > 0 || m.rescues > 0 || m.state.flood > 0 || m.state.rudderJammed || m.state.engineHP <= 0 || m.colreg.records.some((r) => r.outcome === 'violation');
+  const criticalViolation = m.collisions > 0 || m.rescues > 0 || m.revives > 0 || m.state.flood > 0 || m.state.rudderJammed || m.state.engineHP <= 0 || m.colreg.records.some((r) => r.outcome === 'violation');
   let stars: 0 | 1 | 2 | 3 = 0;
   if (ok) {
     if (total >= STAR_THRESHOLDS[2] && !criticalViolation) stars = 3;

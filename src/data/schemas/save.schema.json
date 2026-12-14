@@ -1,7 +1,7 @@
 {
   "$id": "save.schema.json",
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "SaveGame (schemaVersion 2)",
+  "title": "SaveGame (schemaVersion 6)",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -21,7 +21,8 @@
     "pendingSyncEvents",
     "endless",
     "daily",
-    "prompts"
+    "prompts",
+    "ads"
   ],
   "definitions": {
     "shipId": {
@@ -53,7 +54,7 @@
   },
   "properties": {
     "schemaVersion": {
-      "const": 5
+      "const": 6
     },
     "playerId": {
       "type": "string",
@@ -303,6 +304,33 @@
       "properties": {
         "rateShown": {
           "type": "boolean"
+        }
+      }
+    },
+    "ads": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "removeAds",
+        "levelsSinceAd",
+        "sessions",
+        "firstSessionAt"
+      ],
+      "properties": {
+        "removeAds": {
+          "type": "boolean"
+        },
+        "levelsSinceAd": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sessions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "firstSessionAt": {
+          "type": "number",
+          "minimum": 0
         }
       }
     }

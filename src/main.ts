@@ -12,9 +12,11 @@ import { scoreMission } from './rules/scoring';
 import { GameSession } from './game';
 import { deviceSummary, initNative, openMail, requestStoreReview, SUPPORT_EMAIL } from './services/native';
 import { HangarPreview } from './ui/hangar3d';
+import { afterInterstitial, continueNeedsAd, countCompletedLevel, rewardGranted, shouldShowInterstitial } from './services/adPolicy';
+import { FakeAdService, InstantAdService, type AdService } from './services/ads';
 import { getLanguage, loc, setLanguage, t, type Lang } from './ui/i18n';
 import { careerChartTile, TILE_H } from './ui/careerChart';
-import { logoSVG } from './ui/logo';
+import { badgeSVG, logoSVG } from './ui/logo';
 import './ui/style.css';
 
 const params = new URLSearchParams(location.search);
@@ -54,6 +56,12 @@ function persist() {
 }
 
 const audio = new GameAudio(save.settings.volumes);
+// Reklam (Faz 6-A): şimdilik sahte servis; testte anında biter. Uygulama açılışı sayılır (ilk oturum reklamsız).
+const ads: AdService = params.get('test') === '1'
+  ? new InstantAdService()
+  : new FakeAdService(app, () => ({ ad: t('ad.test'), skip: t('ad.skip'), closeIn: (n) => t('ad.close_in', { n }), rewardIn: (n) => t('ad.reward_in', { n }) }));
+save.ads = { ...save.ads, sessions: save.ads.sessions + 1, firstSessionAt: save.ads.firstSessionAt || Date.now() };
+persist();
 const dev = DEV ? new DevKeyboard() : null;
 dev?.attach();
 let session: GameSession | null = null;
@@ -158,7 +166,7 @@ function bindLang(rerender: () => void) {
 }
 
 /** İlk açılış: kaptan adı (sıralama listesinde görünecek, Faz 6). */
-function nameScreen(after: () => void) {
+function nameScreen(after: () => void, draft?: string) {
   endSession();
   showRaw(
     `<div class="name-screen">
@@ -166,7 +174,7 @@ function nameScreen(after: () => void) {
        ${logoSVG('logo logo-big')}
        <h2>${t('menu.name_title')}</h2>
        <p class="muted">${t('menu.name_sub')}</p>
-       <input id="cap-name" maxlength="16" autocomplete="nickname" placeholder="${esc(t('menu.name_placeholder'))}" value="${esc(save.playerName)}">
+       <input id="cap-name" maxlength="16" autocomplete="nickname" placeholder="${esc(t('menu.name_placeholder'))}" value="${esc(draft ?? save.playerName)}">
        <button class="btn primary big" data-act="start" disabled>${t('menu.start')}</button>
        <p class="muted small">${t('app.disclaimer')}</p>
      </div>`,
@@ -178,7 +186,7 @@ function nameScreen(after: () => void) {
   btn.disabled = !valid();
   inp.addEventListener('input', () => (btn.disabled = !valid()));
   inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && valid()) btn.click(); });
-  bindLang(() => nameScreen(after));
+  bindLang(() => nameScreen(after, inp.value));
   on('start', () => {
     save.playerName = inp.value.trim().slice(0, 16);
     persist();
@@ -212,51 +220,73 @@ function mapPathSamples(): { x: number; y: number }[] {
 }
 
 /**
- * Haritanın oyun görünümlü zemini: ekran çözünürlüğünde karolar (D-20). Önce görünen karo çizilir,
- * diğerleri sırayla (görünene yakın olan önce) arka arkaya; çizilen karolar önbellekte kalır.
+ * Haritanın oyun görünümlü zemini: ekran çözünürlüğünde karolar (D-20). Çizilen karolar oturum boyunca
+ * önbellekte kalır; menü yeniden çizildiğinde (dil, geri dönüş) aynı zemin aynı karede geri takılır (D-38).
+ * İlk açılışta görünen karolar tamamlanana kadar zemin gizli kalır, sonra bir kerede belirir (kesik görünmez).
  */
+let chartCache: { box: HTMLDivElement; slots: HTMLDivElement[]; done: Set<number>; scale: number; ready: boolean } | null = null;
+
 function mountCareerChart(stack: HTMLElement, scroller: HTMLElement): void {
+  const scale = (stack.clientWidth * (window.devicePixelRatio || 1)) / MAP_W;
+  const count = Math.ceil(MAP_H / TILE_H);
+  if (!chartCache || Math.abs(chartCache.scale - scale) > 0.01) {
+    const box = document.createElement('div');
+    box.className = 'career-chart';
+    const slots: HTMLDivElement[] = [];
+    for (let i = 0; i < count; i++) {
+      const sl = document.createElement('div');
+      sl.className = 'chart-tile';
+      const y0 = i * TILE_H, th = Math.min(MAP_H, y0 + TILE_H) - y0;
+      sl.style.top = `${(y0 / MAP_H) * 100}%`;
+      sl.style.height = `${(th / MAP_H) * 100}%`;
+      box.append(sl);
+      slots.push(sl);
+    }
+    chartCache = { box, slots, done: new Set(), scale, ready: false };
+  }
+  const cache = chartCache;
+  stack.prepend(cache.box);
   const nodes = Array.from({ length: CAREER_COUNT }, (_, i) => mapPos(i + 1));
   const bandOf = (y: number) => {
     const n = Math.round((MAP_H - 50 - y) / MAP_STEP) + 1;
     return n >= 51 && n <= 70 ? 'night' : n >= 71 && n <= 90 ? 'storm' : n >= 91 ? 'gold' : 'day';
   };
   const path = mapPathSamples();
-  const box = document.createElement('div');
-  box.className = 'career-chart';
-  stack.prepend(box);
-  const count = Math.ceil(MAP_H / TILE_H);
-  const scale = (stack.clientWidth * (window.devicePixelRatio || 1)) / MAP_W;
-  const slots: HTMLDivElement[] = [];
-  for (let i = 0; i < count; i++) {
-    const s = document.createElement('div');
-    s.className = 'chart-tile';
-    const y0 = i * TILE_H, th = Math.min(MAP_H, y0 + TILE_H) - y0;
-    s.style.top = `${(y0 / MAP_H) * 100}%`;
-    s.style.height = `${(th / MAP_H) * 100}%`;
-    box.append(s);
-    slots.push(s);
-  }
-  const done = new Set<number>();
   const draw = (i: number) => {
-    if (done.has(i) || !stack.isConnected) return;
-    done.add(i);
-    slots[i]!.append(careerChartTile(MAP_W, MAP_H, path, nodes, bandOf, i, scale));
+    if (cache.done.has(i)) return;
+    cache.done.add(i);
+    cache.slots[i]!.append(careerChartTile(MAP_W, MAP_H, path, nodes, bandOf, i, scale));
   };
-  const visibleIdx = () => {
-    const mid = ((scroller.scrollTop + scroller.clientHeight / 2) / Math.max(1, stack.clientHeight)) * MAP_H;
-    return Math.min(count - 1, Math.max(0, Math.floor(mid / TILE_H)));
+  const visible = (): number[] => {
+    const h = Math.max(1, stack.clientHeight);
+    const a = Math.floor((scroller.scrollTop / h) * MAP_H / TILE_H);
+    const b = Math.floor(((scroller.scrollTop + scroller.clientHeight) / h) * MAP_H / TILE_H);
+    const out: number[] = [];
+    for (let i = Math.max(0, a); i <= Math.min(count - 1, b); i++) out.push(i);
+    return out;
   };
+  const mid = () => { const v = visible(); return v[Math.floor(v.length / 2)] ?? 0; };
+  const setReady = () => { cache.ready = true; cache.box.classList.add('ready'); };
+  if (cache.ready) cache.box.classList.add('ready');
+  // görünenler önce (karede bir), hepsi bitince zemin belirir; geri kalanlar arada sırada (müzik takılmasın)
   const step = () => {
-    if (!stack.isConnected) return;
-    const v = visibleIdx();
-    const next = [v, v - 1, v + 1, ...Array.from({ length: count }, (_, i) => i).sort((a, b) => Math.abs(a - v) - Math.abs(b - v))].find((i) => i >= 0 && i < count && !done.has(i));
+    if (!cache.box.isConnected) return;
+    const v = visible();
+    const pending = v.filter((i) => !cache.done.has(i));
+    if (pending.length) {
+      draw(pending[0]!);
+      requestAnimationFrame(step);
+      return;
+    }
+    if (!cache.ready) setReady();
+    const c = mid();
+    const next = Array.from({ length: count }, (_, i) => i).sort((a, b) => Math.abs(a - c) - Math.abs(b - c)).find((i) => !cache.done.has(i));
     if (next === undefined) return;
     draw(next);
-    setTimeout(step, 16);
+    setTimeout(step, 60);
   };
-  scroller.addEventListener('scroll', () => { const v = visibleIdx(); if (!done.has(v)) draw(v); }, { passive: true });
-  setTimeout(step, 30);
+  scroller.addEventListener('scroll', () => { for (const i of visible()) draw(i); }, { passive: true });
+  requestAnimationFrame(step);
 }
 
 /** Kariyer haritası: durakların, rotanın ve konu etiketlerinin katmanı (zemin tuval ayrı). */
@@ -302,6 +332,34 @@ function careerMapSVG(cur: number): string {
   </svg>`;
 }
 
+type Page = 'home' | 'fleet' | 'settings';
+
+/**
+ * Alt gezinme çubuğu (D-38): solda Filo, sağda Ayarlar; ortada ana sayfada OYNA, diğer sayfalarda HARİTA
+ * (ana sayfaya döner). Bulunulan sayfanın düğmesi vurgulu.
+ */
+function tabbar(active: Page): string {
+  const center = active === 'home'
+    ? `<button class="tab tab-play" data-act="play" aria-label="${t('menu.play')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg><span class="tab-play-lbl">${t('menu.play')}</span></button>`
+    : `<button class="tab tab-play tab-map" data-nav="home" aria-label="${t('menu.map')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20z M9 4v13.5 M15 6.5V20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span class="tab-play-lbl">${t('menu.map')}</span></button>`;
+  const side = (p: Page, ic: string, label: string) =>
+    `<button class="tab ${active === p ? 'on' : ''}" data-nav="${p}" aria-label="${label}" aria-current="${active === p ? 'page' : 'false'}"><span class="tab-ic">${ic}</span><span class="tab-lbl">${label}</span></button>`;
+  return `<nav class="tabbar">${side('fleet', '🚤', t('menu.hangar'))}${center}${side('settings', '⚙️', t('menu.settings'))}</nav>`;
+}
+
+function bindTabbar(active: Page) {
+  overlay.querySelectorAll<HTMLElement>('.tabbar [data-nav]').forEach((b) =>
+    b.addEventListener('click', () => {
+      audio.unlock();
+      const p = b.dataset.nav as Page;
+      if (p === active) return;
+      if (p === 'home') homeScreen();
+      else if (p === 'fleet') hangarScreen();
+      else settingsScreen(homeScreen);
+    }),
+  );
+}
+
 /** Sonsuz Deniz ve Günlük Görev ne işe yarar (D-24). */
 function modesInfo() {
   const modal = document.createElement('div');
@@ -319,10 +377,16 @@ function modesInfo() {
   modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
 }
 
+function musicIcon(): string {
+  return save.settings.volumes.music > 0.01 ? '🔊' : '🔇';
+}
+
 function homeScreen() {
   endSession();
   if (!save.playerName) return nameScreen(homeScreen);
   audio.startMenuMusic();
+  // yeniden çizimde (dil değişimi) harita kaydırma yeri korunur
+  const prevScroll = overlay.classList.contains('home') ? overlay.querySelector<HTMLElement>('.map-scroll')?.scrollTop : undefined;
   const cur = currentOrder();
   const allDone = career.every(isDone);
   const curMeta = career[cur - 1]!;
@@ -330,47 +394,38 @@ function homeScreen() {
   const musicOn = save.settings.volumes.music > 0.01;
   const errors = content.errors.length ? `<p class="err">${t('app.content_error')}: ${content.errors.map(esc).join('<br>')}</p>` : '';
   const recovered = loaded.recovered ? `<p class="err">${t('app.save_recovered')}</p>` : '';
+  const nextTxt = allDone ? t('menu.all_done') : `${loc(curMeta.title)} · ${loc(shipById(curMeta.shipId).displayName)}`;
   showRaw(
     `<div class="menu-screen">
       <header class="menu-top">
-        <div class="captain-chip"><span class="cap-hat">⚓</span><span><b>${esc(t('menu.captain', { name: save.playerName }))}</b><small>★ ${t('menu.stars_total', { n: starsTotal })}</small></span></div>
-        <div class="menu-top-r">${langToggle()}<button class="icon-btn" data-act="feedback" aria-label="${t('fb.title')}">✉️</button><button class="icon-btn" data-act="music" aria-label="${t('menu.music')}" aria-pressed="${musicOn}">${musicOn ? '🔊' : '🔇'}</button></div>
+        <div class="brand"><svg class="brand-ic" viewBox="-104 -104 208 208" aria-hidden="true">${badgeSVG()}</svg><span class="brand-name">Captain's Challenge:<b>ShipMaze</b></span></div>
+        <div class="menu-top-r">${langToggle()}<button class="icon-btn" data-act="feedback" aria-label="${t('fb.title')}">✉️</button><button class="icon-btn" data-act="music" aria-label="${t('menu.music')}" aria-pressed="${musicOn}">${musicIcon()}</button></div>
       </header>
-      <div class="menu-head">
-        <div class="menu-brand">
-          ${logoSVG('logo logo-menu')}
-          <div class="menu-progress"><b>${t('menu.progress', { n: cur, total: CAREER_COUNT })}</b><span>${esc(allDone ? t('menu.all_done') : t('menu.next', { title: loc(curMeta.title) }))} · ${esc(loc(shipById(curMeta.shipId).displayName))}</span></div>
-        </div>
-        <div class="mode-col">
-          <button class="mode-chip" data-act="endless"><span>🌊</span><b>${t('menu.endless')}</b><i>${t('menu.endless_desc')}</i><small>${t('menu.endless_best', { n: save.endless.bestStreak })}</small></button>
-          <button class="mode-chip" data-act="daily"><span>📅</span><b>${t('menu.daily')}</b><i>${t('menu.daily_desc')}</i><small>${save.daily.date === todayStr() ? `${stars(save.daily.stars)} ${save.daily.best}` : t('menu.daily_new')}</small></button>
-          <button class="mode-info" data-act="modes-info" aria-label="${t('modes.title')}">ⓘ ${t('modes.what')}</button>
-        </div>
+      <div class="menu-grid">
+        <button class="mbox" data-act="play"><span class="mbox-ic">🧭</span><b>${t('menu.progress', { n: cur, total: CAREER_COUNT })}</b><small>${esc(nextTxt)}</small></button>
+        <div class="mbox"><span class="mbox-ic">⚓</span><b>${esc(t('menu.captain', { name: save.playerName }))}</b><small>★ ${t('menu.stars_total', { n: starsTotal })}</small></div>
+        <button class="mbox" data-act="endless"><span class="mbox-ic">🌊</span><b>${t('menu.endless')}</b><small>${t('menu.endless_best', { n: save.endless.bestStreak })}</small></button>
+        <button class="mbox" data-act="daily"><span class="mbox-ic">📅</span><b>${t('menu.daily')}</b><small>${save.daily.date === todayStr() ? `${'★'.repeat(save.daily.stars)}${'☆'.repeat(3 - save.daily.stars)} ${save.daily.best}` : t('menu.daily_new')}</small></button>
+        <button class="mbox-info" data-act="modes-info" aria-label="${t('modes.title')}">ⓘ</button>
       </div>
       ${errors}${recovered}
       <div class="map-scroll"><div class="map-stack">${careerMapSVG(cur)}</div></div>
       ${DEV ? `<p class="dev-note">${t('app.devmode')}</p>` : ''}
-      <nav class="tabbar">
-        <button class="tab" data-act="hangar" aria-label="${t('menu.hangar')}" title="${t('menu.hangar')}"><span class="tab-ic">🚤</span></button>
-        <button class="tab tab-play" data-act="play" aria-label="${t('menu.play')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg><span class="tab-play-lbl">${t('menu.play')}</span></button>
-        <button class="tab" data-act="settings" aria-label="${t('menu.settings')}" title="${t('menu.settings')}"><span class="tab-ic">⚙️</span></button>
-      </nav>
+      ${tabbar('home')}
       <p class="menu-foot">@azaleasan · v${GAME_VERSION}</p>
     </div>`,
-    'menu',
+    'menu home',
   );
-  // haritayı bulunduğun bölüme kaydır
   const sc = overlay.querySelector<HTMLElement>('.map-scroll')!;
-  // zemin karoları: menü önce görünsün, görünen karo hemen ardından, diğerleri sırayla dolsun
   const stack = overlay.querySelector<HTMLElement>('.map-stack')!;
   const node = overlay.querySelector<SVGGElement>(`.node[data-order="${cur}"]`);
-  requestAnimationFrame(() => {
-    if (node) {
-      const nr = node.getBoundingClientRect(), sr = sc.getBoundingClientRect();
-      sc.scrollTop += nr.top - sr.top - sr.height * 0.55;
-    }
-    mountCareerChart(stack, sc);
-  });
+  // Haritayı aynı karede yerleştir: önbellekteki zemin hemen takılır, böylece yeniden çizimde göz kırpma olmaz
+  if (prevScroll !== undefined) sc.scrollTop = prevScroll;
+  else if (node) {
+    const nr = node.getBoundingClientRect(), sr = sc.getBoundingClientRect();
+    sc.scrollTop += nr.top - sr.top - sr.height * 0.55;
+  }
+  mountCareerChart(stack, sc);
   // geliştirici modunda herhangi bir durak, normalde yalnızca sıradaki durak başlatılır
   overlay.querySelectorAll<SVGGElement>('.node').forEach((g) =>
     g.addEventListener('click', () => {
@@ -379,20 +434,22 @@ function homeScreen() {
     }),
   );
   bindLang(homeScreen);
-  on('music', () => {
+  bindTabbar('home');
+  // müzik düğmesi yalnızca kendini günceller (ekran yeniden çizilmez)
+  overlay.querySelector<HTMLElement>('[data-act="music"]')?.addEventListener('click', (e) => {
     audio.unlock();
     const v = save.settings.volumes;
     v.music = v.music > 0.01 ? 0 : 0.7;
     audio.setVolumes(v);
     persist();
-    homeScreen();
+    const b = e.currentTarget as HTMLElement;
+    b.textContent = musicIcon();
+    b.setAttribute('aria-pressed', String(v.music > 0.01));
   });
-  on('play', () => playLevel(cur));
+  overlay.querySelectorAll<HTMLElement>('[data-act="play"]').forEach((b) => b.addEventListener('click', () => { audio.unlock(); playLevel(cur); }));
   on('endless', () => { audio.unlock(); startEndless(1, 0); });
   on('modes-info', modesInfo);
   on('daily', () => { audio.unlock(); startDaily(); });
-  on('settings', () => settingsScreen(homeScreen));
-  on('hangar', () => hangarScreen());
   on('feedback', () => feedbackScreen(homeScreen));
 }
 
@@ -465,90 +522,123 @@ function unlockText(s: ShipConfig): string {
   return t('hangar.unlock.other');
 }
 
-/** Gemi Hangarı (şartname §3/§13): gemiler, özellikleri ve nasıl açıldıkları. Kariyerde gemiyi bölüm belirler. */
+/**
+ * Filom (D-18, D-38): solda sabit tekne listesi (10 tekne, kaydırma yok), sağda seçilen teknenin 3D görüntüsü ve
+ * özellikleri. Seçim yerinde güncellenir (ekran ve 3D görünüm yeniden kurulmaz). Altta ortak gezinme çubuğu.
+ */
 function hangarScreen(selectedId?: string) {
+  endSession();
   audio.startMenuMusic();
-  // Filo (D-18): yalnızca oyuncu tekneleri, açılış sırasıyla
   const orderOf = Object.fromEntries(BOAT_UNLOCK_ORDER.map(([id], i) => [id, i]));
   const ships = content.ships.filter((s) => s.role === 'player').sort((a, b) => (orderOf[a.id] ?? 99) - (orderOf[b.id] ?? 99));
-  const sel = ships.find((s) => s.id === selectedId) ?? ships[0]!;
   const max = (f: (s: ShipConfig) => number) => Math.max(...ships.map(f));
   const hull = (s: ShipConfig) => s.hpByZone.bow + s.hpByZone.stern + s.hpByZone.port + s.hpByZone.starboard;
   const stopDist = (s: ShipConfig) => (s.movement.maxSpeed * s.movement.maxSpeed) / (2 * s.movement.deceleration);
   const agility = (s: ShipConfig) => (s.rudder.rateDegSec * s.rudder.yawGain) / Math.sqrt(s.dimensions.length);
   const bar = (label: string, v: number, m: number, text: string) =>
-    `<div class="hg-stat"><span>${label}</span><span class="sl-bar"><b style="width:${Math.max(6, Math.round((v / m) * 100))}%"></b></span><small>${text}</small></div>`;
-  const open = shipUnlocked(sel);
-  const used = career.filter((l) => l.shipId === sel.id).length;
-  const tabs = ships
-    .map((s) => `<button class="hg-tab ${s.id === sel.id ? 'on' : ''} ${shipUnlocked(s) ? '' : 'locked'}" data-ship="${esc(s.id)}">${shipUnlocked(s) ? '' : '🔒 '}${esc(loc(s.displayName))}</button>`)
+    `<div class="hg-stat"><span>${label}</span><small>${text}</small><span class="sl-bar"><b style="width:${Math.max(6, Math.round((v / m) * 100))}%"></b></span></div>`;
+  const detail = (sel: ShipConfig) => {
+    const open = shipUnlocked(sel);
+    const used = career.filter((l) => l.shipId === sel.id).length;
+    return `<h3 class="hg-name">${esc(loc(sel.displayName))} ${open ? '' : '<span class="hg-lock">🔒</span>'}</h3>
+      <p class="hg-unlock">${open ? t('hangar.owned') : esc(unlockText(sel))}</p>
+      <p class="hg-dims">${sel.dimensions.length} m × ${sel.dimensions.beam} m · ${t('hangar.draft')} ${sel.draft} m</p>
+      <div class="hg-stats">
+        ${bar(t('hangar.speed'), sel.movement.maxSpeed, max((s) => s.movement.maxSpeed), `${(sel.movement.maxSpeed / KNOT).toFixed(0)} kn`)}
+        ${bar(t('hangar.agility'), agility(sel), max(agility), `${sel.rudder.rateDegSec}°/s`)}
+        ${bar(t('hangar.hull'), hull(sel), max(hull), `${hull(sel)} HP`)}
+        ${bar(t('hangar.stopping'), stopDist(sel), max(stopDist), `~${Math.round(stopDist(sel))} m`)}
+      </div>
+      <p class="hg-levels">${t('hangar.levels')}: ${t('hangar.levels_count', { n: used })}</p>`;
+  };
+  let sel = ships.find((s) => s.id === selectedId) ?? ships[0]!;
+  const list = ships
+    .map((s, i) => `<li><button class="fl-item ${s.id === sel.id ? 'on' : ''} ${shipUnlocked(s) ? '' : 'locked'}" data-ship="${esc(s.id)}"><span class="fl-n">${i + 1}</span><span class="fl-name">${esc(loc(s.displayName))}</span>${shipUnlocked(s) ? '' : '<span class="fl-lock">🔒</span>'}</button></li>`)
     .join('');
-  show(
-    `<h2>${t('app.hangar')}</h2>
-     <div class="hg-tabs">${tabs}</div>
-     <canvas class="hg-view" aria-label="${esc(loc(sel.displayName))}"></canvas>
-     <h3 class="hg-name">${esc(loc(sel.displayName))} ${open ? '' : '<span class="hg-lock">🔒</span>'}</h3>
-     <p class="muted hg-unlock">${open ? t('hangar.owned') : esc(unlockText(sel))}</p>
-     <p class="hg-dims">${sel.dimensions.length} m × ${sel.dimensions.beam} m · ${t('hangar.draft')} ${sel.draft} m · ${t('hangar.max')} ${(sel.movement.maxSpeed / KNOT).toFixed(0)} kn</p>
-     <div class="hg-stats">
-       ${bar(t('hangar.speed'), sel.movement.maxSpeed, max((s) => s.movement.maxSpeed), `${(sel.movement.maxSpeed / KNOT).toFixed(0)} kn`)}
-       ${bar(t('hangar.agility'), agility(sel), max(agility), `${sel.rudder.rateDegSec}°/s`)}
-       ${bar(t('hangar.hull'), hull(sel), max(hull), `${hull(sel)} HP`)}
-       ${bar(t('hangar.stopping'), stopDist(sel), max(stopDist), `~${Math.round(stopDist(sel))} m`)}
-     </div>
-     <p class="muted hg-levels">${t('hangar.levels')}: ${t('hangar.levels_count', { n: used })}</p>
-     <p class="muted hg-note">${t('hangar.note')}</p>
-     <button class="btn ghost" data-act="home">←</button>`,
-    'hangar',
+  showRaw(
+    `<div class="menu-screen page">
+      <header class="page-top"><h2>${t('app.hangar')}</h2></header>
+      <div class="fleet">
+        <ul class="fleet-list">${list}</ul>
+        <div class="fleet-main">
+          <canvas class="hg-view" aria-label="${esc(loc(sel.displayName))}"></canvas>
+          <div class="fleet-detail">${detail(sel)}</div>
+          <p class="hg-note">${t('hangar.note')}</p>
+        </div>
+      </div>
+      ${tabbar('fleet')}
+    </div>`,
+    'menu page',
   );
   hangarPreview = new HangarPreview(overlay.querySelector<HTMLCanvasElement>('.hg-view')!);
-  hangarPreview.show(sel, !open);
-  overlay.querySelectorAll<HTMLElement>('[data-ship]').forEach((b) => b.addEventListener('click', () => hangarScreen(b.dataset.ship)));
-  overlay.querySelector<HTMLElement>('.hg-tab.on')?.scrollIntoView({ inline: 'center', block: 'nearest' });
-  on('home', homeScreen);
+  hangarPreview.show(sel, !shipUnlocked(sel));
+  const box = overlay.querySelector<HTMLElement>('.fleet-detail')!;
+  overlay.querySelectorAll<HTMLElement>('[data-ship]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const s2 = ships.find((x) => x.id === b.dataset.ship);
+      if (!s2 || s2.id === sel.id) return;
+      sel = s2;
+      overlay.querySelectorAll('.fl-item').forEach((x) => x.classList.toggle('on', x === b));
+      box.innerHTML = detail(sel);
+      hangarPreview?.show(sel, !shipUnlocked(sel));
+    }),
+  );
+  bindTabbar('fleet');
 }
 
+/**
+ * Ayarlar. Menüden açılınca Filom gibi tam sayfa + alt gezinme çubuğu (D-38), değişiklikler anında kaydedilir.
+ * Seyir sırasında (duraklatma) eski kart görünümü ve "Kaydet" ile geri dönüş.
+ */
 function settingsScreen(back: () => void) {
+  const inGame = !!session;
+  if (!inGame) audio.startMenuMusic();
   const v = save.settings.volumes;
   const row = (k: keyof typeof v) => `<label class="slider">${t(`settings.${k}`)} <input type="range" data-vol="${k}" min="0" max="1" step="0.05" value="${v[k]}"><span>${Math.round(v[k] * 100)}</span></label>`;
   const modes = (['off', 'basic', 'full'] as const).map((m) => `<button data-assist="${m}" class="${save.settings.assistantMode === m ? 'on' : ''}">${t(`settings.assist.${m}`)}</button>`).join('');
-  show(
-    `<h2>${t('settings.title')}</h2>
-     <div class="set-row"><span>${t('settings.language')}</span>${langToggle()}</div>
+  const body = `<div class="set-row"><span>${t('settings.language')}</span>${langToggle()}</div>
      <label class="set-name">${t('settings.name')} <input id="set-name" maxlength="16" value="${esc(save.playerName)}"></label>
      <div class="set-row col"><span>${t('settings.assistant_mode')}</span><div class="seg">${modes}</div><small class="muted">${t('settings.assist_help')}</small></div>
-     ${row('music')}${row('sfx')}${row('ambient')}${row('assistant')}
-     <label class="toggle"><input type="checkbox" id="vib" ${save.settings.vibration ? 'checked' : ''}> ${t('settings.vibration')}</label>
-     <button class="btn primary" data-act="done">${t('settings.done')}</button>`,
-    session ? 'dim' : '',
-  );
+     ${row('music')}${row('sfx')}${row('ambient')}${row('assistant')}`;
+  if (inGame) {
+    show(`<h2>${t('settings.title')}</h2>${body}<button class="btn primary" data-act="done">${t('settings.done')}</button>`, 'dim');
+  } else {
+    showRaw(
+      `<div class="menu-screen page">
+        <header class="page-top"><h2>${t('settings.title')}</h2></header>
+        <div class="page-body settings-body">${body}</div>
+        ${tabbar('settings')}
+      </div>`,
+      'menu page',
+    );
+  }
   const commit = () => {
-    save.settings.vibration = overlay.querySelector<HTMLInputElement>('#vib')!.checked;
     const nm = overlay.querySelector<HTMLInputElement>('#set-name')!.value.trim();
     if (nm.length >= 2) save.playerName = nm.slice(0, 16);
     persist();
   };
-  overlay.querySelectorAll<HTMLInputElement>('[data-vol]').forEach((inp) =>
+  overlay.querySelector<HTMLInputElement>('#set-name')!.addEventListener('change', commit);
+  overlay.querySelectorAll<HTMLInputElement>('[data-vol]').forEach((inp) => {
     inp.addEventListener('input', () => {
       const k = inp.dataset.vol as keyof typeof v;
       v[k] = Number(inp.value);
       inp.nextElementSibling!.textContent = String(Math.round(v[k] * 100));
       audio.unlock();
       audio.setVolumes(v);
-    }),
-  );
+    });
+    inp.addEventListener('change', () => persist());
+  });
   overlay.querySelectorAll<HTMLElement>('[data-assist]').forEach((b) =>
     b.addEventListener('click', () => {
       save.settings.assistantMode = b.dataset.assist as typeof save.settings.assistantMode;
       overlay.querySelectorAll('[data-assist]').forEach((x) => x.classList.toggle('on', x === b));
       if (session) session.setAssistantMode(save.settings.assistantMode);
+      persist();
     }),
   );
   bindLang(() => { commit(); settingsScreen(back); });
-  on('done', () => {
-    commit();
-    back();
-  });
+  if (inGame) on('done', () => { commit(); back(); });
+  else bindTabbar('settings');
 }
 
 function playLevel(order: number) {
@@ -682,6 +772,34 @@ function colregList(m: Mission): string {
   return `<details class="events colreg" open><summary>COLREG (${recs.length})</summary><ul>${li.join('')}</ul></details>`;
 }
 
+/** Sonuç ekranından çıkış: gerekiyorsa önce geçiş reklamı (doğal ara, REQ-034). */
+function leaveResult(careerOrder: number | null, go: () => void) {
+  if (!shouldShowInterstitial(save.ads, { careerOrder })) return go();
+  void ads.showInterstitial().then(() => {
+    save.ads = afterInterstitial(save.ads);
+    persist();
+    go();
+  });
+}
+
+/** Kaza/batma sonrası "devam et" düğmesi (D-31). Görev izin vermiyorsa boş. */
+function reviveButton(m: Mission): string {
+  if (!m.canRevive() || !session) return '';
+  const label = continueNeedsAd(save.ads) ? t('result.revive_ad') : t('result.revive_free');
+  return `<button class="btn primary revive" data-act="revive">${label}</button><p class="muted small">${t('result.revive_note')}</p>`;
+}
+
+function bindRevive() {
+  on('revive', () => {
+    const go = () => { if (session?.revive()) hide(); };
+    if (!continueNeedsAd(save.ads)) return go();
+    void ads.showRewarded().then((r) => {
+      if (rewardGranted(r)) go();
+      else showToast(t('ad.no_reward'));
+    });
+  });
+}
+
 function resultScreen(m: Mission) {
   if (mode.kind !== 'career') return modeResultScreen(m);
   const ok = m.status === 'success';
@@ -693,6 +811,7 @@ function resultScreen(m: Mission) {
     save.stars = { ...save.stars, [lv.id]: Math.max(save.stars[lv.id] ?? 0, score.stars) as 0 | 1 | 2 | 3 };
     save.bestScores = { ...save.bestScores, [lv.id]: Math.max(save.bestScores[lv.id] ?? 0, score.total) };
     opened = unlockShipsFor(lv.id);
+    save.ads = countCompletedLevel(save.ads);
     persist();
   }
   const next = lv.order < CAREER_COUNT ? lv.order + 1 : null;
@@ -710,13 +829,15 @@ function resultScreen(m: Mission) {
      ${colregList(m)}
      ${evs.length ? `<details class="events"><summary>${t('result.events')} (${evs.length})</summary><ul>${evs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
      ${ok && next ? `<button class="btn primary" data-act="next">${t('result.next')}</button>` : ''}
-     <button class="btn ${ok && next ? '' : 'primary'}" data-act="retry">${t('result.retry')}</button>
+     ${ok ? '' : reviveButton(m)}
+     <button class="btn ${ok && next ? '' : m.canRevive() ? '' : 'primary'}" data-act="retry">${t('result.retry')}</button>
      <button class="btn ghost" data-act="levels">${t('result.menu')}</button>`,
     'dim',
   );
-  on('next', () => playLevel(next!));
-  on('retry', () => startLevel(lv.order));
-  on('levels', homeScreen);
+  on('next', () => leaveResult(lv.order, () => playLevel(next!)));
+  on('retry', () => leaveResult(lv.order, () => startLevel(lv.order)));
+  on('levels', () => leaveResult(lv.order, homeScreen));
+  bindRevive();
   if (ok) setTimeout(maybeAskRating, 900);
 }
 
@@ -725,7 +846,12 @@ function modeResultScreen(m: Mission) {
   const ok = m.status === 'success';
   const score = scoreMission(m);
   const md = mode;
+  if (ok) {
+    save.ads = countCompletedLevel(save.ads);
+    persist();
+  }
   let head = '', buttons = '';
+  let nextLeg: (() => void) | null = null;
   if (md.kind === 'endless') {
     const total = md.total + (ok ? score.total : 0);
     const legs = ok ? md.leg : md.leg - 1;
@@ -740,7 +866,7 @@ function modeResultScreen(m: Mission) {
     buttons = ok
       ? `<button class="btn primary" data-act="cont">${t('result.continue')}</button><button class="btn ghost" data-act="home">${t('result.menu')}</button>`
       : `<button class="btn primary" data-act="again">${t('result.endless_again')}</button><button class="btn ghost" data-act="home">${t('result.menu')}</button>`;
-    on('cont', () => startEndless(md.leg + 1, total));
+    nextLeg = () => startEndless(md.leg + 1, total);
   } else if (md.kind === 'daily') {
     if (ok) {
       const same = save.daily.date === md.date;
@@ -763,12 +889,15 @@ function modeResultScreen(m: Mission) {
      ${head}
      <div class="breakdown">${lines}</div>
      ${colregList(m)}
+     ${ok ? '' : reviveButton(m)}
      ${buttons}`,
     'dim',
   );
-  on('again', () => startEndless(1, 0));
-  on('retry', () => current && startMission(current));
-  on('home', homeScreen);
+  if (nextLeg) { const go = nextLeg; on('cont', () => leaveResult(null, go)); }
+  on('again', () => leaveResult(null, () => startEndless(1, 0)));
+  on('retry', () => leaveResult(null, () => current && startMission(current)));
+  on('home', () => leaveResult(null, homeScreen));
+  bindRevive();
 }
 
 function endSession() {

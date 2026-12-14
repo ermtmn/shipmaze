@@ -193,6 +193,8 @@ export function navLights(g: THREE.Group, x: number, y: number, z: number, mast?
   const halo = Math.max(1.6, 1.4 + x * 0.22);
   const lamp = (c: number, px: number, py: number, pz: number, rr: number) => {
     const m = new THREE.Mesh(new THREE.SphereGeometry(rr, 8, 6), new THREE.MeshBasicMaterial({ color: c }));
+    // seyir feneri gövdesi: gece yanar, gündüz koyu cam (scene3d her karede ayarlar)
+    m.userData.navLamp = c;
     m.position.set(px, py, pz);
     g.add(m);
     const sp = glowSprite(c, halo);

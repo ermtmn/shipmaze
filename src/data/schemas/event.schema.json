@@ -10,7 +10,7 @@
     "sessionId": { "type": "string", "minLength": 1 },
     "timestamp": { "type": "number", "minimum": 0 },
     "type": {
-      "enum": ["session_start", "level_start", "collision", "grounding", "damage", "system_failure", "colreg_warning", "colreg_violation", "goal_reached", "level_failed", "level_complete", "rescue"]
+      "enum": ["session_start", "level_start", "collision", "grounding", "damage", "system_failure", "colreg_warning", "colreg_violation", "goal_reached", "level_failed", "level_complete", "rescue", "revive"]
     },
     "entityIds": { "type": "array", "items": { "type": "string" } },
     "position": {

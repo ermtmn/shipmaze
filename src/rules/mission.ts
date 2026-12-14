@@ -109,6 +109,8 @@ export class Mission {
   private edgeClear = Infinity;
   /** Römorkör kurtarma sayısı ve son kurtarma anı (sıkışma güvenlik ağı, D-14). */
   rescues = 0;
+  /** Ödüllü reklamla devam sayısı (D-31; en fazla 1). */
+  revives = 0;
   lastRescueAt = -Infinity;
   /** Son güvenli konumlar (saniyede bir, en fazla 40). */
   private crumbs: { pos: Vec2; heading: number }[] = [];
@@ -237,18 +239,51 @@ export class Mission {
     if (this.moveSamples.length <= STUCK_SEC) return;
     const maxMove = Math.max(...this.moveSamples.map((p) => dist(p, s.pos)));
     if (maxMove >= STUCK_MIN_MOVE) return;
+    this.moveToSafeCrumb();
+    this.rescues++;
+    this.lastRescueAt = this.time;
+    this.moveSamples = [{ ...s.pos }];
+    this.log('rescue', { x: Math.round(s.pos.x), y: Math.round(s.pos.y) });
+  }
+
+  /** Gemiyi son güvenli konumlardan birine, en az bir boy (≥ 25 m) geriye alır ve durdurur. */
+  private moveToSafeCrumb(): void {
+    const s = this.state;
     const back = Math.max(25, this.ship.dimensions.length);
     let target: { pos: Vec2; heading: number } | undefined;
     for (let i = this.crumbs.length - 1; i >= 0; i--) if (dist(this.crumbs[i]!.pos, s.pos) >= back) { target = this.crumbs[i]; break; }
     target ??= this.crumbs[0] ?? { pos: { ...this.level.spawn }, heading: this.level.spawn.headingDeg };
     s.pos = { ...target.pos };
     s.headingDeg = target.heading;
-    s.u = 0; s.r = 0;
-    this.prevState = { ...this.prevState, pos: { ...s.pos }, headingDeg: s.headingDeg };
-    this.rescues++;
-    this.lastRescueAt = this.time;
+    s.u = 0; s.r = 0; s.rudderDeg = 0;
+    this.prevState = cloneShipState(s);
+  }
+
+  /** Ödüllü reklamla devam (D-31): yalnız kaza (karaya oturma) ya da batmadan sonra ve görev başına bir kez. */
+  canRevive(): boolean {
+    return this.status === 'failed' && (this.failReason === 'grounding' || this.failReason === 'sinking') && this.revives === 0;
+  }
+
+  /**
+   * Hasar onarılır, su boşaltılır, gemi son güvenli konuma alınıp durdurulur ve görev kaldığı yerden sürer.
+   * Süre işlemeye devam eder. Puan: hasar ölçütü 0, üç yıldız alınamaz; liderlik tablosuna girmez (revives > 0).
+   */
+  revive(): boolean {
+    if (!this.canRevive()) return false;
+    const s = this.state;
+    s.hp = { ...this.ship.hpByZone };
+    s.engineHP = this.ship.systems.engineHP;
+    s.rudderHP = this.ship.systems.rudderHP;
+    s.flood = 0;
+    s.rudderJammed = false;
+    this.flooding = false;
+    this.moveToSafeCrumb();
+    this.revives++;
+    this.status = 'running';
+    this.failReason = null;
     this.moveSamples = [{ ...s.pos }];
-    this.log('rescue', { x: Math.round(s.pos.x), y: Math.round(s.pos.y) });
+    this.log('revive', { x: Math.round(s.pos.x), y: Math.round(s.pos.y) });
+    return true;
   }
 
   /** Bölgelerin sızıntı oranı: hasar %30'u geçince başlar, bölge tamamen kırıksa 1.5. */

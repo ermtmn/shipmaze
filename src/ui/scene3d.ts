@@ -151,6 +151,9 @@ export class Scene3D {
   private skyColor = new THREE.Color(SKY.clear);
   /** 0 gündüz, 0.45 alacakaranlık, 1 gece. */
   private night = 0;
+  /** Seyir feneri gövdeleri (D-36): yalnız gece/alacakaranlıkta yanar. */
+  private lamps: THREE.Mesh[] = [];
+  private lampsLit: boolean | null = null;
   private cockpitOn = false;
   /** Gaz kolu kademesi (−4..4), oyun döngüsü ayarlar. */
   throttlePos = 0;
@@ -203,7 +206,10 @@ export class Scene3D {
     }
     this.marine = new MarineLife(this.scene, o.world, [...o.level.id].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7) % 9973);
     this.night = o.level.timeOfDay === 'night' ? 1 : o.level.timeOfDay === 'dusk' ? 0.45 : 0;
-    this.scene.traverse((ob) => { if (ob.userData.glow) this.glows.push(ob as THREE.Sprite); });
+    this.scene.traverse((ob) => {
+      if (ob.userData.glow) this.glows.push(ob as THREE.Sprite);
+      if (ob.userData.navLamp !== undefined) this.lamps.push(ob as THREE.Mesh);
+    });
     this.skyColor.set(SKY[o.level.weatherTimeline[0]?.type ?? 'clear'] ?? SKY.clear!).lerp(NIGHT_SKY, this.night * 0.92);
     (this.scene.background as THREE.Color).copy(this.skyColor);
     const r = this.buildRain();
@@ -820,6 +826,14 @@ export class Scene3D {
       (sp.material as THREE.SpriteMaterial).opacity = Math.min(1, night * 1.2) * (on ? 0.9 : 0.06);
       sp.scale.setScalar((sp.userData.base as number) * gk * (0.6 + 0.4 * night));
     }
+    const lit = night > 0.2;
+    if (lit !== this.lampsLit) {
+      this.lampsLit = lit;
+      for (const l of this.lamps) {
+        const c = new THREE.Color(l.userData.navLamp as number);
+        (l.material as THREE.MeshBasicMaterial).color.copy(lit ? c : c.multiplyScalar(0.18).lerp(new THREE.Color('#1a2228'), 0.55));
+      }
+    }
     for (const b of this.beams) {
       b.rotation.y = this.time * 0.9;
       (b.material as THREE.MeshBasicMaterial).opacity = 0.16 * night;
@@ -861,8 +875,9 @@ export class Scene3D {
     if (cockpit && helm) {
       // Göz: dümen başı; geminin baş-kıç/yalpa hareketiyle birlikte sallanır
       sm.updateMatrixWorld();
-      const eye = new THREE.Vector3(helm.x, helm.y, helm.z).applyMatrix4(sm.matrixWorld);
-      const look = new THREE.Vector3(helm.x, helm.y - 3.6, helm.z - 30).applyMatrix4(sm.matrixWorld); // ~7° aşağı
+      // D-37: dümen yanda olsa da bakış teknenin orta hattından (ekran açısı ortadan)
+      const eye = new THREE.Vector3(0, helm.y, helm.z).applyMatrix4(sm.matrixWorld);
+      const look = new THREE.Vector3(0, helm.y - 3.6, helm.z - 30).applyMatrix4(sm.matrixWorld); // ~7° aşağı
       const up = new THREE.Vector3(0, 1, 0).transformDirection(sm.matrixWorld);
       const sh = this.shake * 0.25;
       this.camera.position.set(eye.x + Math.sin(this.time * 60) * sh * 0.3, eye.y + Math.cos(this.time * 47) * sh * 0.2, eye.z);

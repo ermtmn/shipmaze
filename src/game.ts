@@ -154,6 +154,24 @@ export class GameSession {
     this.paused = true;
   }
 
+  /**
+   * Ödüllü reklamdan sonra devam (D-31): görev onarılıp son güvenli konumdan sürer. Makine durur, dümen ortalanır.
+   * Yalnız görev izin verirse (kaza/batma, görev başına bir kez) true döner.
+   */
+  revive(): boolean {
+    if (!this.mission.revive()) return false;
+    this.ended = false;
+    this.endTimer = 0;
+    this.floodAlarmOn = false;
+    this.o.audio.alarm(0);
+    this.setOrder('stop');
+    this.hud.helm.set(0);
+    this.paused = false;
+    this.last = performance.now();
+    this.stepper.reset();
+    return true;
+  }
+
   resume(): void {
     if (this.ended) return;
     this.paused = false;

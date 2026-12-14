@@ -20,13 +20,10 @@ export class ShantyPlayer {
   private next = 0;
   private idx = 0;
   private beat = 0;
-  private out: GainNode;
+  private out: GainNode | null = null;
   private noise: AudioBuffer;
 
-  constructor(private ctx: AudioContext, dest: AudioNode) {
-    this.out = ctx.createGain();
-    this.out.gain.value = 0;
-    this.out.connect(dest);
+  constructor(private ctx: AudioContext, private dest: AudioNode) {
     this.noise = ctx.createBuffer(1, ctx.sampleRate * 0.2, ctx.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
@@ -35,12 +32,17 @@ export class ShantyPlayer {
   start(): void {
     if (this.timer) return;
     const now = this.ctx.currentTime;
-    this.out.gain.cancelScheduledValues(now);
-    this.out.gain.setTargetAtTime(0.5, now, 0.4);
-    this.next = now + 0.1;
+    // her başlatmada yeni çıkış: önceki sönümleme (stop) zamanlaması yeni çalmayı susturamaz (Safari)
+    const out = this.ctx.createGain();
+    out.gain.setValueAtTime(0, now);
+    out.gain.linearRampToValueAtTime(0.5, now + 0.8);
+    out.connect(this.dest);
+    this.out = out;
+    this.next = now + 0.25;
     this.idx = 0;
     this.beat = 0;
-    this.timer = window.setInterval(() => this.schedule(), 90);
+    // uzun ileri planlama: ana iş parçacığı meşgulken (harita çizimi) notalar kesilmesin
+    this.timer = window.setInterval(() => this.schedule(), 200);
     this.schedule();
   }
 
@@ -48,7 +50,15 @@ export class ShantyPlayer {
     if (!this.timer) return;
     clearInterval(this.timer);
     this.timer = 0;
-    this.out.gain.setTargetAtTime(0, this.ctx.currentTime, 0.25);
+    const out = this.out;
+    this.out = null;
+    if (out) {
+      const now = this.ctx.currentTime;
+      out.gain.cancelScheduledValues(now);
+      out.gain.setValueAtTime(out.gain.value, now);
+      out.gain.linearRampToValueAtTime(0, now + 0.6);
+      setTimeout(() => out.disconnect(), 3000);
+    }
   }
 
   get playing(): boolean {
@@ -56,7 +66,11 @@ export class ShantyPlayer {
   }
 
   private schedule(): void {
-    const ahead = this.ctx.currentTime + 0.35;
+    if (!this.out) return;
+    const now = this.ctx.currentTime;
+    // bağlam bir süre durduysa (arka plan, kesinti) geride kalan notaları toplu çalma; buradan devam et
+    if (this.next < now - 0.1) this.next = now + 0.05;
+    const ahead = now + 1.2;
     while (this.next < ahead) {
       const [note, dur] = MELODY[this.idx]!;
       this.accordion(N[note]!, this.next, dur * BEAT);
@@ -86,7 +100,7 @@ export class ShantyPlayer {
     g.gain.linearRampToValueAtTime(0.09, t + 0.02);
     g.gain.setValueAtTime(0.09, t + d * 0.75);
     g.gain.linearRampToValueAtTime(0, t + d * 0.98);
-    lp.connect(g).connect(this.out);
+    lp.connect(g).connect(this.out!);
     for (const det of [-6, 5, 1200]) {
       const o = c.createOscillator();
       o.type = det === 1200 ? 'square' : 'sawtooth';
@@ -108,7 +122,7 @@ export class ShantyPlayer {
     const g = c.createGain();
     g.gain.setValueAtTime(0.2, t);
     g.gain.exponentialRampToValueAtTime(0.001, t + BEAT * 0.9);
-    o.connect(g).connect(this.out);
+    o.connect(g).connect(this.out!);
     o.start(t);
     o.stop(t + BEAT);
   }
@@ -121,7 +135,7 @@ export class ShantyPlayer {
     const g = c.createGain();
     g.gain.setValueAtTime(0.35, t);
     g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
-    o.connect(g).connect(this.out);
+    o.connect(g).connect(this.out!);
     o.start(t);
     o.stop(t + 0.16);
   }
@@ -136,7 +150,7 @@ export class ShantyPlayer {
     const g = c.createGain();
     g.gain.setValueAtTime(0.12, t);
     g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
-    s.connect(bp).connect(g).connect(this.out);
+    s.connect(bp).connect(g).connect(this.out!);
     s.start(t);
     s.stop(t + 0.13);
   }

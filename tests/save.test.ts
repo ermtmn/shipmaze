@@ -9,6 +9,7 @@ import {
   writeSave,
   type KeyValueStore,
 } from '../src/data/save/save';
+import saveV5 from './fixtures/save_v5.json';
 
 class MemoryStore implements KeyValueStore {
   data = new Map<string, string>();
@@ -47,7 +48,7 @@ describe('Kayıt göçü (migration)', () => {
       settings: { ...createNewSave('x').settings, vibration: false, tilt: { neutralDeg: 12.5, sensitivity: 1.8, deadZoneDeg: 2, calibrated: true } },
     };
     const s = migrateSave(v1);
-    expect(s.schemaVersion).toBe(5);
+    expect(s.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
     expect('tilt' in s.settings).toBe(false);
     expect(s.settings.vibration).toBe(false);
     expect(s.stars).toEqual({ proto_001: 3, proto_002: 2 });
@@ -59,7 +60,7 @@ describe('Kayıt göçü (migration)', () => {
     const v2: Record<string, unknown> = { ...createNewSave('v2-oyuncu'), schemaVersion: 2, completedLevels: ['proto_001'], stars: { proto_001: 2 } };
     delete v2.playerName;
     const s = migrateSave(v2);
-    expect(s.schemaVersion).toBe(5);
+    expect(s.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
     expect(s.playerName).toBe('');
     expect(s.completedLevels).toEqual(['proto_001']);
     expect(s.stars).toEqual({ proto_001: 2 });
@@ -70,7 +71,7 @@ describe('Kayıt göçü (migration)', () => {
     delete v3.endless;
     delete v3.daily;
     const s = migrateSave(v3);
-    expect(s.schemaVersion).toBe(5);
+    expect(s.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
     expect(s.playerName).toBe('Erman');
     expect(s.endless).toEqual({ bestStreak: 0, bestScore: 0, runs: 0 });
     expect(s.daily.date).toBe('');
@@ -80,9 +81,31 @@ describe('Kayıt göçü (migration)', () => {
     const v4: Record<string, unknown> = { ...createNewSave('v4'), schemaVersion: 4, completedLevels: ['proto_001'] };
     delete v4.prompts;
     const s = migrateSave(v4);
-    expect(s.schemaVersion).toBe(5);
+    expect(s.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
     expect(s.prompts).toEqual({ rateShown: false });
     expect(s.completedLevels).toEqual(['proto_001']);
+  });
+
+  it('v5 kaydı v6\'ya yükselir: reklam durumu eklenir, satın alma yok, ilerleme korunur', () => {
+    const v5: Record<string, unknown> = { ...createNewSave('v5'), schemaVersion: 5, completedLevels: ['proto_001', 'proto_002'] };
+    delete v5.ads;
+    const s = migrateSave(v5);
+    expect(s.schemaVersion).toBe(6);
+    expect(s.ads).toEqual({ removeAds: false, levelsSinceAd: 0, sessions: 1, firstSessionAt: 0 });
+    expect(s.completedLevels).toEqual(['proto_001', 'proto_002']);
+  });
+
+  it('gerçek v5 kayıt dosyası (fixture) yüklenir ve v6 olarak geri yazılır', () => {
+    const mem = new Map<string, string>([[SAVE_KEY, JSON.stringify(saveV5)]]);
+    const kv: KeyValueStore = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => void mem.set(k, v) };
+    const { save, recovered } = loadSave(kv, () => 'yeni');
+    expect(recovered).toBe(false);
+    expect(save.schemaVersion).toBe(6);
+    expect(save.playerName).toBe('Erman');
+    expect(save.stars.proto_001).toBe(3);
+    expect(save.ads.removeAds).toBe(false);
+    writeSave(kv, save);
+    expect(JSON.parse(mem.get(SAVE_KEY)!).schemaVersion).toBe(6);
   });
 
   it('gelecek sürüm kaydını reddeder (veri kaybı yerine hata)', () => {
