@@ -66,6 +66,7 @@ export class GameSession {
       onPause: () => o.onPause(),
       onCameraFlip: () => this.scene.rig.flip(),
       onCameraView: () => { this.scene.rig.toggleView(); this.hud.applyView(this.scene.rig); },
+      onHorn: (on) => o.audio.horn(on),
     });
     this.hud.assistantMode = o.settings.assistantMode;
     o.root.replaceChildren(this.canvas, this.hud.root);
@@ -152,6 +153,7 @@ export class GameSession {
 
   pause(): void {
     this.paused = true;
+    this.hud.horn.release();
   }
 
   /**
@@ -263,6 +265,7 @@ export class GameSession {
 
   destroy(): void {
     cancelAnimationFrame(this.raf);
+    this.hud.horn.release();
     window.removeEventListener('resize', this.onResize);
     document.removeEventListener('visibilitychange', this.onVisibility);
     if (this.o.dev) this.o.dev.onOrder = null;

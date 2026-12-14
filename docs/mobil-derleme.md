@@ -65,5 +65,5 @@ npx cap open android               # Android Studio (Windows'ta çalışır)
 ## Uygulamaya özel davranış (`src/services/native.ts`)
 - Durum çubuğu gizli, ekran yalnızca dikey (iOS Info.plist, Android manifest).
 - Seyir sırasında ekran kararmaz (KeepAwake eklentisi).
-- Titreşim: iOS'ta tarayıcı titreşimi yok; uygulamada Haptics kullanılır (Ayarlar'daki titreşim seçeneğine uyar).
+- Titreşim: iOS'ta tarayıcı titreşimi yok; uygulamada Haptics kullanılır (her zaman açık; ayar D-38'de kaldırıldı).
 - Android geri tuşu: seyirde duraklat → menüde ana ekrana dön → ana ekranda çık.

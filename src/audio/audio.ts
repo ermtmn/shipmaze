@@ -229,6 +229,41 @@ export class GameAudio {
     o.stop(t0 + dur + 0.05);
   }
 
+  private hornNodes: { stop: (t: number) => void } | null = null;
+
+  /** Tekne düdüğü (D-55): basılı tutulduğu sürece çalar. İki ton (yaklaşık 220 ve 330 Hz), yumuşak giriş. */
+  horn(on: boolean): void {
+    if (!this.ctx || !this.bus) return;
+    const c = this.ctx, t0 = c.currentTime;
+    if (!on) { this.hornNodes?.stop(t0); this.hornNodes = null; return; }
+    if (this.hornNodes) return;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0, t0);
+    g.gain.linearRampToValueAtTime(0.16, t0 + 0.06);
+    const lp = c.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 1500;
+    lp.connect(g).connect(this.bus.sfx);
+    const oscs = [220, 222.5, 330].map((f) => {
+      const o = c.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.value = f;
+      const og = c.createGain();
+      og.gain.value = f > 300 ? 0.5 : 0.45;
+      o.connect(og).connect(lp);
+      o.start(t0);
+      return o;
+    });
+    this.hornNodes = {
+      stop: (t) => {
+        g.gain.cancelScheduledValues(t);
+        g.gain.setValueAtTime(g.gain.value, t);
+        g.gain.linearRampToValueAtTime(0, t + 0.12);
+        for (const o of oscs) o.stop(t + 0.15);
+      },
+    };
+  }
+
   /** Telgraf zili: iki vuruş (gerçek telgraf cevabı gibi). */
   bell(): void {
     if (!this.ctx || !this.bus) return;

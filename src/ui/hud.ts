@@ -4,6 +4,7 @@ import type { Mission } from '../rules/mission';
 import type { CameraRig } from './camera3d';
 import { loc, t } from './i18n';
 import { MessageQueue } from './msgQueue';
+import { HornControl } from './horn';
 import { Telegraph } from './telegraph';
 import { cpa, RESTRICTED_VIS_M } from '../rules/colreg';
 import { propAreas } from '../world/map';
@@ -24,6 +25,8 @@ export interface HudCallbacks {
   onCameraFlip?: () => void;
   /** Dış / kokpit kamera geçişi (D-19). */
   onCameraView?: () => void;
+  /** Düdük basılı / bırakıldı (D-55). */
+  onHorn?: (on: boolean) => void;
 }
 
 const esc = (v: string) => v.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -55,6 +58,8 @@ export class Hud {
   readonly root: HTMLDivElement;
   readonly telegraph: Telegraph;
   readonly helm: Helm;
+  readonly horn: HornControl;
+  private sayN = 0;
   private q = <T extends Element>(sel: string) => this.root.querySelector(sel) as T;
   private miniBase: ImageData | null = null;
   private miniScale = 1;
@@ -94,10 +99,11 @@ export class Hud {
       <div class="panel instr"><div class="rudder">${rudderSVG()}</div><div class="speed">0.0<small>kn</small></div><div class="order">STOP</div></div>
       <div class="bottom"></div>`;
     this.helm = new Helm(() => undefined);
+    this.horn = new HornControl((on) => cb.onHorn?.(on), (txt) => this.say(txt));
     this.telegraph = new Telegraph({ onOrder: cb.onOrder });
     // gösterge dümen ile telgraf arasına oturur (tekneyi örtmez)
     // D-51: altta ortada dümen, sağda gaz kolu; hız göstergesi sağdaki simgelerin altında (yerinde kalır)
-    this.q<HTMLElement>('.bottom').append(this.helm.el, this.telegraph.el);
+    this.q<HTMLElement>('.bottom').append(this.horn.el, this.helm.el, this.telegraph.el);
     // kokpitte yarı saydam kontroller dokunulurken tam görünür (D-22)
     for (const el of [this.helm.el, this.telegraph.el]) {
       el.addEventListener('pointerdown', () => el.classList.add('touching'));
@@ -267,7 +273,13 @@ export class Hud {
     this.msgs.push(key);
   }
 
+  /** Kaptan kutusuna anlık metin (düdük çözümü vb.); ipuçlarıyla aynı sırada gösterilir. */
+  say(text: string): void {
+    this.msgs.push(`raw:${++this.sayN}:${text}`);
+  }
+
   update(dt: number, m: Mission, rudderTargetDeg: number, order: EngineOrder, extraWarning: string | null, cameraYaw = 0): void {
+    this.horn.update(m.time, m.state.rudderDeg, order);
     this.q<SVGGElement>('.cam-rose').setAttribute('transform', `rotate(${(-cameraYaw).toFixed(1)})`);
     const s = m.state;
     for (const h of m.level.tutorialHints) if (m.time >= h.atSec) this.showHint(h.textKey);
@@ -329,7 +341,7 @@ export class Hud {
     // Kaptan mesajı ve ipuçları tek kutuda, sırayla (D-29)
     const slot = this.msgs.tick(m.time, this.assistantMessage(m));
     const as = this.q<HTMLElement>('.assist');
-    const html = slot ? (slot.kind === 'hint' ? esc(t(slot.key)) : slot.html) : '';
+    const html = slot ? (slot.kind === 'hint' ? esc(slot.key.startsWith('raw:') ? slot.key.slice(slot.key.indexOf(':', 4) + 1) : t(slot.key)) : slot.html) : '';
     if (this.msgHtml !== html) { this.msgHtml = html; as.innerHTML = html; }
     as.classList.toggle('show', !!slot);
     as.classList.toggle('tip', slot?.kind === 'hint');

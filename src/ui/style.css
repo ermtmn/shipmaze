@@ -467,3 +467,11 @@ div.mbox { cursor: default; }
 .hud .top > .mission { grid-column: 1; grid-row: 1; }
 .hud .top > .tape { grid-column: 1 / -1; grid-row: 2; }
 .hud.cockpit .top > .tape { grid-column: 1; grid-row: 1; }
+
+/* D-55: düdük düğmesi dümenin solunda */
+.hud .bottom > .horn { grid-column: 1; justify-self: start; align-self: end; margin: 0 0 18px 4px; width: 66px; height: 66px; border-radius: 50%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 6px; cursor: pointer; touch-action: none; -webkit-user-select: none; user-select: none; }
+.hud .bottom > .horn svg { width: 34px; height: 34px; }
+.hud .bottom > .horn span { font: 800 9px/1 system-ui, sans-serif; letter-spacing: .06em; color: #e8d49a; text-transform: uppercase; }
+.hud .bottom > .horn.on { border-color: var(--gold); box-shadow: 0 0 0 3px rgb(216 180 90 / .55), 0 0 18px rgb(255 209 102 / .5); transform: scale(.96); }
+@media (max-width: 350px) { .hud .bottom > .horn { width: 56px; height: 56px; } .hud .bottom > .horn svg { width: 28px; height: 28px; } }

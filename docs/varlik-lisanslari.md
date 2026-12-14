@@ -9,6 +9,7 @@
 | PBR dokular: boya, metal, tik güverte, deri, kumaş, ahşap (renk/normal/pürüz, 512 px JPEG) | Sıfırdan üretilmiş döşenebilir doku | public/tex; kaynak: Catch & Capital v0.55, tools/texgen/gen.py | Azaleasan'a ait |
 | Dümendeki kaptan: baş, saç, bıyık (Universal Base Characters) ve kıyafet (Modular Character Outfits – Fantasy, Male Peasant) | 3D model (GLB, dokular küçültülüp griye çevrilmiş) | Quaternius — https://quaternius.com; public/models/captain; Catch & Capital'daki kopyadan alındı | CC0 1.0 (atıf gerekmez) |
 | Doğa modelleri: 2 yapraklı ağaç, 3 çam, çiçekli çalı, 3 kaya, 2 çim, eğrelti (Stylized Nature MegaKit, Standard) | 3D model (GLB; dokular 256–512 px, normal haritaları atılmış, köşe verisi nicemlenmiş) | Quaternius — https://quaternius.com; public/models/nature; ürün sahibinin indirdiği paketten | CC0 1.0 (atıf gerekmez) |
+| Logo, uygulama simgesi ve açılış görseli (Kaptan arması, D-54) | SVG kodla çizildi, PNG'ye çevrildi | src/ui/logo.ts, resources/ | Azaleasan'a ait |
 | Three.js 0.170.0 | Kütüphane | npm `three` | MIT |
 | Ajv, ajv-formats | Kütüphane | npm | MIT |
 
