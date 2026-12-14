@@ -96,7 +96,8 @@ export class Hud {
     this.helm = new Helm(() => undefined);
     this.telegraph = new Telegraph({ onOrder: cb.onOrder });
     // gösterge dümen ile telgraf arasına oturur (tekneyi örtmez)
-    this.q<HTMLElement>('.bottom').append(this.helm.el, this.q<HTMLElement>('.instr'), this.telegraph.el);
+    // D-51: altta ortada dümen, sağda gaz kolu; hız göstergesi sağdaki simgelerin altında (yerinde kalır)
+    this.q<HTMLElement>('.bottom').append(this.helm.el, this.telegraph.el);
     // kokpitte yarı saydam kontroller dokunulurken tam görünür (D-22)
     for (const el of [this.helm.el, this.telegraph.el]) {
       el.addEventListener('pointerdown', () => el.classList.add('touching'));

@@ -363,10 +363,10 @@ dl.brief dd { margin: 0; }
 .rate-stars { font-size: 34px; letter-spacing: 4px; color: #ffd166; text-shadow: 0 2px 10px rgb(255 190 60 / .5); }
 @keyframes fadein { from { opacity: 0; } }
 /* Kokpit (D-22): dümen, gösterge ve telgraf küçük ve yarı saydam; dokunurken tam görünür */
-.hud.cockpit .bottom > * { opacity: .55; transition: opacity .2s, transform .2s; }
-.hud.cockpit .bottom > :first-child { transform: scale(.72); transform-origin: left bottom; }
-.hud.cockpit .bottom > :last-child { transform: scale(.72); transform-origin: right bottom; }
-.hud.cockpit .bottom > .instr { transform: scale(.8); transform-origin: center bottom; margin-bottom: 4px; }
+/* D-51: kokpitte dümen tam boyda (parmakla rahat çevrilsin), gaz kolu biraz küçük; ikisi de yarı saydam */
+.hud.cockpit .bottom > * { opacity: .7; transition: opacity .2s, transform .2s; }
+.hud.cockpit .bottom > .tele { transform: scale(.88); transform-origin: right bottom; }
+.hud.cockpit .bottom > .helm { transform: scale(1.15); transform-origin: center bottom; }
 .hud.cockpit .bottom > .touching { opacity: .95; }
 
 /* ---------- D-38: küçük başlık, 4 eşit kutu, ortak alt çubuk, Filom / Ayarlar sayfaları ---------- */
@@ -445,3 +445,19 @@ div.mbox { cursor: default; }
 .page-fleet .fleet-detail { flex: none; }
 .page-settings .settings-body { padding-top: 0; }
 .settings-body input:disabled { opacity: .55; }
+
+/* ---------- D-51: dümen ortada, gaz kolu sağda; hız göstergesi sağ sütunda harita altında, küçük ---------- */
+.hud .bottom { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; }
+.hud .bottom > .helm { grid-column: 2; }
+.hud .bottom > .tele { grid-column: 3; justify-self: end; width: 116px; height: 116px; }
+.hud .instr { position: absolute; right: 6px; top: calc(300px + var(--safe-top)); width: 92px; max-width: none; margin: 0; padding: 3px 3px 4px; flex: none; }
+.hud .instr .rudder svg { max-width: 84px; }
+.hud .instr .speed { font-size: 15px; }
+.hud .instr .order { font-size: 8.5px; }
+.hud .status { top: calc(388px + var(--safe-top)); }
+.hud.cockpit .instr { top: calc(226px + var(--safe-top)); opacity: .85; }
+.hud.cockpit .status { top: calc(314px + var(--safe-top)); }
+.hud .warn { bottom: calc(176px + var(--safe-bottom)); }
+@media (max-width: 350px) { .hud .bottom > .tele { width: 104px; height: 104px; } .hud .bottom > .helm { width: 128px; height: 128px; } }
+.btn.back-btn { margin-top: 10px; border: 2px solid var(--gold); background: rgb(216 180 90 / .18); color: #ffe7a6; font-weight: 800; font-size: 17px; }
+.btn.back-btn span { font-size: 20px; margin-right: 4px; }

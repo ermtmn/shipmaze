@@ -491,7 +491,7 @@ function feedbackScreen(back: () => void, preset?: 'bug' | 'idea' | 'other') {
      <p>${t('fb.intro')}</p>
      <div class="fb-cats">${cats}</div>
      <p class="muted small">${t('fb.fallback')} <b class="fb-mail">${SUPPORT_EMAIL}</b> <button class="link-btn" data-act="copy">${t('fb.copy')}</button></p>
-     <button class="btn ghost" data-act="back">←</button>`,
+     <button class="btn back-btn" data-act="back"><span aria-hidden="true">←</span> ${t('app.back')}</button>`,
     session ? 'dim' : '',
   );
   overlay.querySelectorAll<HTMLElement>('[data-fb]').forEach((b) =>
