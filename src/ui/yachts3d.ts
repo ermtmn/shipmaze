@@ -302,7 +302,8 @@ function console3d(root: THREE.Group, g: Geo, x: number, y: number, z: number, o
   root.add(mount);
   root.userData.wheel = wheel;
   // kokpit kamerası göz noktası, kabuğu ve dümendeki kaptan (D-19..D-23)
-  const eye = { x: x - 0.05, y: y + (o.eyeH ?? (o.standing === false ? 1.75 : 1.85)), z: z + 1.7 };
+  // D-37: göz (ve kokpit kabuğu) teknenin orta hattında; dümen konsolu yanda olabilir
+  const eye = { x: 0, y: y + (o.eyeH ?? (o.standing === false ? 1.75 : 1.85)), z: z + 1.7 };
   root.userData.helm = eye;
   root.userData.shell = cockpitShell(eye);
   root.add(root.userData.shell as THREE.Group);

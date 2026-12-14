@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildNature, loadNature, type NatureItem } from './nature3d';
 import { fbm, hash2, vnoise } from '../core/noise';
 import { headingVec } from '../core/math';
 import { shipWaveMotion, shoalFactor, waveField, waveHeight, WAVE_COMPONENTS, type WaveField } from '../core/waves';
@@ -151,6 +152,11 @@ export class Scene3D {
   private skyColor = new THREE.Color(SKY.clear);
   /** 0 gündüz, 0.45 alacakaranlık, 1 gece. */
   private night = 0;
+  /** D-41: gerçek doğa modelleri gelene kadar görünen basit ağaç/kaya ve modellerin yerleşimi. */
+  private procTrees: THREE.Object3D[] = [];
+  private procRocks: THREE.Object3D[] = [];
+  private natureItems: NatureItem[] = [];
+  private natureMounted = false;
   /** Seyir feneri gövdeleri (D-36): yalnız gece/alacakaranlıkta yanar. */
   private lamps: THREE.Mesh[] = [];
   private lampsLit: boolean | null = null;
@@ -193,6 +199,7 @@ export class Scene3D {
     this.buildRocks();
     this.buildProps();
     this.buildTrees();
+    this.mountNature();
     for (const b of o.map.buoys) this.buildBuoy(b);
     this.buildEdgeBuoys();
     this.goal = this.buildGoal();
@@ -399,6 +406,8 @@ export class Scene3D {
         m.rotation.y = ang;
         m.castShadow = m.receiveShadow = true;
         this.scene.add(m);
+        this.procRocks.push(m);
+        this.natureItems.push({ kind: 'rock', x: m.position.x, y: -s * 0.3, z: m.position.z, height: s * 1.25, widen: 1.3, rot: ang, pick: hash2(k, Math.round(cx + cz)), tint: 0.8 + hash2(k + 9, Math.round(cz)) * 0.3 });
       }
     }
   }
@@ -504,6 +513,44 @@ export class Scene3D {
     });
     crowns.castShadow = trunks.castShadow = true;
     this.scene.add(crowns, trunks);
+    this.procTrees.push(crowns, trunks);
+    // D-41: gerçek modeller için aynı yerler; yükseklerde ve kuzey yamaçlarda çam
+    pts.forEach(([x, h, z, sz], i) => {
+      const pine = h > 9 || fbm(x * 0.011 + 7, z * 0.011, 2) > 0.56;
+      this.natureItems.push({ kind: pine ? 'pine' : 'tree', x, y: h - 0.2, z, height: (pine ? 10 : 9) * sz, rot: hash2(i, 5) * Math.PI * 2, pick: hash2(i, 11), tint: 0.82 + hash2(i, 3) * 0.3 });
+    });
+    // çalı, çim ve eğrelti: kıyıya yakın alçak arazide
+    let seed2 = 71;
+    const rnd2 = () => (seed2 = (seed2 * 16807) % 2147483647) / 2147483647;
+    const limitU = Math.min(900, Math.round((W * H) / 450));
+    let n = 0;
+    for (let k = 0; k < limitU * 10 && n < limitU; k++) {
+      const x = f.originX + rnd2() * (f.cols - 1) * f.cell, z = f.originZ + rnd2() * (f.rows - 1) * f.cell;
+      const h = heightAt(f, x, z);
+      if (h < 1.3 || h > 12) continue;
+      const gx = heightAt(f, x + 2, z) - heightAt(f, x - 2, z), gz = heightAt(f, x, z + 2) - heightAt(f, x, z - 2);
+      if (Math.hypot(gx, gz) / 4 > 0.8) continue;
+      const r = rnd2();
+      const kind: 'grass' | 'bush' | 'fern' = h < 4 ? (r < 0.75 ? 'grass' : 'bush') : r < 0.45 ? 'bush' : r < 0.75 ? 'fern' : 'grass';
+      const height = kind === 'grass' ? 1.1 + rnd2() * 0.8 : kind === 'bush' ? 1.4 + rnd2() * 1.2 : 0.7 + rnd2() * 0.4;
+      this.natureItems.push({ kind, x, y: h - 0.1, z, height, widen: kind === 'grass' ? 1.4 : 1, rot: rnd2() * Math.PI * 2, pick: rnd2(), tint: 0.85 + rnd2() * 0.25 });
+      n++;
+    }
+  }
+
+  /** Doğa modelleri yüklenince (D-41) basit ağaç ve kayaların yerine geçer. */
+  private mountNature(): void {
+    void loadNature().then((lib) => {
+      if (!lib || this.natureMounted) return;
+      this.natureMounted = true;
+      for (const o of [...this.procTrees, ...this.procRocks]) {
+        this.scene.remove(o);
+        (o as THREE.Mesh).geometry?.dispose();
+      }
+      this.procTrees = [];
+      this.procRocks = [];
+      for (const o of buildNature(lib, this.natureItems)) this.scene.add(o);
+    });
   }
 
   private buildBuoy(b: Buoy): void {
