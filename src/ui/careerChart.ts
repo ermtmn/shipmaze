@@ -160,9 +160,11 @@ function buildModel(W: number, H: number, path: P[], nodes: P[], bandOf: (y: num
  * (telefonda ~6× bulanık). Şimdi: yükseklik alanı harita biriminde 1 örnek, karo tuvali `scale` (cihaz pikseli /
  * harita birimi, en çok 2,5) ile; ağaç, kaya, tekne, fener gibi süslemeler vektörel ve keskin.
  */
-export function careerChartTile(W: number, H: number, path: P[], nodes: P[], bandOf: (y: number) => ChartBand['kind'], tileIndex: number, scale: number, sprites?: ChartSprites | null): HTMLCanvasElement {
+export function careerChartTile(W: number, H: number, path: P[], nodes: P[], bandOf: (y: number) => ChartBand['kind'], tileIndex: number, scale: number, sprites?: ChartSprites | null, forceK?: number): HTMLCanvasElement {
   const m = buildModel(W, H, path, nodes, bandOf);
-  const k = Math.round(Math.min(2, Math.max(1, scale)) * 4) / 4;
+  // forceK: önceden çizim aracı (D-58) tam çözünürlükte çizer
+  const k = forceK ?? Math.round(Math.min(2, Math.max(1, scale)) * 4) / 4;
+  const detail = forceK !== undefined;
   const ck = `${tileIndex}@${k}${sprites ? 'q' : ''}`;
   const hit = tileCache.get(ck);
   if (hit) return hit;
@@ -200,18 +202,21 @@ export function careerChartTile(W: number, H: number, path: P[], nodes: P[], ban
       const u = px * inv;
       // ince ayrıntı: kıyıya kırıntı, ağaçlık alana yaprak dokusu
       const fine = vnoise(u * 0.55, yy * 0.55) - 0.5;
-      const h = bil(hgt, u, v) + fine * 0.035;
+      // D-58: önceden çizimde (3×) ek ince doku: çim/yaprak/kum tanesi, su dalgacığı
+      const micro = detail ? vnoise(u * 2.3, yy * 2.3) - 0.5 + (vnoise(u * 5.1 + 11, yy * 5.1) - 0.5) * 0.6 : 0;
+      const h = bil(hgt, u, v) + fine * 0.035 + micro * (detail ? 0.006 : 0);
       let c: RGB;
       if (h < 0) {
         c = mix(DEEP, SHALLOW, ss(-0.55, -0.02, h));
         if (band === 'storm') c = mix(c, [70, 92, 104], 0.45);
         c = mix(c, FOAM, ss(-0.045, 0, h) * 0.85);
         c = mix(c, [255, 255, 255], (vnoise(u * 0.2, yy * 0.06) - 0.5) * 0.1 + 0.02);
+        if (detail) { const rip = vnoise(u * 0.9 + 3, yy * 2.6); c = mix(c, [235, 250, 255], Math.max(0, rip - 0.72) * 0.55 * (1 - ss(-0.5, -0.05, h) * 0.4)); }
       } else {
         const veg = bil(vegG, u, v) + fine * 0.12;
         c = mix(SAND, mix(GRASS, FOREST, ss(0.45, 0.65, veg)), ss(0.02, 0.1, h));
         c = mix(c, ROCK, ss(0.6, 0.95, h));
-        const shade = bil(shadeG, u, v) * (1 + fine * 0.16);
+        const shade = bil(shadeG, u, v) * (1 + fine * 0.16 + micro * (detail ? 0.22 : 0));
         c = [c[0] * shade, c[1] * shade, c[2] * shade];
       }
       if (band === 'night') c = [c[0] * 0.38, c[1] * 0.42, c[2] * 0.6];

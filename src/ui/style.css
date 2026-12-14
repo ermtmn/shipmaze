@@ -294,7 +294,7 @@ dl.brief dd { margin: 0; }
 .career-chart { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .25s; }
 .career-chart.ready { opacity: 1; }
 .chart-tile { position: absolute; left: 0; width: 100%; }
-.chart-tile canvas { display: block; width: 100%; height: 100%; }
+.chart-tile canvas, .chart-tile img { display: block; width: 100%; height: 100%; }
 .career-map { position: relative; display: block; width: 100%; height: auto; }
 .career-map .node-halo { fill: #000; fill-opacity: .35; }
 .career-map .band-label { fill: #f3e4b8; font: 700 12px system-ui, sans-serif; letter-spacing: .03em; }

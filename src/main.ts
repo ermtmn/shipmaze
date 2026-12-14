@@ -226,7 +226,84 @@ function mapPathSamples(): { x: number; y: number }[] {
  */
 let chartCache: { box: HTMLDivElement; slots: HTMLDivElement[]; done: Set<number>; scale: number; ready: boolean; sprites: ChartSprites | null | undefined } | null = null;
 
+/**
+ * D-58: menü haritasının zemini önceden, 3× çözünürlükte çizilip WebP karolar olarak gelir (public/chart/).
+ * İmza (harita boyutu, karo yüksekliği, durak yerleri, çizim sürümü) uyuşmazsa telefonda çizime düşülür.
+ */
+const CHART_ART_VERSION = 2;
+function chartSig(): string {
+  const nodes = Array.from({ length: CAREER_COUNT }, (_, i) => mapPos(i + 1)).map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(';');
+  return String(hash32(`${MAP_W}|${MAP_H}|${TILE_H}|${CHART_ART_VERSION}|${nodes}`));
+}
+interface ChartManifest { sig: string; count: number; k: number; ext: string }
+let chartManifestP: Promise<ChartManifest | null> | null = null;
+function chartManifest(): Promise<ChartManifest | null> {
+  chartManifestP ??= fetch(`${import.meta.env.BASE_URL}chart/manifest.json`)
+    .then((r) => (r.ok ? (r.json() as Promise<ChartManifest>) : null))
+    .then((m) => (m && m.sig === chartSig() && m.count === Math.ceil(MAP_H / TILE_H) ? m : null))
+    .catch(() => null);
+  return chartManifestP;
+}
+
+/** Önceden çizilmiş karolarla zemin: görünen karolar hemen, diğerleri tembel yüklenir. */
+function mountPrerenderedChart(stack: HTMLElement, scroller: HTMLElement, man: ChartManifest): void {
+  const count = man.count;
+  if (!chartCache || chartCache.scale !== -1) {
+    const box = document.createElement('div');
+    box.className = 'career-chart';
+    const slots: HTMLDivElement[] = [];
+    for (let i = 0; i < count; i++) {
+      const sl = document.createElement('div');
+      sl.className = 'chart-tile';
+      const y0 = i * TILE_H, th = Math.min(MAP_H, y0 + TILE_H) - y0;
+      sl.style.top = `${(y0 / MAP_H) * 100}%`;
+      sl.style.height = `${(th / MAP_H) * 100}%`;
+      box.append(sl);
+      slots.push(sl);
+    }
+    chartCache = { box, slots, done: new Set(), scale: -1, ready: false, sprites: null };
+  }
+  const cache = chartCache;
+  stack.prepend(cache.box);
+  if (cache.ready) { cache.box.classList.add('ready'); return; }
+  const h = Math.max(1, stack.clientHeight);
+  const a = Math.floor((scroller.scrollTop / h) * MAP_H / TILE_H), b = Math.floor(((scroller.scrollTop + scroller.clientHeight) / h) * MAP_H / TILE_H);
+  const vis: Promise<void>[] = [];
+  for (let i = 0; i < count; i++) {
+    if (cache.done.has(i)) continue;
+    cache.done.add(i);
+    const img = new Image();
+    img.decoding = 'async';
+    img.alt = '';
+    const near = i >= a - 1 && i <= b + 1;
+    if (!near) img.loading = 'lazy';
+    if (i >= a && i <= b) vis.push(new Promise((r) => { img.onload = img.onerror = () => r(); }));
+    img.src = `${import.meta.env.BASE_URL}chart/t${i}.${man.ext}`;
+    cache.slots[i]!.append(img);
+  }
+  void Promise.race([Promise.all(vis), new Promise((r) => setTimeout(r, 1500))]).then(() => {
+    cache.ready = true;
+    cache.box.classList.add('ready');
+  });
+}
+
 function mountCareerChart(stack: HTMLElement, scroller: HTMLElement): void {
+  if (chartCache?.scale === -1) {
+    void chartManifest().then((m) => { if (m) mountPrerenderedChart(stack, scroller, m); });
+    return;
+  }
+  if (!chartCache) {
+    void chartManifest().then((m) => {
+      if (!stack.isConnected) return;
+      if (m) mountPrerenderedChart(stack, scroller, m);
+      else mountDrawnChart(stack, scroller);
+    });
+    return;
+  }
+  mountDrawnChart(stack, scroller);
+}
+
+function mountDrawnChart(stack: HTMLElement, scroller: HTMLElement): void {
   const scale = (stack.clientWidth * (window.devicePixelRatio || 1)) / MAP_W;
   const count = Math.ceil(MAP_H / TILE_H);
   if (!chartCache || Math.abs(chartCache.scale - scale) > 0.01) {
@@ -946,5 +1023,21 @@ void initNative(() => {
 
 // harita resimleri ve doğa modelleri açılışta yüklenmeye başlar (menü haritası beklemesin, D-48)
 void chartSprites();
+void chartManifest();
+// geliştirici aracı (D-58): ?chartgen=1 ile karoları 3× çizip WebP olarak döndürür (tools/render-chart.py)
+if (params.get('chartgen') === '1') {
+  const w = window as unknown as Record<string, unknown>;
+  w.__chartSig = chartSig();
+  w.__chartCount = Math.ceil(MAP_H / TILE_H);
+  w.__chartTile = async (i: number) => {
+    const sp = await chartSprites();
+    const nodes = Array.from({ length: CAREER_COUNT }, (_, k) => mapPos(k + 1));
+    const bandOf = (y: number) => {
+      const n = Math.round((MAP_H - 50 - y) / MAP_STEP) + 1;
+      return n >= 51 && n <= 70 ? 'night' : n >= 71 && n <= 90 ? 'storm' : n >= 91 ? 'gold' : 'day';
+    };
+    return careerChartTile(MAP_W, MAP_H, mapPathSamples(), nodes, bandOf, i, 3, sp, 3).toDataURL('image/webp', 0.86);
+  };
+}
 void import('./ui/nature3d').then((m) => m.loadNature());
 homeScreen();
