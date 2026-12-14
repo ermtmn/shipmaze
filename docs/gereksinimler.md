@@ -54,7 +54,7 @@ Durum: ✅ tamamlandı (test geçti) · 🟡 kısmen · ⬜ başlamadı.
 | REQ-048 | Makine telgrafında geri yol (ASTERN 4 kademe): ileriden tornistan hızlı durdurur, geri yolda dümen ters ve zayıf | §5 ("ileride geri yol"), D-09 | P0 | 4 | astern.test.ts | ✅ |
 | REQ-049 | Ana menüden geri bildirim: e-posta uygulaması support@azaleasan.com adresine hazır konu + teknik bilgiyle açılır | D-10 | P1 | 5 | feedback.test.ts + cihaz D22 | ✅ (sunucu gerekmez; adres kopyalanabilir) |
 | REQ-050 | Tek seferlik puanlama isteği: ilk bölüm bitince; mağazanın kendi penceresi; ödül yok | D-10, mağaza kuralları | P1 | 5 | save.test.ts + cihaz D23 | ✅ ("Pek değil" geri bildirime yönlendirir) |
-| REQ-055 | 10 oyuncu teknesi (30–51 kn, D-53), bölümle açılır; eski gemiler yalnız trafikte | D-16 | P0 | 5 | faz4.test.ts (D-16), mission.test.ts (6 bölüm kendi teknesiyle) | ✅ |
+| REQ-055 | 10 oyuncu teknesi (18–30,5 kn, D-57), bölümle açılır; eski gemiler yalnız trafikte | D-16 | P0 | 5 | faz4.test.ts (D-16), mission.test.ts (6 bölüm kendi teknesiyle) | ✅ |
 | REQ-056 | Trafikte tanker, yük, konteyner, feribot, balıkçı, yelkenli; her üretilen bölümde geçitten geçen gemi; Kural 18 | D-17 | P0 | 5 | colreg.test.ts (Kural 18), career.test.ts | ✅ |
 | REQ-057 | Hangar adı Filo/Fleet; yalnız oyuncu tekneleri | D-18 | P1 | 5 | görsel | ✅ |
 | REQ-058 | Kokpit (iç) kamera: dümen simidi ve ön konsol görünür | D-19 | P1 | 5 | görsel (cihaz testi D29) | ✅ |

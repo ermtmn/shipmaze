@@ -57,13 +57,13 @@ describe('Faz 4 — 6 gemi', () => {
     expect(c.errors).toEqual([]);
   });
   const career = careerList(c);
-  it('oyuncu tekneleri 30–52 knot arası (D-50, D-53), büyük tekne küçükten yavaş; açılış bölümleri JSON ile üreticide aynı (D-16)', () => {
+  it('oyuncu tekneleri 18–31 knot arası (D-50, D-53, D-57), büyük tekne küçükten yavaş; açılış bölümleri JSON ile üreticide aynı (D-16)', () => {
     const KN = 0.5144;
     for (const s of c.ships.filter((x) => x.role === 'player')) {
       const kn = s.movement.maxSpeed / KN;
-      expect(kn, s.id).toBeGreaterThanOrEqual(29.95);
-      expect(kn, s.id).toBeLessThanOrEqual(52.05);
-      if (s.dimensions.length >= 17) expect(kn, s.id).toBeLessThanOrEqual(36);
+      expect(kn, s.id).toBeGreaterThanOrEqual(17.95);
+      expect(kn, s.id).toBeLessThanOrEqual(31.05);
+      if (s.dimensions.length >= 17) expect(kn, s.id).toBeLessThanOrEqual(22);
     }
     const byId = Object.fromEntries(c.ships.map((s) => [s.id, s]));
     for (const [id, order] of BOAT_UNLOCK_ORDER) {

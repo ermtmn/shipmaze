@@ -12,9 +12,9 @@
   "draft": 1.6,
   "massClass": "medium",
   "movement": {
-    "maxSpeed": 15.43,
-    "acceleration": 1.24,
-    "deceleration": 1.5,
+    "maxSpeed": 9.26,
+    "acceleration": 0.74,
+    "deceleration": 0.9,
     "engineOrderRatios": {
       "stop": 0,
       "dead_slow": 0.15,
