@@ -28,10 +28,6 @@ export interface HudCallbacks {
 const esc = (v: string) => v.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 const ZONES: HullZone[] = ['bow', 'port', 'starboard', 'stern'];
-const ORDER_LABEL: Record<EngineOrder, string> = {
-  stop: 'STOP', dead_slow: 'DEAD SLOW', slow: 'SLOW', half: 'HALF', full: 'FULL',
-  astern_dead_slow: 'ASTERN D.SLOW', astern_slow: 'ASTERN SLOW', astern_half: 'ASTERN HALF', astern_full: 'ASTERN FULL',
-};
 
 function rudderSVG(): string {
   const cx = 75, cy = 70, r = 60;
@@ -314,7 +310,8 @@ export class Hud {
     this.q<SVGGElement>('.r-needle').setAttribute('transform', `rotate(${((s.rudderDeg / lim) * 70).toFixed(1)} 75 70)`);
     this.q<SVGGElement>('.r-target').setAttribute('transform', `rotate(${((rudderTargetDeg / lim) * 70).toFixed(1)} 75 70)`);
     this.q<HTMLElement>('.speed').innerHTML = `${(Math.abs(s.u) / KNOT).toFixed(1)}<small>kn</small>`;
-    this.q<HTMLElement>('.order').textContent = ORDER_LABEL[order];
+    // kademe adı yazılmaz (D-28): yalnızca yön
+    this.q<HTMLElement>('.order').textContent = order === 'stop' ? t('tele.neutral') : order.startsWith('astern') ? t('tele.astern') : t('tele.ahead');
     // cevap ibresi: işaretli hız oranı (geri yolda sola)
     const rpm = s.engineHP > 0 ? s.u / m.ship.movement.maxSpeed : 0;
     this.telegraph.update(dt, rpm, m.ship.movement.engineOrderRatios);

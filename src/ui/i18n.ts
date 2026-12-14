@@ -146,7 +146,7 @@ const tr = {
   'weather.rough_sea': 'Dalgalı deniz',
   'weather.storm': 'Fırtına',
 
-  'hint.engine_lever': 'Sağ alttaki gaz kolunu yukarı, SLOW’a it (ya da kademeye dokun): tekne yavaşça hızlanır.',
+  'hint.engine_lever': 'Sağ alttaki gaz kolunu yukarı it: her çentik bir kademe. İki çentik yukarısı yavaş yol; ne kadar yukarı, o kadar hızlı.',
   'hint.helm': 'Sol alttaki dümeni parmağınla çevir: saat yönünde → sancak (sağ), tersine → iskele (sol). Çift dokunuş dümeni ortalar.',
   'hint.avoid_rock': 'Ortadaki kayaya dikkat. Dümen tepkisi gecikmeli: erken dön.',
   'hint.buoys': 'Çıkışta yeşil şamandıra solunda, kırmızı sağında kalsın. Sağdaki sığlık tekneyi oturtur.',
@@ -213,6 +213,7 @@ const tr = {
   'tele.caption': 'GAZ KOLU',
   'tele.ahead': 'İLERİ',
   'tele.astern': 'GERİ',
+  'tele.neutral': 'BOŞ',
   'helm.label': 'Dümen',
   'ev.grounding_detail': 'derinlik {d} m < su çekimi {dr} m',
   'app.content_error': 'İçerik hatası',
@@ -228,7 +229,7 @@ const tr = {
   'colreg.bad.late_action': 'doğru yöne ama geç manevra yaptın (erken ve belirgin olmalı — Kural 8/16)',
   'colreg.bad.restricted_speed': 'kısıtlı görüşte hızını düşürmedin',
   'hint.first_boat': 'Karşıdan bir balıkçı teknesi geliyor! Kanalın sağından (sancak) git, o da kendi sağından geçecek.',
-  'hint.astern': 'Hızla durman gerekirse gaz kolunu N’nin altına, ASTERN (geri) tarafına çek: pervane geri döner ve çok daha kısa mesafede durursun.',
+  'hint.astern': 'Hızla durman gerekirse gaz kolunu yeşil orta çentiğin (boş) altına, GERİ tarafına çek: pervane geri döner ve çok daha kısa mesafede durursun.',
   'menu.endless': 'Sonsuz Deniz',
   'menu.endless_desc': 'Etap etap ilerle, seri yap',
   'menu.daily_desc': 'Her gün herkese aynı görev',
@@ -275,7 +276,7 @@ const tr = {
   'hint.rough_weather': 'Dalgalı deniz ve kuvvetli rüzgâr: gemi sürüklenir, dümen zorlaşır. Rotanı erken düzelt.',
   'hint.expert': 'Uzman görev: uzun rota, çok trafik. Hızını duruma göre ayarla, her karşılaşmada kuralı uygula.',
   'hint.restricted_visibility': 'Sis: görüş düşük. Emniyetli hıza in; göremediğin gemi için iskeleye dönme (Kural 19).',
-  'hint.harbor_speed': 'Liman yaklaşması: geçitler dar, yavaşla; gerekirse makineyi ASTERN tarafına alıp dur.',
+  'hint.harbor_speed': 'Liman yaklaşması: geçitler dar, yavaşla; gerekirse gaz kolunu GERİ tarafına çekip dur.',
 } as const;
 
 export type I18nKey = keyof typeof tr;
@@ -420,7 +421,7 @@ const en: Record<I18nKey, string> = {
   'weather.strong_wind': 'Strong wind',
   'weather.rough_sea': 'Rough sea',
   'weather.storm': 'Storm',
-  'hint.engine_lever': 'Push the throttle (bottom right) up to SLOW, or tap a step: the boat speeds up slowly.',
+  'hint.engine_lever': 'Push the throttle (bottom right) up: each notch is one step. Two notches up is slow ahead; the higher, the faster.',
   'hint.helm': 'Turn the wheel (bottom left) with your finger: clockwise → starboard (right), anticlockwise → port (left). Double-tap centres it.',
   'hint.avoid_rock': 'Watch the rock in the middle. The rudder reacts with a delay: turn early.',
   'hint.buoys': 'On the way out keep the green buoy on your left and the red one on your right. The shoal on the right will ground you.',
@@ -486,6 +487,7 @@ const en: Record<I18nKey, string> = {
   'tele.caption': 'THROTTLE',
   'tele.ahead': 'AHEAD',
   'tele.astern': 'ASTERN',
+  'tele.neutral': 'NEUTRAL',
   'helm.label': 'Ship’s wheel',
   'ev.grounding_detail': 'depth {d} m < draft {dr} m',
   'app.content_error': 'Content error',
@@ -501,7 +503,7 @@ const en: Record<I18nKey, string> = {
   'colreg.bad.late_action': 'right direction but too late (action must be early and substantial — Rule 8/16)',
   'colreg.bad.restricted_speed': 'you did not slow down in restricted visibility',
   'hint.first_boat': 'A fishing boat is coming towards you! Keep to the right (starboard) side of the channel; she will keep to hers.',
-  'hint.astern': 'To stop quickly, pull the throttle below N to ASTERN: the propeller runs backwards and you stop in a much shorter distance.',
+  'hint.astern': 'To stop quickly, pull the throttle below the green middle notch (neutral) to ASTERN: the propeller runs backwards and you stop in a much shorter distance.',
   'menu.endless': 'Endless Sea',
   'menu.endless_desc': 'Leg after leg, build a streak',
   'menu.daily_desc': 'Same mission for all, daily',
@@ -548,7 +550,7 @@ const en: Record<I18nKey, string> = {
   'hint.rough_weather': 'Rough sea and strong wind: the ship drifts and steering gets harder. Correct your course early.',
   'hint.expert': 'Expert mission: long route, heavy traffic. Adjust your speed and apply the rules in every encounter.',
   'hint.restricted_visibility': 'Fog: low visibility. Proceed at a safe speed; do not turn to port for a ship you cannot see (Rule 19).',
-  'hint.harbor_speed': 'Harbour approach: the passages are tight — slow down, and go ASTERN to stop if needed.',
+  'hint.harbor_speed': 'Harbour approach: the passages are tight — slow down, and pull the throttle to ASTERN to stop if needed.',
 };
 
 const dicts: Record<Lang, Record<string, string>> = { tr, en };

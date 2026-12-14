@@ -49,8 +49,8 @@ export class Telegraph {
     for (const o of ALL_ORDERS) {
       const p = ORDER_POS[o], y = yOf(p), ast = p < 0, n = p === 0;
       const col = n ? '#7dffa8' : ast ? '#ff8a7a' : '#eef4f8';
-      scale += `<line x1="${n ? 46 : 50}" y1="${y}" x2="62" y2="${y}" stroke="${col}" stroke-width="${n ? 2.2 : 1.4}" stroke-linecap="round"/>`;
-      scale += `<text x="${n ? 40 : 46}" y="${y}" fill="${col}" font-size="${n ? 11 : 7.2}" font-weight="800" text-anchor="end" dominant-baseline="middle" font-family="system-ui, sans-serif" letter-spacing=".3">${LABEL[o]}</text>`;
+      // yazı yok (D-28): yalnızca kademe çentikleri; N çentiği daha uzun ve yeşil
+      scale += `<line x1="${n ? 36 : 44}" y1="${y}" x2="62" y2="${y}" stroke="${col}" stroke-width="${n ? 3 : 2}" stroke-linecap="round"/>`;
     }
     this.el.innerHTML = `<svg viewBox="0 0 200 200" role="slider" aria-label="${t('tele.caption')}" aria-valuemin="-4" aria-valuemax="4" aria-valuenow="0" tabindex="0">
       <defs>
