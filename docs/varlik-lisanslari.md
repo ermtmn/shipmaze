@@ -14,3 +14,9 @@
 | Ajv, ajv-formats | Kütüphane | npm | MIT |
 
 Azaleasan dışından alınan varlıklar yalnızca Quaternius kaptan ve doğa modelleridir (CC0). Yeni bir dış varlık eklendiğinde bu tabloya kaynak ve lisansıyla eklenmelidir.
+
+## Harita zemin dokuları (D-59)
+
+- Kaynak: Poly Haven — https://polyhaven.com (aerial_beach_01, leafy_grass, grass_ground, aerial_ground_rock)
+- Lisans: CC0 1.0 (kamu malı; ticari kullanım serbest, atıf gerekmez)
+- Konum: `tools/tex/` (yalnız `tools/render-chart.py` ile karo üretiminde kullanılır; sonuç `public/chart/`)

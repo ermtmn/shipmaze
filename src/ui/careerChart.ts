@@ -88,6 +88,23 @@ const tileCache = new Map<string, HTMLCanvasElement>();
 /** Karo yüksekliği (harita birimi = CSS piksel). */
 export const TILE_H = 384;
 
+/** D-59: önceden çizimde kullanılan gerçek zemin dokuları (Poly Haven, CC0; tools/tex). */
+export interface ChartTex { w: number; h: number; d: Uint8ClampedArray; mean: RGB }
+export interface ChartTextures { sand: ChartTex; grass: ChartTex; forest: ChartTex; rock: ChartTex }
+/** dokuyu harita biriminde `per` birimde bir tekrar edecek şekilde örnekle; ortalamaya göre oran döndür */
+function texAt(t: ChartTex, x: number, y: number, per: number): RGB {
+  const tx = ((Math.floor((x / per) * t.w) % t.w) + t.w) % t.w, ty = ((Math.floor((y / per) * t.h) % t.h) + t.h) % t.h;
+  const q = (ty * t.w + tx) * 4;
+  return [t.d[q]! / t.mean[0], t.d[q + 1]! / t.mean[1], t.d[q + 2]! / t.mean[2]];
+}
+function texMix(base: RGB, t: ChartTex, x: number, y: number, per: number, amt: number): RGB {
+  const r = texAt(t, x, y, per);
+  // renk tonu paletten, ayrıntı ve hafif ton farkı dokudan
+  const l = (r[0] + r[1] + r[2]) / 3;
+  const f = (i: number) => base[i]! * (1 + (l - 1) * amt + (r[i]! - l) * amt * 0.5);
+  return [f(0), f(1), f(2)];
+}
+
 function buildModel(W: number, H: number, path: P[], nodes: P[], bandOf: (y: number) => ChartBand['kind']): ChartModel {
   const key = `${W}x${H}:${path.length}`;
   if (model?.key === key) return model;
@@ -160,7 +177,7 @@ function buildModel(W: number, H: number, path: P[], nodes: P[], bandOf: (y: num
  * (telefonda ~6× bulanık). Şimdi: yükseklik alanı harita biriminde 1 örnek, karo tuvali `scale` (cihaz pikseli /
  * harita birimi, en çok 2,5) ile; ağaç, kaya, tekne, fener gibi süslemeler vektörel ve keskin.
  */
-export function careerChartTile(W: number, H: number, path: P[], nodes: P[], bandOf: (y: number) => ChartBand['kind'], tileIndex: number, scale: number, sprites?: ChartSprites | null, forceK?: number): HTMLCanvasElement {
+export function careerChartTile(W: number, H: number, path: P[], nodes: P[], bandOf: (y: number) => ChartBand['kind'], tileIndex: number, scale: number, sprites?: ChartSprites | null, forceK?: number, tex?: ChartTextures | null): HTMLCanvasElement {
   const m = buildModel(W, H, path, nodes, bandOf);
   // forceK: önceden çizim aracı (D-58) tam çözünürlükte çizer
   const k = forceK ?? Math.round(Math.min(2, Math.max(1, scale)) * 4) / 4;
@@ -214,17 +231,26 @@ export function careerChartTile(W: number, H: number, path: P[], nodes: P[], ban
         if (detail) { const rip = vnoise(u * 0.9 + 3, yy * 2.6); c = mix(c, [235, 250, 255], Math.max(0, rip - 0.72) * 0.55 * (1 - ss(-0.5, -0.05, h) * 0.4)); }
       } else {
         const veg = bil(vegG, u, v) + fine * 0.12;
-        c = mix(SAND, mix(GRASS, FOREST, ss(0.45, 0.65, veg)), ss(0.02, 0.1, h));
-        c = mix(c, ROCK, ss(0.6, 0.95, h));
-        const shade = bil(shadeG, u, v) * (1 + fine * 0.16 + micro * (detail ? 0.22 : 0));
+        if (tex) {
+          const sand = texMix(SAND, tex.sand, u, yy, 70, 0.9);
+          const grass = texMix(GRASS, tex.grass, u, yy, 60, 1.1);
+          const forest = texMix(FOREST, tex.forest, u + 37, yy, 60, 1.2);
+          const rock = texMix(ROCK, tex.rock, u, yy, 80, 1.1);
+          c = mix(sand, mix(grass, forest, ss(0.45, 0.65, veg)), ss(0.02, 0.1, h));
+          c = mix(c, rock, ss(0.6, 0.95, h));
+        } else {
+          c = mix(SAND, mix(GRASS, FOREST, ss(0.45, 0.65, veg)), ss(0.02, 0.1, h));
+          c = mix(c, ROCK, ss(0.6, 0.95, h));
+        }
+        const shade = bil(shadeG, u, v) * (1 + fine * 0.16 + micro * (detail && !tex ? 0.22 : detail ? 0.08 : 0));
         c = [c[0] * shade, c[1] * shade, c[2] * shade];
       }
       if (band === 'night') c = [c[0] * 0.38, c[1] * 0.42, c[2] * 0.6];
       else if (band === 'gold') c = mix(c, [255, 196, 110], 0.12);
       const q = (py * cv.width + px) * 4;
-      img.data[q] = c[0];
-      img.data[q + 1] = c[1];
-      img.data[q + 2] = c[2];
+      img.data[q] = Math.min(255, c[0]);
+      img.data[q + 1] = Math.min(255, c[1]);
+      img.data[q + 2] = Math.min(255, c[2]);
       img.data[q + 3] = 255;
     }
   }

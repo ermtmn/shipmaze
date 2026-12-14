@@ -15,7 +15,7 @@ import { HangarPreview } from './ui/hangar3d';
 import { afterInterstitial, continueNeedsAd, countCompletedLevel, rewardGranted, shouldShowInterstitial } from './services/adPolicy';
 import { FakeAdService, InstantAdService, type AdService } from './services/ads';
 import { getLanguage, loc, setLanguage, t, type Lang } from './ui/i18n';
-import { careerChartTile, TILE_H } from './ui/careerChart';
+import { careerChartTile, TILE_H, type ChartTextures, type ChartTex } from './ui/careerChart';
 import { chartSprites, type ChartSprites } from './ui/natureSprites';
 import { badgeSVG, logoSVG } from './ui/logo';
 import './ui/style.css';
@@ -230,7 +230,7 @@ let chartCache: { box: HTMLDivElement; slots: HTMLDivElement[]; done: Set<number
  * D-58: menü haritasının zemini önceden, 3× çözünürlükte çizilip WebP karolar olarak gelir (public/chart/).
  * İmza (harita boyutu, karo yüksekliği, durak yerleri, çizim sürümü) uyuşmazsa telefonda çizime düşülür.
  */
-const CHART_ART_VERSION = 2;
+const CHART_ART_VERSION = 3;
 function chartSig(): string {
   const nodes = Array.from({ length: CAREER_COUNT }, (_, i) => mapPos(i + 1)).map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(';');
   return String(hash32(`${MAP_W}|${MAP_H}|${TILE_H}|${CHART_ART_VERSION}|${nodes}`));
@@ -1025,6 +1025,23 @@ void initNative(() => {
 void chartSprites();
 void chartManifest();
 // geliştirici aracı (D-58): ?chartgen=1 ile karoları 3× çizip WebP olarak döndürür (tools/render-chart.py)
+let texP: Promise<ChartTextures> | null = null;
+/** D-59: yalnız geliştirici aracında, vite dev sunucusundan tools/tex/*.jpg (Poly Haven, CC0) */
+function chartTextures(): Promise<ChartTextures> {
+  const one = (name: string) => new Promise<ChartTex>((res, rej) => {
+    const im = new Image();
+    im.onload = () => {
+      const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
+      const g = c.getContext('2d')!; g.drawImage(im, 0, 0);
+      const d = g.getImageData(0, 0, c.width, c.height).data;
+      const s = [0, 0, 0]; for (let q = 0; q < d.length; q += 4) { s[0]! += d[q]!; s[1]! += d[q + 1]!; s[2]! += d[q + 2]!; }
+      const n = d.length / 4;
+      res({ w: c.width, h: c.height, d, mean: [s[0]! / n, s[1]! / n, s[2]! / n] });
+    };
+    im.onerror = rej; im.src = `/tools/tex/${name}.jpg`;
+  });
+  return (texP ??= Promise.all(['aerial_beach_01', 'leafy_grass', 'grass_ground', 'aerial_ground_rock'].map(one)).then(([sand, grass, forest, rock]) => ({ sand: sand!, grass: grass!, forest: forest!, rock: rock! })));
+}
 if (params.get('chartgen') === '1') {
   const w = window as unknown as Record<string, unknown>;
   w.__chartSig = chartSig();
@@ -1036,7 +1053,7 @@ if (params.get('chartgen') === '1') {
       const n = Math.round((MAP_H - 50 - y) / MAP_STEP) + 1;
       return n >= 51 && n <= 70 ? 'night' : n >= 71 && n <= 90 ? 'storm' : n >= 91 ? 'gold' : 'day';
     };
-    return careerChartTile(MAP_W, MAP_H, mapPathSamples(), nodes, bandOf, i, 3, sp, 3).toDataURL('image/webp', 0.86);
+    return careerChartTile(MAP_W, MAP_H, mapPathSamples(), nodes, bandOf, i, 3, sp, 3, await chartTextures()).toDataURL('image/webp', 0.86);
   };
 }
 void import('./ui/nature3d').then((m) => m.loadNature());
