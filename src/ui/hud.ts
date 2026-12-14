@@ -3,6 +3,7 @@ import type { EngineOrder, HullZone, MapConfig } from '../data/types';
 import type { Mission } from '../rules/mission';
 import type { CameraRig } from './camera3d';
 import { loc, t } from './i18n';
+import { MessageQueue } from './msgQueue';
 import { Telegraph } from './telegraph';
 import { cpa, RESTRICTED_VIS_M } from '../rules/colreg';
 import { propAreas } from '../world/map';
@@ -57,8 +58,8 @@ export class Hud {
   private q = <T extends Element>(sel: string) => this.root.querySelector(sel) as T;
   private miniBase: ImageData | null = null;
   private miniScale = 1;
-  private hintUntil = 0;
-  private lastHintKey = '';
+  private msgs = new MessageQueue();
+  private msgHtml = '';
   private minimap: HTMLCanvasElement;
 
   constructor(cb: HudCallbacks) {
@@ -89,7 +90,6 @@ export class Hud {
       <div class="msgs">
         <div class="warn" role="alert"></div>
         <div class="assist" role="status" aria-live="polite" data-label="⚓ ${t('hud.captain')}"></div>
-        <div class="hint"></div>
       </div>
       <div class="panel instr"><div class="rudder">${rudderSVG()}</div><div class="speed">0.0<small>kn</small></div><div class="order">STOP</div></div>
       <div class="bottom"></div>`;
@@ -134,7 +134,7 @@ export class Hud {
     this.buildMinimap(m.world.config);
     this.telegraph.setOrder(m.level.spawn.engineOrder, false);
     this.helm.set(0);
-    this.lastHintKey = '';
+    this.msgs.reset();
   }
 
   private buildMinimap(cfg: MapConfig): void {
@@ -261,25 +261,20 @@ export class Hud {
     return null;
   }
 
-  showHint(key: string, now: number): void {
-    if (key === this.lastHintKey) return;
-    this.lastHintKey = key;
-    const h = this.q<HTMLElement>('.hint');
-    h.textContent = t(key);
-    h.classList.add('show');
-    this.hintUntil = now + 6;
+  /** İpucunu kaptan mesaj kutusuna sıraya koyar (D-29). */
+  showHint(key: string): void {
+    this.msgs.push(key);
   }
 
   update(dt: number, m: Mission, rudderTargetDeg: number, order: EngineOrder, extraWarning: string | null, cameraYaw = 0): void {
     this.q<SVGGElement>('.cam-rose').setAttribute('transform', `rotate(${(-cameraYaw).toFixed(1)})`);
     const s = m.state;
-    for (const h of m.level.tutorialHints) if (m.time >= h.atSec && m.time < h.atSec + 6) this.showHint(h.textKey, m.time);
+    for (const h of m.level.tutorialHints) if (m.time >= h.atSec) this.showHint(h.textKey);
     // oturumda bir kez: kamera hareketleri (D-23)
-    if (!zoomTipShown && m.time >= 7 && m.time > this.hintUntil) {
+    if (!zoomTipShown && m.time >= 7 && this.msgs.idle) {
       zoomTipShown = true;
-      this.showHint('hint.zoom', m.time);
+      this.showHint('hint.zoom');
     }
-    if (m.time > this.hintUntil) this.q<HTMLElement>('.hint').classList.remove('show');
 
     const w = m.weather;
     this.q<HTMLElement>('.m-sub').textContent = `${t('hud.dist')}: ${Math.round(m.distanceToGoal)} m · ${t(`weather.${w.keyframe.type}`)} · ${w.windSpeed.toFixed(0)} m/s`;
@@ -330,10 +325,13 @@ export class Hud {
       (m.risk > 0.6 ? t('hud.shallow_warning') : null) ??
       (m.nearEdge ? t('hud.edge') : null);
     // Kaptan asistanı (§11): Kapalı / Temel (COLREG önerisi) / Tam (+ CPA/TCPA ve önündeki engel analizi). Dümene karışmaz.
-    const msg = this.assistantMessage(m);
+    // Kaptan mesajı ve ipuçları tek kutuda, sırayla (D-29)
+    const slot = this.msgs.tick(m.time, this.assistantMessage(m));
     const as = this.q<HTMLElement>('.assist');
-    as.innerHTML = msg ?? '';
-    as.classList.toggle('show', !!msg);
+    const html = slot ? (slot.kind === 'hint' ? esc(t(slot.key)) : slot.html) : '';
+    if (this.msgHtml !== html) { this.msgHtml = html; as.innerHTML = html; }
+    as.classList.toggle('show', !!slot);
+    as.classList.toggle('tip', slot?.kind === 'hint');
     const we = this.q<HTMLElement>('.warn');
     we.textContent = warning ?? '';
     we.classList.toggle('show', !!warning);
