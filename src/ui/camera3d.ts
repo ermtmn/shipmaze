@@ -11,7 +11,7 @@ import type { Vec2 } from '../data/types';
 export const PITCH_DEG = 45;
 export const FOV_DEG = 46;
 /** Kokpit görünümünün dikey görüş açısı (°). */
-export const COCKPIT_FOV = 64;
+export const COCKPIT_FOV = 70;
 export const FULL_MIN_SHIP_PX = 16;
 export const ZOOM_MIN = 0.3;
 /** Tam görünüm yalnızca bu boyuttan (m) küçük haritalarda — büyük haritada gemi okunur kalsın. */

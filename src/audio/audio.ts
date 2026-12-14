@@ -1,4 +1,4 @@
-import { ShantyPlayer } from './shanty';
+import { MenuMusic } from './menuMusic';
 /**
  * Ses (şartname §16): motor (gemiye göre perde), dalga ortamı, telgraf zili, çarpma, su alma alarmı,
  * sakin/tehlike/başarı dinamik müziği. Ayrı düzeyler: müzik, efekt, ortam, asistan.
@@ -14,7 +14,7 @@ export interface Volumes {
 }
 
 export class GameAudio {
-  private shanty: ShantyPlayer | null = null;
+  private shanty: MenuMusic | null = null;
   private menuWanted = false;
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
@@ -65,7 +65,7 @@ export class GameAudio {
     this.menuWanted = true;
     const c = this.ctx;
     if (!c || !this.bus) return;
-    this.shanty ??= new ShantyPlayer(c, this.bus.music);
+    this.shanty ??= new MenuMusic(c, this.bus.music);
     // bağlam henüz çalışmıyorsa (ilk dokunuş, iOS kesintisi) hazır olunca başla: ilk notalar kesilmesin
     if (c.state !== 'running') {
       void c.resume().then(() => { if (this.menuWanted) this.shanty?.start(); }, () => undefined);

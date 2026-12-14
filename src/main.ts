@@ -287,9 +287,9 @@ function mountCareerChart(stack: HTMLElement, scroller: HTMLElement): void {
     setTimeout(step, 60);
   };
   scroller.addEventListener('scroll', () => { if (cache.sprites !== undefined) for (const i of visible()) draw(i); }, { passive: true });
-  // D-46: ilk çizimden önce Quaternius resimleri hazırlanır (en çok 4 sn beklenir; olmazsa basit çizim)
+  // D-46/D-48: ilk çizimden önce hazır harita resimleri yüklenir (açılışta başlar; en çok 1,5 sn beklenir)
   if (cache.sprites !== undefined) requestAnimationFrame(step);
-  else void Promise.race([chartSprites(), new Promise<null>((r) => setTimeout(() => r(null), 4000))]).then((sp) => {
+  else void Promise.race([chartSprites(), new Promise<null>((r) => setTimeout(() => r(null), 1500))]).then((sp) => {
     if (cache.sprites === undefined) cache.sprites = sp;
     requestAnimationFrame(step);
   });
@@ -945,4 +945,7 @@ void initNative(() => {
   else homeScreen();
 });
 
+// harita resimleri ve doğa modelleri açılışta yüklenmeye başlar (menü haritası beklemesin, D-48)
+void chartSprites();
+void import('./ui/nature3d').then((m) => m.loadNature());
 homeScreen();

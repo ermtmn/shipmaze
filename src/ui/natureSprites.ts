@@ -9,15 +9,56 @@ export interface ChartSprite { day: HTMLCanvasElement; night: HTMLCanvasElement 
 export interface ChartSprites { trees: ChartSprite[]; pines: ChartSprite[]; bushes: ChartSprite[]; rocks: ChartSprite[] }
 
 const SIZE = 112;
+/** Hazır resim dosyasındaki sıra: 2 ağaç, 3 çam, 1 çalı, 3 kaya (tools: renderFromModels ile üretildi). */
+export const ATLAS_LAYOUT = { trees: 2, pines: 3, bushes: 1, rocks: 3 } as const;
+const BASE = (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || './';
 let pending: Promise<ChartSprites | null> | null = null;
 
+/**
+ * Harita resimleri (D-48): modelleri açılışta çizmek ~1 sn gecikme yaptığından resimler önceden üretilip tek bir
+ * PNG olarak gelir (public/models/nature/chart_sprites.png); burada parçalanır ve gece kopyası çıkarılır.
+ */
 export function chartSprites(): Promise<ChartSprites | null> {
   if (pending) return pending;
-  if (typeof document === 'undefined') return (pending = Promise.resolve(null));
-  pending = loadNature()
-    .then((lib) => (lib ? render(lib) : null))
-    .catch((e) => { console.warn('harita resimleri çizilemedi', e); return null; });
+  if (typeof document === 'undefined' || typeof Image === 'undefined') return (pending = Promise.resolve(null));
+  pending = new Promise<ChartSprites | null>((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const cut = (i: number): ChartSprite => {
+        const day = document.createElement('canvas');
+        day.width = day.height = SIZE;
+        day.getContext('2d')!.drawImage(img, i * SIZE, 0, SIZE, SIZE, 0, 0, SIZE, SIZE);
+        return { day, night: darken(day) };
+      };
+      let i = 0;
+      const take = (n: number) => Array.from({ length: n }, () => cut(i++));
+      resolve({ trees: take(ATLAS_LAYOUT.trees), pines: take(ATLAS_LAYOUT.pines), bushes: take(ATLAS_LAYOUT.bushes), rocks: take(ATLAS_LAYOUT.rocks) });
+    };
+    img.onerror = () => resolve(null);
+    img.src = `${BASE}models/nature/chart_sprites.png`;
+  });
   return pending;
+}
+
+function darken(day: HTMLCanvasElement): HTMLCanvasElement {
+  const night = document.createElement('canvas');
+  night.width = night.height = SIZE;
+  const nx = night.getContext('2d')!;
+  nx.drawImage(day, 0, 0);
+  const img = nx.getImageData(0, 0, SIZE, SIZE);
+  for (let k = 0; k < img.data.length; k += 4) {
+    img.data[k] = img.data[k]! * 0.36;
+    img.data[k + 1] = img.data[k + 1]! * 0.42;
+    img.data[k + 2] = img.data[k + 2]! * 0.62;
+  }
+  nx.putImageData(img, 0, 0);
+  return night;
+}
+
+/** Geliştirme aracı: resimleri modellerden yeniden üretir (atlas güncellemek için). */
+export async function renderFromModels(): Promise<ChartSprites | null> {
+  const lib = await loadNature();
+  return lib ? render(lib) : null;
 }
 
 function render(lib: NatureLib): ChartSprites {
@@ -53,17 +94,7 @@ function render(lib: NatureLib): ChartSprites {
     const day = document.createElement('canvas');
     day.width = day.height = SIZE;
     day.getContext('2d')!.drawImage(canvas, 0, 0);
-    const night = document.createElement('canvas');
-    night.width = night.height = SIZE;
-    const nx = night.getContext('2d')!;
-    nx.drawImage(day, 0, 0);
-    const img = nx.getImageData(0, 0, SIZE, SIZE);
-    for (let i = 0; i < img.data.length; i += 4) {
-      img.data[i] = img.data[i]! * 0.36;
-      img.data[i + 1] = img.data[i + 1]! * 0.42;
-      img.data[i + 2] = img.data[i + 2]! * 0.62;
-    }
-    nx.putImageData(img, 0, 0);
+    const night = darken(day);
     return { day, night };
   };
   const pick = (names: string[]) => names.map(shot).filter((x): x is ChartSprite => !!x);

@@ -160,6 +160,8 @@ export class Scene3D {
   /** Seyir feneri gövdeleri (D-36): yalnız gece/alacakaranlıkta yanar. */
   private lamps: THREE.Mesh[] = [];
   private lampsLit: boolean | null = null;
+  /** Kokpitte göz hizası üstünü kesen düzlem (D-47). */
+  private cockpitClip = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
   private cockpitOn = false;
   /** Gaz kolu kademesi (−4..4), oyun döngüsü ayarlar. */
   throttlePos = 0;
@@ -913,9 +915,19 @@ export class Scene3D {
       this.camera.near = cockpit ? 0.05 : 1;
       this.camera.fov = cockpit ? COCKPIT_FOV : FOV_DEG;
       this.camera.updateProjectionMatrix();
-      sm.traverse((o) => { if (o.userData.glow) o.visible = !cockpit; });
+      sm.traverse((o) => { if (o.userData.glow || o.userData.navLamp !== undefined) o.visible = !cockpit; });
       const shell = sm.userData.shell as THREE.Object3D | undefined;
       if (shell) shell.visible = cockpit;
+      // D-47: kokpitte teknenin göz hizası üstündeki parçaları (tavan, tente, üst kat) kesilir: ekran hep açık görüş
+      this.renderer.localClippingEnabled = cockpit;
+      sm.traverse((o) => {
+        const mesh = o as THREE.Mesh;
+        if (!mesh.isMesh || o.userData.cockpitOnly) return;
+        for (const mt of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+          mt.clippingPlanes = cockpit ? [this.cockpitClip] : null;
+          mt.needsUpdate = true;
+        }
+      });
       const cap = sm.userData.captain as THREE.Object3D | undefined;
       if (cap) cap.visible = !cockpit;
     }
@@ -923,9 +935,12 @@ export class Scene3D {
       // Göz: dümen başı; geminin baş-kıç/yalpa hareketiyle birlikte sallanır
       sm.updateMatrixWorld();
       // D-37: dümen yanda olsa da bakış teknenin orta hattından (ekran açısı ortadan)
-      const eye = new THREE.Vector3(0, helm.y, helm.z).applyMatrix4(sm.matrixWorld);
-      const look = new THREE.Vector3(0, helm.y - 3.6, helm.z - 30).applyMatrix4(sm.matrixWorld); // ~7° aşağı
+      const eye = new THREE.Vector3(helm.x, helm.y, helm.z).applyMatrix4(sm.matrixWorld);
+      const look = new THREE.Vector3(helm.x, helm.y - 5.6, helm.z - 30).applyMatrix4(sm.matrixWorld); // ~10° aşağı
       const up = new THREE.Vector3(0, 1, 0).transformDirection(sm.matrixWorld);
+      const cut = new THREE.Vector3(helm.x, helm.y + 0.12, helm.z).applyMatrix4(sm.matrixWorld);
+      this.cockpitClip.normal.copy(up).negate();
+      this.cockpitClip.constant = up.dot(cut);
       const sh = this.shake * 0.25;
       this.camera.position.set(eye.x + Math.sin(this.time * 60) * sh * 0.3, eye.y + Math.cos(this.time * 47) * sh * 0.2, eye.z);
       this.camera.up.copy(up);

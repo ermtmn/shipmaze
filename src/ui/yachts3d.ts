@@ -225,7 +225,7 @@ function hull(g: Geo, o: HullOpts): HullInfo {
 }
 
 /** Kokpit konsolu (dümen yeri): gövde, eğimli pano, saatler, harita ekranı, pusula, gaz kolu ve ayrı dönen dümen. */
-function console3d(root: THREE.Group, g: Geo, x: number, y: number, z: number, o: { w?: number; body?: RGB; standing?: boolean; eyeH?: number; screen?: boolean; wind?: boolean; cabin?: number } = {}): void {
+function console3d(root: THREE.Group, g: Geo, x: number, y: number, z: number, o: { w?: number; body?: RGB; standing?: boolean; eyeH?: number; screen?: boolean; wind?: boolean; cabin?: number; back?: number } = {}): void {
   const w = o.w ?? 0.9, body = o.body ?? C.white;
   g.mat = 'super';
   g.cush(x, y + 0.42, z, w, 0.84, 0.6, body, 0.06);
@@ -305,9 +305,12 @@ function console3d(root: THREE.Group, g: Geo, x: number, y: number, z: number, o
   // D-37: göz (ve kokpit kabuğu) teknenin orta hattında; dümen konsolu yanda olabilir
   // büyük teknede (dümen evi) göz daha geride ve yüksekte: geniş konsol, ön cam ve dikmeler görünür (D-43)
   const big = (o.cabin ?? 0) > 2.4;
-  const eye = { x: 0, y: y + (o.eyeH ?? (o.standing === false ? 1.75 : 1.85)) + (big ? 0.2 : 0), z: z + (big ? 2.5 : 1.7) };
+  // D-47: göz biraz geride ve yukarıda ("geri çekilmiş" kokpit): dümen simidi ve konsol ekranın alt kısmında görünür.
+  // Yandaki konsolda göz orta hattan dümene doğru biraz kayar; ne kadar yandaysa o kadar geri çekilir.
+  const back = o.back ?? (big ? 2.45 : 2.25 + Math.abs(x) * 0.9);
+  const eye = { x: x * (big ? 0.6 : 0.35), y: y + (o.eyeH ?? (o.standing === false ? 1.75 : 1.85)) + (big ? 0 : 0.3), z: z + back };
   root.userData.helm = eye;
-  root.userData.shell = cockpitShell(eye, { w: o.cabin, depth: big ? 2.85 : undefined });
+  root.userData.shell = cockpitShell(eye, { w: o.cabin, depth: back + 0.35 });
   root.add(root.userData.shell as THREE.Group);
   const cap = captainFigure();
   cap.position.set(x - 0.05, y, z + 0.62);
@@ -529,7 +532,7 @@ export function sportCruiser(L: number, B: number): THREE.Group {
   // baş güneşlenme minderleri
   g.mat = 'leather';
   g.cush(0, h.top(0.86) + 0.12, h.z(0.86), B * 0.5, 0.16, L * 0.12, C.cream, 0.05);
-  console3d(root, g, B * 0.2, sy, h.z(0.46), { w: 1.1, standing: false, eyeH: 1.75, cabin: B * 0.72 });
+  console3d(root, g, B * 0.2, sy, h.z(0.46), { w: 1.1, standing: false, eyeH: 1.75, cabin: B * 0.72, back: 1.55 });
   seat(g, B * 0.2, sy + 0.2, h.z(0.37), 0.62);
   g.mat = 'leather';
   g.cush(-B * 0.18, sy + 0.25, h.z(0.3), 0.7, 0.32, L * 0.14, C.cream, 0.05);

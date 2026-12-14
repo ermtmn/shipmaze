@@ -86,7 +86,7 @@ let model: ChartModel | null = null;
 const tileCache = new Map<string, HTMLCanvasElement>();
 
 /** Karo yüksekliği (harita birimi = CSS piksel). */
-export const TILE_H = 1024;
+export const TILE_H = 384;
 
 function buildModel(W: number, H: number, path: P[], nodes: P[], bandOf: (y: number) => ChartBand['kind']): ChartModel {
   const key = `${W}x${H}:${path.length}`;
@@ -162,7 +162,7 @@ function buildModel(W: number, H: number, path: P[], nodes: P[], bandOf: (y: num
  */
 export function careerChartTile(W: number, H: number, path: P[], nodes: P[], bandOf: (y: number) => ChartBand['kind'], tileIndex: number, scale: number, sprites?: ChartSprites | null): HTMLCanvasElement {
   const m = buildModel(W, H, path, nodes, bandOf);
-  const k = Math.round(Math.min(2.5, Math.max(1, scale)) * 4) / 4;
+  const k = Math.round(Math.min(2, Math.max(1, scale)) * 4) / 4;
   const ck = `${tileIndex}@${k}${sprites ? 'q' : ''}`;
   const hit = tileCache.get(ck);
   if (hit) return hit;
