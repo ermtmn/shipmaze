@@ -248,12 +248,25 @@ function console3d(root: THREE.Group, g: Geo, x: number, y: number, z: number, o
   g.cyl([x, y + 0.88, z - 0.24], [x, y + 0.98, z - 0.24], 0.07, 0.06, 12, C.black, true);
   g.mat = 'clear';
   g.sphere([x, y + 1.0, z - 0.24], 0.07, [1, 1, 1], 5, 10, 0.7);
-  // gaz kolu
+  // gaz kumandası (D-27): siyah taban plakası + krom gövde; ikiz kollar ayrı nesne (komuta göre öne/arkaya yatar)
+  const tx = x + w * 0.36, ty = y + 0.9, tz = z + 0.14;
   g.mat = 'rubber';
-  g.box(x + w * 0.38, y + 0.92, z + 0.12, 0.1, 0.12, 0.16, C.black);
+  g.cush(tx, ty + 0.012, tz, 0.2, 0.024, 0.24, C.black, 0.01);
   g.mat = 'steel';
-  g.cyl([x + w * 0.38, y + 0.95, z + 0.12], [x + w * 0.38, y + 1.14, z + 0.02], 0.014, 0.014, 6, C.steel);
-  g.sphere([x + w * 0.38, y + 1.15, z + 0.01], 0.035, C.black, 4, 8);
+  g.cush(tx, ty + 0.06, tz, 0.15, 0.08, 0.16, C.steel, 0.03);
+  const lg = new Geo();
+  lg.mat = 'steel';
+  for (const sx of [-0.025, 0.025]) {
+    lg.cyl([sx, 0, 0], [sx, 0.12, -0.015], 0.009, 0.008, 8, C.steel);
+    // yatay krom tutamak, dışa doğru
+    lg.cyl([sx, 0.125, -0.018], [sx + 0.045 * Math.sign(sx), 0.125, -0.018], 0.014, 0.014, 12, C.steel, true);
+  }
+  const levers = lg.build();
+  const lpiv = new THREE.Group();
+  lpiv.add(levers);
+  lpiv.position.set(tx, ty + 0.09, tz);
+  root.add(lpiv);
+  root.userData.throttle = lpiv;
   // küçük rüzgârlık
   if (o.wind) {
     g.mat = 'clear';
@@ -263,21 +276,28 @@ function console3d(root: THREE.Group, g: Geo, x: number, y: number, z: number, o
     g.mat = 'steel';
     g.box(x, y + 1.29, z - 0.44, w * 0.98, 0.025, 0.03, C.steel);
   }
-  // dümen simidi: ayrı nesne (dümen açısıyla döner)
+  // yat dümeni (D-27): maun çember, üç paslanmaz kol (çembere geçen bağlantılarla), krom göbek; dümen açısıyla döner
   const wg = new Geo();
-  wg.mat = 'rubber';
-  wg.torus([0, 0, 0], 0.19, 0.02, C.black, 28, 8, 'z');
+  wg.mat = 'wood';
+  wg.torus([0, 0, 0], 0.19, 0.022, hex3('#6E2E14'), 32, 10, 'z');
   wg.mat = 'steel';
-  for (let k = 0; k < 3; k++) {
-    const a = (k / 3) * Math.PI * 2 + Math.PI / 2;
-    wg.cyl([0, 0, 0], [Math.cos(a) * 0.18, Math.sin(a) * 0.18, 0], 0.012, 0.01, 6, C.steel);
+  for (const a of [-Math.PI / 2, Math.PI / 6, (5 * Math.PI) / 6]) {
+    const c = Math.cos(a), s = Math.sin(a), px = -s, py = c;
+    // kökü dar, uca doğru genişleyen iki kollu (ortası oyuk) kol
+    for (const off of [-1, 1]) {
+      wg.cyl([c * 0.04 + px * off * 0.008, s * 0.04 + py * off * 0.008, 0], [c * 0.175 + px * off * 0.03, s * 0.175 + py * off * 0.03, 0], 0.007, 0.006, 6, C.steel);
+    }
+    wg.cush(c * 0.19, s * 0.19, 0, 0.05, 0.05, 0.05, C.steel, 0.012); // çember bağlantısı
   }
-  wg.cyl([0, 0, -0.03], [0, 0, 0.03], 0.04, 0.04, 12, C.steel, true);
+  wg.cyl([0, 0, -0.035], [0, 0, 0.025], 0.045, 0.04, 16, C.steel, true);
+  wg.mat = 'super';
+  wg.cyl([0, 0, -0.037], [0, 0, -0.036], 0.03, 0.03, 16, hex3('#E9EEF2'), true);
   const wheel = wg.build();
   const mount = new THREE.Group();
   mount.add(wheel);
   mount.position.set(x - 0.05, y + 1.02, z + 0.32);
   mount.rotation.x = -0.55;
+  mount.rotation.y = Math.PI; // amblemli göbek kaptana dönük
   root.add(mount);
   root.userData.wheel = wheel;
   // kokpit kamerası göz noktası, kabuğu ve dümendeki kaptan (D-19..D-23)

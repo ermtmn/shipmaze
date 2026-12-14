@@ -152,6 +152,8 @@ export class Scene3D {
   /** 0 gündüz, 0.45 alacakaranlık, 1 gece. */
   private night = 0;
   private cockpitOn = false;
+  /** Gaz kolu kademesi (−4..4), oyun döngüsü ayarlar. */
+  throttlePos = 0;
   private boatEnv: THREE.Texture | null = null;
   private glows: THREE.Sprite[] = [];
   private time = 0;
@@ -830,7 +832,10 @@ export class Scene3D {
 
     // Dümen simidi (kokpit konsolunda) dümen açısıyla döner
     const wheel = sm.userData.wheel as THREE.Object3D | undefined;
-    if (wheel) wheel.rotation.z = (-s.rudderDeg / 35) * Math.PI * 1.25;
+    if (wheel) wheel.rotation.z = (s.rudderDeg / 35) * Math.PI * 1.25;
+    // gaz kolu komuta göre öne (ileri) / arkaya (geri) yatar (D-27)
+    const thr = sm.userData.throttle as THREE.Object3D | undefined;
+    if (thr) thr.rotation.x += (-this.throttlePos * 0.14 - thr.rotation.x) * Math.min(1, dt * 10);
 
     // Kamera
     this.rig.update({ x, y: z }, heading, s.u, dt);

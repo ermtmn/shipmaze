@@ -2,7 +2,7 @@ import { t } from './i18n';
 import { clampWheel, HELM_FULL_DEG, pointerAngle, unwrapDelta } from '../input/helm';
 
 /**
- * Tahta gemi dümeni (karar D-02). Parmakla tekerleğin etrafında döndürülür; çift dokunuş ortalar.
+ * Yat dümeni (karar D-02, görünüm D-27: maun çember, paslanmaz kollar). Parmakla tekerleğin etrafında döndürülür; çift dokunuş ortalar.
  * Klavye: ← → çevirir, Home/0 ortalar (erişilebilirlik).
  */
 export class Helm {
@@ -21,33 +21,45 @@ export class Helm {
     this.el = document.createElement('div');
     this.el.className = 'helm';
     const C = 100;
-    let spokes = '';
-    for (let i = 0; i < 8; i++) {
-      const a = i * 45;
-      const isTop = i === 0;
-      spokes += `<g transform="rotate(${a} ${C} ${C})">
-        <rect x="${C - 3.2}" y="${C - 93}" width="6.4" height="80" rx="3" fill="url(#hm-spoke)" stroke="#3b220e" stroke-width=".8"/>
-        <path d="M${C - 5},${C - 93} q5,-10 10,0 l-1.5,-9 q-3.5,-6 -7,0 z" fill="${isTop ? '#e9c46a' : 'url(#hm-spoke)'}" stroke="#3b220e" stroke-width=".8"/>
-        <ellipse cx="${C}" cy="${C - 103}" rx="6" ry="8" fill="${isTop ? '#f4d27a' : 'url(#hm-knob)'}" stroke="#3b220e" stroke-width=".8"/>
+    // Yat dümeni (D-27): maun çember, oyuklu üç paslanmaz kol, çembere geçen paslanmaz bağlantılar, krom göbek.
+    const RIM = 76, RW = 15;
+    const spoke = (a: number) => {
+      // kökü dar, çembere doğru genişleyen kol; içinde damla biçimli oyuk (evenodd)
+      const outer = `M${C - 7},${C - 18} L${C - 15},${C - RIM + 4} Q${C},${C - RIM - 2} ${C + 15},${C - RIM + 4} L${C + 7},${C - 18} Z`;
+      const hole = `M${C},${C - 30} Q${C + 7},${C - 48} ${C + 6.5},${C - RIM + 13} Q${C},${C - RIM + 9} ${C - 6.5},${C - RIM + 13} Q${C - 7},${C - 48} ${C},${C - 30} Z`;
+      return `<g transform="rotate(${a} ${C} ${C})">
+        <path d="${outer} ${hole}" fill="url(#hm-steel)" fill-rule="evenodd" stroke="#3d464c" stroke-width=".8"/>
+        <path d="M${C - 17},${C - RIM - 7} Q${C},${C - RIM - 15} ${C + 17},${C - RIM - 7} L${C + 15},${C - RIM + 8} Q${C},${C - RIM + 2} ${C - 15},${C - RIM + 8} Z" fill="url(#hm-steel)" stroke="#3d464c" stroke-width=".8"/>
+        <ellipse cx="${C}" cy="${C - RIM - 4}" rx="9" ry="1.4" fill="#fff" opacity=".7"/>
       </g>`;
-    }
+    };
+    // çemberde ahşap damarı (ince yaylar)
+    const grain = Array.from({ length: 5 }, (_, i) => {
+      const r = RIM - RW / 2 + 2.5 + i * 2.5;
+      return `<circle cx="${C}" cy="${C}" r="${r}" fill="none" stroke="${i % 2 ? '#3a160b' : '#7a3a1e'}" stroke-width=".6" stroke-dasharray="${18 + i * 7} ${9 + i * 4}" opacity=".55"/>`;
+    }).join('');
+    // göbekte rüzgârgülü amblemi
+    const rose = [0, 90, 180, 270].map((a) => `<path d="M${C},${C - 13} L${C + 3},${C - 3} L${C},${C} L${C - 3},${C - 3} Z" fill="${a % 180 ? '#1b2f4a' : '#e9eef2'}" stroke="#1b2f4a" stroke-width=".5" transform="rotate(${a} ${C} ${C})"/>`).join('')
+      + [45, 135, 225, 315].map((a) => `<path d="M${C},${C - 8} L${C + 1.8},${C - 2} L${C - 1.8},${C - 2} Z" fill="#9aa5ad" transform="rotate(${a} ${C} ${C})"/>`).join('');
     this.el.innerHTML = `<svg viewBox="-12 -12 224 224" role="slider" aria-label="${t('helm.label')}" aria-valuemin="${-HELM_FULL_DEG}" aria-valuemax="${HELM_FULL_DEG}" aria-valuenow="0" tabindex="0">
       <defs>
-        <linearGradient id="hm-spoke" x1="0" x2="1"><stop offset="0" stop-color="#5a3518"/><stop offset=".5" stop-color="#a8703b"/><stop offset="1" stop-color="#5a3518"/></linearGradient>
-        <radialGradient id="hm-knob" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#c58a4c"/><stop offset="1" stop-color="#5a3518"/></radialGradient>
-        <radialGradient id="hm-rim" cx="50%" cy="50%" r="50%"><stop offset=".82" stop-color="#6b3f1c"/><stop offset=".9" stop-color="#b47a42"/><stop offset="1" stop-color="#4a2a10"/></radialGradient>
-        <radialGradient id="hm-hub" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#fff3c4"/><stop offset=".4" stop-color="#e2be62"/><stop offset="1" stop-color="#6e4f15"/></radialGradient>
+        <linearGradient id="hm-steel" x1="0" x2="1"><stop offset="0" stop-color="#6d777e"/><stop offset=".25" stop-color="#f4f8fa"/><stop offset=".45" stop-color="#a3aeb5"/><stop offset=".6" stop-color="#ffffff"/><stop offset=".85" stop-color="#7d878f"/><stop offset="1" stop-color="#c9d1d6"/></linearGradient>
+        <radialGradient id="hm-rim" cx="50%" cy="50%" r="50%"><stop offset="${((RIM - RW / 2) / (RIM + RW / 2)).toFixed(3)}" stop-color="#3b1609"/><stop offset="${((RIM - 2) / (RIM + RW / 2)).toFixed(3)}" stop-color="#8e4422"/><stop offset="${((RIM + 2) / (RIM + RW / 2)).toFixed(3)}" stop-color="#b9673a"/><stop offset="1" stop-color="#4a1d0c"/></radialGradient>
+        <radialGradient id="hm-hub" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#ffffff"/><stop offset=".45" stop-color="#c9d2d8"/><stop offset=".8" stop-color="#7d878f"/><stop offset="1" stop-color="#e3e9ed"/></radialGradient>
         <filter id="hm-sh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-opacity=".55"/></filter>
       </defs>
       <g class="hm-wheel" filter="url(#hm-sh)">
-        ${spokes}
-        <circle cx="${C}" cy="${C}" r="74" fill="none" stroke="url(#hm-rim)" stroke-width="15"/>
-        <circle cx="${C}" cy="${C}" r="81" fill="none" stroke="#3b220e" stroke-width="1"/>
-        <circle cx="${C}" cy="${C}" r="67" fill="none" stroke="#3b220e" stroke-width="1"/>
-        ${Array.from({ length: 16 }, (_, i) => { const a = ((i * 22.5 + 11.25) * Math.PI) / 180; return `<circle cx="${C + Math.sin(a) * 74}" cy="${C - Math.cos(a) * 74}" r="1.6" fill="#e2be62"/>`; }).join('')}
-        <circle cx="${C}" cy="${C}" r="22" fill="url(#hm-hub)" stroke="#4a330b"/>
-        <circle cx="${C}" cy="${C}" r="13" fill="none" stroke="#6e4f15" stroke-width="1.5"/>
-        <circle cx="${C}" cy="${C}" r="5" fill="#4a330b"/>
+        <circle cx="${C}" cy="${C}" r="${RIM}" fill="none" stroke="url(#hm-rim)" stroke-width="${RW}"/>
+        ${grain}
+        <circle cx="${C}" cy="${C}" r="${RIM + RW / 2}" fill="none" stroke="#2a0e05" stroke-width="1"/>
+        <circle cx="${C}" cy="${C}" r="${RIM - RW / 2}" fill="none" stroke="#2a0e05" stroke-width="1"/>
+        <path d="M${C - 30},${C - RIM - 3} A${RIM + 3},${RIM + 3} 0 0 1 ${C + 30},${C - RIM - 3}" fill="none" stroke="#e2a06c" stroke-width="1.4" opacity=".45"/>
+        ${[180, 60, 300].map(spoke).join('')}
+        <rect x="${C - 3}" y="${C - RIM - RW / 2 - 1}" width="6" height="${RW + 2}" rx="1.5" fill="url(#hm-steel)" stroke="#3d464c" stroke-width=".6"/>
+        <circle cx="${C}" cy="${C}" r="25" fill="url(#hm-hub)" stroke="#4a545b" stroke-width="1"/>
+        <circle cx="${C}" cy="${C}" r="17" fill="#f2f5f7" stroke="#8b959c" stroke-width="1"/>
+        ${rose}
+        <circle cx="${C}" cy="${C}" r="2" fill="#1b2f4a"/>
       </g>
       <path d="M${C - 7},-10 L${C + 7},-10 L${C},2 Z" fill="#ffb347" stroke="#3b220e" stroke-width="1"/>
     </svg>`;

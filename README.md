@@ -1,7 +1,7 @@
 # Captain's Challenge: ShipMaze
 
 Gerçekçi deniz haritalarında, yukarıdan görünümlü 2D seyir, labirent ve manevra oyunu.
-Ekrandaki dümen tekerleği parmakla çevrilir; hız pirinç makine telgrafıyla ayarlanır. Bölgede COLREG'e uyan başka gemiler seyreder.
+Ekrandaki yat dümeni parmakla çevrilir; hız krom ikiz kollu gaz koluyla ayarlanır (yukarı ileri, aşağı geri). Bölgede COLREG'e uyan başka gemiler seyreder.
 Hedef platform iOS ve Android'dir. Aynı kod tarayıcıda (GitHub Pages) ve Capacitor ile mobil uygulama olarak (`android/`, `ios/`) çalışır.
 
 > Eğitim amaçlı bir oyundur. Haritalar gerçek coğrafyadan esinlenir ama gerçek seyir için kullanılamaz.

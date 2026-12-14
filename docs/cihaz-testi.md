@@ -11,10 +11,10 @@ Sonuçları her madde için ✅ / ❌ ve kısa not olarak buraya işle.
 | D1 | Dümen | Bölüm 1, HALF, dümeni parmakla **saat yönünde** çevir | Dümen göstergesi **SANCAK**, tekne sağa döner | | |
 | D2 | Dümen | Dümeni **ters yönde** çevir | **İSKELE**, tekne sola döner | | |
 | D3 | Ortalama | Dümene **çift dokun** | Dümen 0°'ye döner | | |
-| D4 | Çoklu dokunuş | Bir parmak dümende, diğeri telgrafta | İkisi birlikte çalışır, sayfa kaymaz | | |
+| D4 | Çoklu dokunuş | Bir parmak dümende, diğeri gaz kolunda | İkisi birlikte çalışır, sayfa kaymaz | | |
 | D5 | Dalga | Bölüm 6 (orta dalga) | Tekne yalpalıyor, baş-kıç vuruyor | | |
 | D6 | Trafik | Bölüm 2 ve 6 | Diğer gemiler görünür; karşılaşmada mavi "Kaptan" önerisi; sonuçta COLREG listesi | | |
-| D8 | Gösterge yeri | Bölüm 1 başlangıcı | Dümen/hız göstergesi dümen ile telgraf arasında, tekneyi örtmüyor | | |
+| D8 | Gösterge yeri | Bölüm 1 başlangıcı | Dümen/hız göstergesi dümen ile gaz kolu arasında, tekneyi örtmüyor | | |
 | D9 | Uzaklaştırma | İki parmakla sonuna kadar uzaklaştır | Ekranın her yeri arazi/deniz; boş gökyüzü kenarı yok | | |
 | D10 | Hızlı başlangıç | Bölümler listesinde karta dokun | Ara ekran olmadan seyir başlar | | |
 | D11 | Gemi Hangarı | Ana menü → Gemi Hangarı, gemiler arasında geç, gemiyi parmakla döndür | 3D gemi döner; kilitli gemide hangi bölümle açıldığı yazar; geri dönünce takılma yok | | |
@@ -31,9 +31,10 @@ Sonuçları her madde için ✅ / ❌ ve kısa not olarak buraya işle.
 | D22 | Geri bildirim | Menüde ✉️ → Hata bildir | E-posta uygulaması support@azaleasan.com, konu ve teknik bilgiyle açılır | | |
 | D23 | Puanlama isteği | Yeni kurulumda Bölüm 1'i bitir | Bir kez "beğendin mi?" penceresi; Evet → App Store / Play puanlama penceresi; tekrar çıkmaz | | |
 | D28 | Ana menü | Açılış | Logo ve "Bölüm n/99" solda; Sonsuz Deniz ve Günlük Görev sağda, kısa açıklamalarıyla; "Bu modlar ne?" açıklama penceresini açar; harita uzun ve yeşil alanlar dahil keskin; altta Filo ve Ayarlar ikonları, ortada parlayan OYNA; sağ altta "@azaleasan · v…" | | |
+| D34 | Dümen ve gaz kolu | Herhangi bir bölüm | Sol altta maun yat dümeni çevrilir, çift dokununca ortalanır; sağ altta gaz kolu: yukarı itince ileri, N'de durur, aşağı çekince geri; LED çubuk motorun gerçek cevabını gösterir; kokpitte 3D gaz kolu öne/arkaya yatar | | |
 | D33 | Yeni tekne modelleri | Filom ekranında 10 tekne; birkaç bölümde dış ve kokpit görünümü | Gövdede düz boya bantları ve su hattı çizgisi, tik taban, paslanmaz korkuluk, cam ve krom gökyüzünü yansıtıyor; kokpitte konsol, saatler, dönen dümen; telefon akıcı (FPS düşmüyor) | | |
 | D32 | Oyun ekranı | Herhangi bir bölüm, dış görünüm | Uyarı / kaptan / ipucu yazıları ekranın üstünde; birkaç saniye sonra iki parmakla yakınlaştırma ipucu (oturumda bir kez); yakınlaşınca dümende kaptan figürü | | |
-| D29 | Kokpit kamerası | Herhangi bir bölüm, sağdaki dümen simidi ikonlu düğme | Dümen başından tam ekran görünüm: üstte kabin tavanı ve çerçeve, altta büyük konsol ve dümen simidi (dümeni çevirince simit de döner); kaptan mesajı ve ipuçları ekranın üstünde; dümen, gösterge ve telgraf küçük ve yarı saydam, dokununca netleşir ve sorunsuz çevrilir; tekrar basınca dış görünüm | | |
+| D29 | Kokpit kamerası | Herhangi bir bölüm, sağdaki dümen simidi ikonlu düğme | Dümen başından tam ekran görünüm: üstte kabin tavanı ve çerçeve, altta büyük konsol ve dümen simidi (dümeni çevirince simit de döner); kaptan mesajı ve ipuçları ekranın üstünde; dümen, gösterge ve gaz kolu küçük ve yarı saydam, dokununca netleşir ve sorunsuz çevrilir; tekrar basınca dış görünüm | | |
 | D30 | Filo | Ana menü, sol alttaki 🚤 | Ekran başlığı "Filom"; 10 tekne kaydırılabilir sekmelerde; kilitliler 🔒 | | |
 | D31 | Trafik | 4. bölüm; 7. bölümden sonraki bölümler | 4. bölümde karşıdan yelkenli (Kural 18 ipucu); üretilen bölümlerde geçitten tanker/yük gemisi geçer | | |
 | D27 | Sınır şamandıraları | Bölüm 5, adanın doğusu | Haritanın kenarında sarı X tepelikli şamandıra sırası; mini haritada sarı kesik çizgi; gece sarı şamandıralar seçilebilir | | |
@@ -45,7 +46,7 @@ Sonuçları her madde için ✅ / ❌ ve kısa not olarak buraya işle.
 | K2 | Güvenli alan | Çentikli/Dynamic Island'lı telefonda bak | Üst ve alt göstergeler kesilmiyor | | |
 | K3 | Telgraf | Kolu sürükle ve kademelere dokun | Kol kademeye oturur, zil çalar, ibre gecikmeli gelir | | |
 | K3b | Geri yol | Telgrafın sol (ASTERN) tarafına dokun | "Sonraki fazda" mesajı, kol STOP'ta kalır | | |
-| K11 | Yakınlaştırma | Oyun sırasında iki parmakla sıkıştır/aç | Kamera yaklaşır/uzaklaşır; dümen ve telgraf etkilenmez | | |
+| K11 | Yakınlaştırma | Oyun sırasında iki parmakla sıkıştır/aç | Kamera yaklaşır/uzaklaşır; dümen ve gaz kolu etkilenmez | | |
 | K12 | Ses | Ayarlar'dan müzik/efekt/ortam/uyarı düzeyleri | Her biri ayrı değişir; sessiz modda uyarılar ekranda | | |
 | K13 | Hava | Bölüm 4: yağmur (30 sn), sis (110 sn) | Yağmur çizgileri, görüş azalır, dalga artar | | |
 | K14 | Feribot | Bölüm 5 | Ağır atalet hissi; iskeleye DEAD SLOW ile yanaşılır | | |

@@ -6,6 +6,7 @@ import type { DevKeyboard } from './input/devKeyboard';
 import { rudderFromHelm } from './input/helm';
 import { Mission } from './rules/mission';
 import { Hud } from './ui/hud';
+import { ORDER_POS } from './ui/telegraph';
 import { Scene3D } from './ui/scene3d';
 import { haptic, keepScreenOn } from './services/native';
 import { WorldMap } from './world/map';
@@ -229,6 +230,7 @@ export class GameSession {
           this.o.onEnd(m);
         }
       }
+      this.scene.throttlePos = ORDER_POS[this.order];
       this.scene.update(dt, m, m.status === 'running' ? alpha : 1);
     }
     this.scene.render();
