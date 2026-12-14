@@ -13,6 +13,7 @@
 import * as THREE from 'three';
 import { Geo, hex3, type RGB } from './pbr';
 import { captainFigure, cockpitShell, navLights } from './ships3d';
+import { upgradeCaptain } from './captainModel';
 
 const C = {
   white: hex3('#F6F4EE'),
@@ -308,6 +309,8 @@ function console3d(root: THREE.Group, g: Geo, x: number, y: number, z: number, o
   const cap = captainFigure();
   cap.position.set(x - 0.05, y, z + 0.62);
   root.add(cap);
+  // gerçek kaptan modeli (D-40) yüklenince basit çizimin yerini alır; eller simidin çemberinde
+  upgradeCaptain(cap, { center: new THREE.Vector3(0, 1.02, -0.3), radius: 0.19, tilt: 0.55 });
   root.userData.captain = cap;
 }
 
