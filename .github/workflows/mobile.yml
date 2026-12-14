@@ -68,13 +68,21 @@ jobs:
           if-no-files-found: error
 
   ios:
-    runs-on: macos-15
+    # macos-26-intel: Xcode 26 / iOS 26 SDK (App Store yüklemesi için şart). ARM Mac sunucularında
+    # kapasite sıkıntısı yüzünden işler sunucu bulamayıp iptal oluyordu (2026-12-14).
+    runs-on: macos-26-intel
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
           cache: npm
+      - name: Xcode
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          [ -n "$X" ] && sudo xcode-select -s "$X"
+          xcodebuild -version
       - run: npm ci
       - run: npm run build
       - run: npx cap sync ios
