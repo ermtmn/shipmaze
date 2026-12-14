@@ -8,6 +8,7 @@ import type { NpcShip } from '../rules/traffic';
 import type { WorldMap } from '../world/map';
 import { buildHeightField, heightAt, sampleHeight, type HeightField } from '../world/terrain';
 import { CameraRig, COCKPIT_FOV, FOV_DEG } from './camera3d';
+import { setBoatEnvironment, skyEnvironment } from './pbr';
 import { MarineLife } from './marine3d';
 import { buildShipModel, glowSprite } from './ships3d';
 
@@ -151,6 +152,7 @@ export class Scene3D {
   /** 0 gündüz, 0.45 alacakaranlık, 1 gece. */
   private night = 0;
   private cockpitOn = false;
+  private boatEnv: THREE.Texture | null = null;
   private glows: THREE.Sprite[] = [];
   private time = 0;
   private shake = 0;
@@ -205,6 +207,9 @@ export class Scene3D {
     const r = this.buildRain();
     this.rain = r.lines;
     this.rainPos = r.pos;
+    // tekne malzemelerine gökyüzü yansıması (D-26)
+    this.boatEnv = skyEnvironment(this.renderer, this.skyColor, new THREE.Vector3(0.35, 0.42, -0.84), this.night);
+    setBoatEnvironment(this.boatEnv, 1 - this.night * 0.75);
   }
 
   // ---------------- Kurulum ----------------
@@ -910,6 +915,7 @@ export class Scene3D {
   }
 
   dispose(): void {
+    this.boatEnv?.dispose();
     this.renderer.dispose();
     this.scene.traverse((o) => {
       const mesh = o as THREE.Mesh;

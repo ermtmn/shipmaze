@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { setBoatEnvironment, skyEnvironment } from './pbr';
 import type { ShipConfig } from '../data/types';
 import { buildShipModel } from './ships3d';
 
@@ -30,6 +31,8 @@ export class HangarPreview {
     );
     water.name = 'water';
     this.scene.add(water);
+    // tekne malzemelerine gökyüzü yansıması (D-26)
+    setBoatEnvironment(skyEnvironment(this.renderer, new THREE.Color('#9fc8e6'), new THREE.Vector3(0.5, 0.7, 0.4)), 1);
     // parmakla döndür
     canvas.addEventListener('pointerdown', (e) => { this.dragX = e.clientX; canvas.setPointerCapture(e.pointerId); });
     canvas.addEventListener('pointermove', (e) => {

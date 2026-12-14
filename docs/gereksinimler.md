@@ -58,6 +58,7 @@ Durum: ✅ tamamlandı (test geçti) · 🟡 kısmen · ⬜ başlamadı.
 | REQ-056 | Trafikte tanker, yük, konteyner, feribot, balıkçı, yelkenli; her üretilen bölümde geçitten geçen gemi; Kural 18 | D-17 | P0 | 5 | colreg.test.ts (Kural 18), career.test.ts | ✅ |
 | REQ-057 | Hangar adı Filo/Fleet; yalnız oyuncu tekneleri | D-18 | P1 | 5 | görsel | ✅ |
 | REQ-058 | Kokpit (iç) kamera: dümen simidi ve ön konsol görünür | D-19 | P1 | 5 | görsel (cihaz testi D29) | ✅ |
+| REQ-064 | 10 oyuncu teknesi Catch & Capital tarzı ayrıntılı modellerle (boya bantlı gövde, PBR dokular, yansıma) | D-26 | P1 | 5 | yachts.test.ts + görsel (cihaz testi D33) | ✅ |
 | REQ-063 | Yunus/balina teknenin gövdesinin içinden geçmez | D-25 | P1 | 5 | marine.test.ts | ✅ |
 | REQ-061 | Mesajlar dış görünümde de üstte; zoom ipucu; dümende kaptan | D-23 | P1 | 5 | görsel (cihaz testi D32) | ✅ |
 | REQ-062 | Menü: logo solda, modlar sağda + açıklama; keskin harita; @azaleasan sürüm etiketi | D-24 | P1 | 5 | görsel (cihaz testi D28) | ✅ |
