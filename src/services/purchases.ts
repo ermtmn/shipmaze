@@ -80,3 +80,61 @@ export class InstantPurchaseService implements PurchaseService {
     return Promise.resolve(this.owned);
   }
 }
+
+/**
+ * Gerçek App Store satın alma (D-71): @capgo/native-purchases (StoreKit 2). Ürün App Store Connect'te
+ * "Remove Ads" (tüketilmeyen). Ücretli Uygulamalar Sözleşmesi onaylanana kadar mağaza ürünü döndürmez:
+ * fiyat null, satın alma 'failed' olur.
+ */
+export class NativePurchaseService implements PurchaseService {
+  private mod: Promise<typeof import('@capgo/native-purchases')> | null = null;
+  private load() {
+    return (this.mod ??= import('@capgo/native-purchases'));
+  }
+
+  async price(): Promise<string | null> {
+    try {
+      const { NativePurchases, PURCHASE_TYPE } = await this.load();
+      const r = await NativePurchases.getProduct({ productIdentifier: REMOVE_ADS_ID, productType: PURCHASE_TYPE.INAPP });
+      return r.product?.priceString ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  async buy(): Promise<BuyResult> {
+    try {
+      const { NativePurchases, PURCHASE_TYPE } = await this.load();
+      const tx = await NativePurchases.purchaseProduct({ productIdentifier: REMOVE_ADS_ID, productType: PURCHASE_TYPE.INAPP, quantity: 1 });
+      return tx.productIdentifier === REMOVE_ADS_ID && !tx.revocationDate && !tx.verificationError ? 'purchased' : 'failed';
+    } catch (e) {
+      const msg = String((e as { message?: string; code?: string }).message ?? (e as { code?: string }).code ?? e).toLowerCase();
+      return /cancel|iptal/.test(msg) ? 'cancelled' : 'failed';
+    }
+  }
+
+  async restore(): Promise<boolean> {
+    try {
+      const { NativePurchases, PURCHASE_TYPE } = await this.load();
+      await NativePurchases.restorePurchases().catch(() => undefined);
+      return await this.owned(NativePurchases, PURCHASE_TYPE.INAPP);
+    } catch {
+      return false;
+    }
+  }
+
+  /** Açılışta sessiz kontrol: satın alınmış mı (başka cihazdan / yeniden kurulumdan). */
+  async check(): Promise<boolean> {
+    try {
+      const { NativePurchases, PURCHASE_TYPE } = await this.load();
+      return await this.owned(NativePurchases, PURCHASE_TYPE.INAPP);
+    } catch {
+      return false;
+    }
+  }
+
+  private async owned(np: (typeof import('@capgo/native-purchases'))['NativePurchases'], type: (typeof import('@capgo/native-purchases'))['PURCHASE_TYPE']['INAPP']): Promise<boolean> {
+    const r = await np.getPurchases({ productType: type, onlyCurrentEntitlements: true });
+    return r.purchases.some((p) => p.productIdentifier === REMOVE_ADS_ID && !p.revocationDate);
+  }
+}

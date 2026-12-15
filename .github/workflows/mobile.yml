@@ -14,6 +14,10 @@ on:
         description: "iOS: TestFlight'a yükle (secret'lar gerekir)"
         type: boolean
         default: false
+      release:
+        description: "Mağaza (yayın) derlemesi: gerçek AdMob reklam birimleri (D-71). Yalnız App Store'a gönderilecek sürüm için."
+        type: boolean
+        default: false
       runner:
         description: "iOS Mac sunucusu (biri kapasite yüzünden bulunamazsa diğerini seç)"
         type: choice
@@ -89,7 +93,12 @@ jobs:
           [ -n "$X" ] && sudo xcode-select -s "$X"
           xcodebuild -version
       - run: npm ci
-      - run: npm run build
+      - name: Web derlemesi
+        env:
+          VITE_ADS_LIVE: ${{ inputs.release && '1' || '' }}
+        run: |
+          echo "Yayın derlemesi (canlı reklam): ${VITE_ADS_LIVE:-hayır}"
+          npm run build
       - run: npx cap sync ios && node scripts/fix-spm.mjs
       - name: Sürüm
         id: ver

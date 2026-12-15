@@ -57,6 +57,7 @@ export const submitRun = onCall({ enforceAppCheck: true, memory: '512MiB', timeo
   // fizik ara sürümde değişebilir: yalnız sunucuyla aynı ana.ara sürümden gelen kayıtlar
   if (dailyVersionKey(L.gameVersion) !== dailyVersionKey(GAME_VERSION)) throw new HttpsError('failed-precondition', 'update_required');
   await rateLimit(uid, 'submit');
+  if ((await db.doc(`banned/${uid}`).get()).exists) throw new HttpsError('permission-denied', 'banned');
 
   let lm;
   if (L.ref.kind === 'career') {

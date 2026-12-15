@@ -11,11 +11,11 @@ import type { Mission } from './rules/mission';
 import { scoreMission } from './rules/scoring';
 import { GameSession } from './game';
 import { deviceSummary, initNative, isNative, openExternal, openMail, PRIVACY_URL, TERMS_URL, requestStoreReview, SUPPORT_EMAIL, WRITE_REVIEW_URL } from './services/native';
-import { FakePurchaseService, InstantPurchaseService, type PurchaseService } from './services/purchases';
+import { FakePurchaseService, InstantPurchaseService, NativePurchaseService, type PurchaseService } from './services/purchases';
 import { HangarPreview } from './ui/hangar3d';
 import { afterInterstitial, continueNeedsAd, countCompletedLevel, rewardGranted, shouldShowInterstitial } from './services/adPolicy';
 import { FakeAdService, InstantAdService, type AdService } from './services/ads';
-import { AdMobService } from './services/admob';
+import { ADS_LIVE, AdMobService } from './services/admob';
 import { createTransfer, redeemTransfer, deleteRemoteData, getBoard, reportName, submitRun, syncProfile, type BoardEntry } from './services/backend';
 import { dailyMission as buildDaily, hash32 } from './data/daily';
 import { ReplayRecorder, type LevelRef } from './replay/replay';
@@ -89,9 +89,10 @@ const admob = isNative() && params.get('test') !== '1' ? new AdMobService() : nu
 const ads: AdService = admob ?? (params.get('test') === '1'
   ? new InstantAdService()
   : new FakeAdService(app, () => ({ ad: t('ad.test'), skip: t('ad.skip'), closeIn: (n) => t('ad.close_in', { n }), rewardIn: (n) => t('ad.reward_in', { n }) })));
-const shop: PurchaseService = params.get('test') === '1'
+const nativeShop = isNative() && params.get('test') !== '1' ? new NativePurchaseService() : null;
+const shop: PurchaseService = nativeShop ?? (params.get('test') === '1'
   ? new InstantPurchaseService()
-  : new FakePurchaseService(app, () => ({ title: t('shop.fake_title'), body: (price) => t('shop.fake_body', { price }), buy: t('shop.fake_buy'), cancel: t('shop.cancel') }), (() => { try { return window.localStorage; } catch { return null; } })());
+  : new FakePurchaseService(app, () => ({ title: t('shop.fake_title'), body: (price) => t('shop.fake_body', { price }), buy: t('shop.fake_buy'), cancel: t('shop.cancel') }), (() => { try { return window.localStorage; } catch { return null; } })()));
 save.ads = { ...save.ads, sessions: save.ads.sessions + 1, firstSessionAt: save.ads.firstSessionAt || Date.now() };
 persist();
 const dev = DEV ? new DevKeyboard() : null;
@@ -497,7 +498,7 @@ function menuHeader(): string {
 function pageShell(active: Page, body: string, rerender: () => void): void {
   hangarPreview?.dispose();
   hangarPreview = null;
-  const inner = `<div class="page-slot page-${active}">${body}</div>${tabbar(active)}<p class="menu-foot">@azaleasan · v${GAME_VERSION}</p>`;
+  const inner = `<div class="page-slot page-${active}">${body}</div>${tabbar(active)}<p class="menu-foot">@azaleasan · v${GAME_VERSION}${isNative() && !ADS_LIVE ? ' · test' : ''}</p>`;
   const wrap = overlay.classList.contains('menu') && !overlay.hidden ? overlay.querySelector<HTMLElement>('.menu-screen > .page-wrap') : null;
   if (wrap && overlay.dataset.lang === getLanguage()) {
     wrap.innerHTML = inner;
@@ -1412,6 +1413,13 @@ function applyA11y() {
   applyUiScale();
 }
 applyA11y();
+// açılışta App Store'dan reklamsız hakkı (yeniden kurulum / başka cihaz) sessizce kontrol edilir (D-71)
+void nativeShop?.check().then((owned) => {
+  if (owned && !save.ads.removeAds) {
+    save.ads = { ...save.ads, removeAds: true };
+    persist();
+  }
+});
 const pushProfile = () => void syncProfile({ name: save.playerName, version: GAME_VERSION, removeAds: save.ads.removeAds });
 if (save.prompts.privacySeen && save.playerName) pushProfile();
 void chartSprites();

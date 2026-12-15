@@ -1,0 +1,41 @@
+name: Moderation
+
+# Kaptan adı bildirimleri (D-72). Her gün açık bildirim varsa iş "başarısız" olur ve GitHub sahibine e-posta yollar.
+# Elle: Actions → Moderation → Run workflow → list / remove / dismiss / unban (+ uid).
+on:
+  schedule:
+    - cron: '17 7 * * *'
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'İşlem'
+        type: choice
+        default: list
+        options: [list, remove, dismiss, unban]
+      uid:
+        description: 'Oyuncu kimliği (remove / dismiss / unban için; list tablosundan kopyala)'
+        required: false
+        default: ''
+
+jobs:
+  moderate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --omit=dev
+        working-directory: functions
+      - name: Hizmet hesabı
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/sa.json" >> "$GITHUB_ENV"
+      - name: Çalıştır
+        env:
+          ACTION: ${{ github.event_name == 'schedule' && 'check' || inputs.action }}
+          UID_IN: ${{ inputs.uid }}
+        run: node functions/tools/moderate.mjs "$ACTION" "$UID_IN"

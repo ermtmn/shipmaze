@@ -7,7 +7,8 @@ import type { AdService } from './ads';
  * Canlı reklam birimleri yalnız `VITE_ADS_LIVE=1` ile derlenen mağaza sürümünde; TestFlight ve geliştirme
  * derlemelerinde Google'ın herkese açık test birimleri kullanılır (geçersiz trafik cezası riski yok).
  */
-const LIVE = import.meta.env.VITE_ADS_LIVE === '1';
+export const ADS_LIVE = import.meta.env.VITE_ADS_LIVE === '1';
+const LIVE = ADS_LIVE;
 export const AD_UNITS = LIVE
   ? { interstitial: 'ca-app-pub-7404929487301539/5698838095', rewarded: 'ca-app-pub-7404929487301539/1404369869' }
   : { interstitial: 'ca-app-pub-3940256099942544/4411468910', rewarded: 'ca-app-pub-3940256099942544/1712485313' };
