@@ -245,8 +245,8 @@ export interface SaveGame {
   endless: { bestStreak: number; bestScore: number; runs: number };
   /** Günlük görev: son oynanan gün (YYYY-AA-GG) ve o günün en iyisi. */
   daily: { date: string; best: number; stars: 0 | 1 | 2 | 3 };
-  /** Tek seferlik istemler (kayıt v5): puanlama isteği gösterildi mi. */
-  prompts: { rateShown: boolean };
+  /** Tek seferlik istemler: puanlama isteği gösterildi mi (v5), ilk açılış gizlilik bilgisi okundu mu (v7). */
+  prompts: { rateShown: boolean; privacySeen: boolean };
   /**
    * Reklam durumu (kayıt v6, D-31/D-33): reklam kaldırma satın alındı mı, son geçiş reklamından beri tamamlanan
    * bölüm, uygulama açılış sayısı ve ilk açılış zamanı (ms).

@@ -41,8 +41,8 @@ Durum: ✅ tamamlandı (test geçti) · 🟡 kısmen · ⬜ başlamadı.
 | REQ-033 | Liderlik tablosu: görev + gemi sınıfı + sürüm + doğrulanmış skor | §12, §14 | P0 | 6 | Birim | ⬜ |
 | REQ-034 | AdMob geçiş reklamı 3-5 bölümde bir, seyir sırasında asla | §2, §15 | P0 | 6 | T10 | 🟡 (kurallar + sahte servis, ads.test.ts T10; gerçek AdMob Faz 6-C) |
 | REQ-035 | Ödüllü reklam: isteğe bağlı, doğrulanmış callback sonrası tek ödül | §15 | P0 | 6 | T09 | 🟡 (devam et akışı, tekil ödül, ads.test.ts T09; gerçek AdMob Faz 6-C) |
-| REQ-036 | Reklam kaldırma satın alımı + geri yükleme | §15 | P0 | 6 | Manuel | ⬜ |
-| REQ-037 | Gizlilik: GDPR/KVKK, izinler, hesap/veri silme, gizli anahtar istemcide yok | §15 | P0 | 6-7 | Manuel + inceleme | ⬜ |
+| REQ-036 | Reklam kaldırma satın alımı + geri yükleme | §15 | P0 | 6 | Manuel | 🟡 Ayarlar → Reklamlar (satın al / geri yükle), sahte mağaza servisi; StoreKit Faz 6-C (D-60) |
+| REQ-037 | Gizlilik: GDPR/KVKK, izinler, hesap/veri silme, gizli anahtar istemcide yok | §15 | P0 | 6-7 | Manuel + inceleme | 🟡 İlk açılış gizlilik ekranı, Ayarlar → Gizlilik (politika, reklam izinleri yer tutucu, Verilerimi sil — yerel); UMP/ATT ve sunucu silme Faz 6-B/C (D-60) |
 | REQ-038 | Dinamik müzik, gemi/motor/çevre sesleri, yönlü stereo, ayrı ses düzeyleri | §16 | P0 | 2 | Tarayıcı | 🟡 (WebAudio: motor, dalga, yağmur, zil, çarpma, alarm, sakin/tehlike/başarı müziği, 4 ayrı düzey ✅; yönlü stereo Faz 4) |
 | REQ-039 | Ses kapalıyken kritik uyarıların görsel karşılığı | §16 | P0 | 2 | Tarayıcı (T14) | ✅ (su alma, dümen/makine arızası, sığ su, hız uyarıları görsel) |
 | REQ-040 | Görsel: gerçekçi 3D, eğik kamera, turkuaz/koyu mavi deniz, gece ışıkları | §2 (D-01), §16 | P0 | 1-4 | Tarayıcı | ✅ (gündüz, alacakaranlık, gece: ay ışığı, seyir fenerleri ve çakarlı şamandıra fenerleri; yağmur, sis) |

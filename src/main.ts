@@ -3,14 +3,15 @@ import { GAME_VERSION } from './core/version';
 import { KNOT } from './core/math';
 import { loadContent } from './data/content';
 import { CAREER_COUNT, careerLevel, careerList, reconcileShips, type CareerMeta } from './data/career';
-import { loadSave, writeSave, type KeyValueStore } from './data/save/save';
+import { createNewSave, loadSave, writeSave, type KeyValueStore } from './data/save/save';
 import type { LevelConfig, MapConfig, SaveGame, ShipConfig } from './data/types';
 import { BOAT_UNLOCK_ORDER, buildCustom } from './world/levelgen';
 import { DevKeyboard } from './input/devKeyboard';
 import type { Mission } from './rules/mission';
 import { scoreMission } from './rules/scoring';
 import { GameSession } from './game';
-import { deviceSummary, initNative, openMail, requestStoreReview, SUPPORT_EMAIL } from './services/native';
+import { deviceSummary, initNative, isNative, openExternal, openMail, PRIVACY_URL, requestStoreReview, SUPPORT_EMAIL, WRITE_REVIEW_URL } from './services/native';
+import { FakePurchaseService, InstantPurchaseService, type PurchaseService } from './services/purchases';
 import { HangarPreview } from './ui/hangar3d';
 import { afterInterstitial, continueNeedsAd, countCompletedLevel, rewardGranted, shouldShowInterstitial } from './services/adPolicy';
 import { FakeAdService, InstantAdService, type AdService } from './services/ads';
@@ -61,6 +62,9 @@ const audio = new GameAudio(save.settings.volumes);
 const ads: AdService = params.get('test') === '1'
   ? new InstantAdService()
   : new FakeAdService(app, () => ({ ad: t('ad.test'), skip: t('ad.skip'), closeIn: (n) => t('ad.close_in', { n }), rewardIn: (n) => t('ad.reward_in', { n }) }));
+const shop: PurchaseService = params.get('test') === '1'
+  ? new InstantPurchaseService()
+  : new FakePurchaseService(app, () => ({ title: t('shop.fake_title'), body: (price) => t('shop.fake_body', { price }), buy: t('shop.fake_buy'), cancel: t('shop.cancel') }), (() => { try { return window.localStorage; } catch { return null; } })());
 save.ads = { ...save.ads, sessions: save.ads.sessions + 1, firstSessionAt: save.ads.firstSessionAt || Date.now() };
 persist();
 const dev = DEV ? new DevKeyboard() : null;
@@ -510,6 +514,7 @@ function musicIcon(): string {
 
 function homeScreen() {
   endSession();
+  if (!save.prompts.privacySeen) return privacyScreen(homeScreen);
   if (!save.playerName) return nameScreen(homeScreen);
   audio.startMenuMusic();
   // yeniden çizimde (dil değişimi) harita kaydırma yeri korunur
@@ -591,12 +596,12 @@ function feedbackScreen(back: () => void, preset?: 'bug' | 'idea' | 'other') {
  */
 function maybeAskRating() {
   if (save.prompts.rateShown || !save.completedLevels.length) return;
-  save.prompts = { rateShown: true };
+  save.prompts = { ...save.prompts, rateShown: true };
   persist();
   const modal = document.createElement('div');
   modal.className = 'rate-modal';
   modal.innerHTML = `<div class="rate-card">
-      <div class="rate-stars">★★★★★</div>
+      <div class="rate-badge">${logoSVG('logo')}</div>
       <h3>${t('rate.title', { name: esc(save.playerName) })}</h3>
       <p>${t('rate.text')}</p>
       <button class="btn primary" data-rate="yes">${t('rate.yes')}</button>
@@ -607,6 +612,7 @@ function maybeAskRating() {
   const close = () => modal.remove();
   modal.querySelector('[data-rate="yes"]')!.addEventListener('click', async () => {
     close();
+    // Apple penceresi TestFlight'ta hiç, yayında da yılda en çok 3 kez açılır ve sonucu bildirmez
     const shown = await requestStoreReview();
     showToast(shown ? t('rate.thanks') : t('rate.thanks_web'));
   });
@@ -701,7 +707,8 @@ function settingsScreen(back: () => void) {
   const body = `${inGame ? `<div class="set-row"><span>${t('settings.language')}</span>${langToggle()}</div>` : ''}
      <label class="set-name">${t('settings.name')} <input id="set-name" maxlength="16" value="${esc(save.playerName)}" ${inGame ? 'disabled' : ''}>${inGame ? `<small class="muted">${t('settings.name_locked')}</small>` : ''}</label>
      <div class="set-row col"><span>${t('settings.assistant_mode')}</span><div class="seg">${modes}</div><small class="muted">${t('settings.assist_help')}</small></div>
-     ${row('music')}${row('sfx')}${row('ambient')}${row('assistant')}`;
+     ${row('music')}${row('sfx')}${row('ambient')}${row('assistant')}
+     ${inGame ? '' : extraSettings()}`;
   if (inGame) {
     show(`<h2>${t('settings.title')}</h2>${body}<button class="btn primary" data-act="done">${t('settings.done')}</button>`, 'dim');
   } else {
@@ -732,10 +739,101 @@ function settingsScreen(back: () => void) {
       persist();
     }),
   );
+  if (!inGame) bindExtraSettings(() => settingsScreen(back));
   if (inGame) {
     bindLang(() => { commit(); settingsScreen(back); });
     on('done', () => { commit(); back(); });
   }
+}
+
+/** Ayarlar sayfasının alt bölümleri: reklam kaldırma (REQ-036), gizlilik (REQ-037), değerlendirme. */
+function extraSettings(): string {
+  const shopHtml = save.ads.removeAds
+    ? `<p class="set-ok">${t('shop.owned')}</p>`
+    : `<button class="btn primary" data-act="buy">${t('shop.remove', { price: '$0.99' })}</button><small class="muted">${t('shop.remove_desc')}</small>`;
+  return `<section class="set-sec"><h3>${t('shop.section')}</h3>${shopHtml}<button class="btn ghost" data-act="restore">${t('shop.restore')}</button></section>
+    <section class="set-sec"><h3>${t('privacy.section')}</h3>
+      <button class="btn" data-act="policy">${t('privacy.policy')}</button>
+      <button class="btn" data-act="consent">${t('privacy.ads_consent')}</button>
+      <button class="btn danger" data-act="delete">${t('privacy.delete')}</button></section>
+    <section class="set-sec"><h3>${t('settings.more')}</h3>
+      <button class="btn" data-act="rate">${t('settings.rate')}</button></section>`;
+}
+
+function bindExtraSettings(rerender: () => void) {
+  void shop.price().then((p) => {
+    const b = overlay.querySelector<HTMLElement>('[data-act="buy"]');
+    if (p && b) b.textContent = t('shop.remove', { price: p });
+  });
+  on('buy', async () => {
+    const r = await shop.buy();
+    if (r === 'purchased') {
+      save.ads = { ...save.ads, removeAds: true };
+      persist();
+      showToast(t('shop.thanks'));
+      rerender();
+    } else if (r === 'failed') showToast(t('shop.failed'));
+  });
+  on('restore', async () => {
+    const ok = await shop.restore();
+    if (ok) {
+      save.ads = { ...save.ads, removeAds: true };
+      persist();
+      rerender();
+    }
+    showToast(ok ? t('shop.restored') : t('shop.nothing'));
+  });
+  on('policy', () => void openExternal(PRIVACY_URL));
+  on('consent', () => showToast(t('privacy.ads_consent_soon')));
+  on('rate', () => {
+    if (isNative()) void openExternal(WRITE_REVIEW_URL);
+    else showToast(t('rate.thanks_web'));
+  });
+  on('delete', () => confirmDelete(rerender));
+}
+
+/** "Verilerimi sil" (REQ-037): yerel kayıt sıfırlanır; sunucu kaydı Firebase bağlanınca deleteMyData ile silinir. */
+function confirmDelete(cancel: () => void) {
+  const modal = document.createElement('div');
+  modal.className = 'rate-modal';
+  modal.innerHTML = `<div class="rate-card"><h3>${t('privacy.delete')}</h3><p>${t('privacy.delete_confirm')}</p>
+    <button class="btn danger" data-del="yes">${t('privacy.delete_yes')}</button>
+    <button class="btn ghost" data-del="no">${t('shop.cancel')}</button></div>`;
+  overlay.appendChild(modal);
+  modal.querySelector('[data-del="no"]')!.addEventListener('click', () => { modal.remove(); cancel(); });
+  modal.querySelector('[data-del="yes"]')!.addEventListener('click', () => {
+    modal.remove();
+    const fresh = createNewSave(crypto.randomUUID?.() ?? `p-${Date.now()}`);
+    fresh.settings.language = save.settings.language;
+    fresh.prompts.privacySeen = true;
+    save = fresh;
+    persist();
+    showToast(t('privacy.deleted'));
+    homeScreen();
+  });
+}
+
+/** İlk açılış gizlilik bilgisi (REQ-037): bir kez, dil seçimiyle birlikte. */
+function privacyScreen(after: () => void) {
+  endSession();
+  showRaw(
+    `<div class="name-screen privacy-screen">
+       <div class="menu-top">${langToggle()}</div>
+       ${logoSVG('logo logo-big')}
+       <h2>${t('privacy.title')}</h2>
+       <ul class="privacy-list"><li>${t('privacy.p1')}</li><li>${t('privacy.p2')}</li><li>${t('privacy.p3')}</li><li>${t('privacy.p4')}</li></ul>
+       <button class="link-btn" data-act="policy">${t('privacy.policy')}</button>
+       <button class="btn primary big" data-act="ok">${t('privacy.ok')}</button>
+     </div>`,
+    'menu',
+  );
+  bindLang(() => privacyScreen(after));
+  on('policy', () => void openExternal(PRIVACY_URL));
+  on('ok', () => {
+    save.prompts = { ...save.prompts, privacySeen: true };
+    persist();
+    after();
+  });
 }
 
 function playLevel(order: number) {

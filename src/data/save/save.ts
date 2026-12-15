@@ -9,7 +9,7 @@ import { validateSave } from '../validate';
  *   2) MIGRATIONS'a (eski → yeni) bir adım eklenir,
  *   3) tests/save.test.ts'ye eski sürüm örneği (fixture) eklenir.
  */
-export const SAVE_SCHEMA_VERSION = 6;
+export const SAVE_SCHEMA_VERSION = 7;
 
 export const DEFAULT_SETTINGS: PlayerSettings = {
   language: 'tr',
@@ -27,7 +27,7 @@ export function createNewSave(playerId: string): SaveGame {
     playerName: '',
     endless: { bestStreak: 0, bestScore: 0, runs: 0 },
     daily: { date: '', best: 0, stars: 0 },
-    prompts: { rateShown: false },
+    prompts: { rateShown: false, privacySeen: false },
     ads: { removeAds: false, levelsSinceAd: 0, sessions: 0, firstSessionAt: 0 },
     localRevision: 0,
     completedLevels: [],
@@ -71,6 +71,8 @@ const MIGRATIONS: Record<number, (s: AnySave) => AnySave> = {
   4: (s) => ({ ...s, schemaVersion: 5, prompts: { rateShown: false } }),
   /** v5 → v6: reklam durumu (D-31/D-33). Mevcut oyuncu yeni sayılmaz: ilk oturum muafiyeti geçmiş kabul edilir. */
   5: (s) => ({ ...s, schemaVersion: 6, ads: { removeAds: false, levelsSinceAd: 0, sessions: 1, firstSessionAt: 0 } }),
+  /** v6 → v7: ilk açılış gizlilik bilgisi (REQ-037). Mevcut oyuncuya da bir kez gösterilir. */
+  6: (s) => ({ ...s, schemaVersion: 7, prompts: { ...(s.prompts as Record<string, unknown>), privacySeen: false } }),
 };
 
 export class SaveMigrationError extends Error {}

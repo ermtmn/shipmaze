@@ -10,6 +10,7 @@ import {
   type KeyValueStore,
 } from '../src/data/save/save';
 import saveV5 from './fixtures/save_v5.json';
+import saveV6 from './fixtures/save_v6.json';
 
 class MemoryStore implements KeyValueStore {
   data = new Map<string, string>();
@@ -82,7 +83,7 @@ describe('Kayıt göçü (migration)', () => {
     delete v4.prompts;
     const s = migrateSave(v4);
     expect(s.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
-    expect(s.prompts).toEqual({ rateShown: false });
+    expect(s.prompts).toEqual({ rateShown: false, privacySeen: false });
     expect(s.completedLevels).toEqual(['proto_001']);
   });
 
@@ -90,7 +91,7 @@ describe('Kayıt göçü (migration)', () => {
     const v5: Record<string, unknown> = { ...createNewSave('v5'), schemaVersion: 5, completedLevels: ['proto_001', 'proto_002'] };
     delete v5.ads;
     const s = migrateSave(v5);
-    expect(s.schemaVersion).toBe(6);
+    expect(s.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
     expect(s.ads).toEqual({ removeAds: false, levelsSinceAd: 0, sessions: 1, firstSessionAt: 0 });
     expect(s.completedLevels).toEqual(['proto_001', 'proto_002']);
   });
@@ -100,12 +101,24 @@ describe('Kayıt göçü (migration)', () => {
     const kv: KeyValueStore = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => void mem.set(k, v) };
     const { save, recovered } = loadSave(kv, () => 'yeni');
     expect(recovered).toBe(false);
-    expect(save.schemaVersion).toBe(6);
+    expect(save.schemaVersion).toBe(7);
     expect(save.playerName).toBe('Erman');
     expect(save.stars.proto_001).toBe(3);
     expect(save.ads.removeAds).toBe(false);
     writeSave(kv, save);
-    expect(JSON.parse(mem.get(SAVE_KEY)!).schemaVersion).toBe(6);
+    expect(JSON.parse(mem.get(SAVE_KEY)!).schemaVersion).toBe(7);
+  });
+
+  it('gerçek v6 kayıt dosyası v7\'ye yükselir: satın alma korunur, gizlilik bilgisi bir kez gösterilir', () => {
+    const mem = new Map<string, string>([[SAVE_KEY, JSON.stringify(saveV6)]]);
+    const kv: KeyValueStore = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => void mem.set(k, v) };
+    const { save, recovered } = loadSave(kv, () => 'yeni');
+    expect(recovered).toBe(false);
+    expect(save.schemaVersion).toBe(7);
+    expect(save.ads.removeAds).toBe(true);
+    expect(save.prompts).toEqual({ rateShown: true, privacySeen: false });
+    writeSave(kv, save);
+    expect(JSON.parse(mem.get(SAVE_KEY)!).schemaVersion).toBe(7);
   });
 
   it('gelecek sürüm kaydını reddeder (veri kaybı yerine hata)', () => {

@@ -80,6 +80,25 @@ export function mailtoUrl(subject: string, body: string): string {
   return `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
+/** App Store'daki uygulama numarası (Apple ID, gizli değil). */
+export const APP_STORE_ID = '6847072629';
+export const WRITE_REVIEW_URL = `https://apps.apple.com/app/id${APP_STORE_ID}?action=write-review`;
+export const PRIVACY_URL = 'https://azaleasan.com/shipmaze/privacy';
+
+/** Dış bağlantıyı açar: telefonda Safari/App Store, tarayıcıda yeni sekme. */
+export async function openExternal(url: string): Promise<void> {
+  if (isNative()) {
+    try {
+      const { AppLauncher } = await import('@capacitor/app-launcher');
+      await AppLauncher.openUrl({ url });
+      return;
+    } catch {
+      /* web yoluna düş */
+    }
+  }
+  window.open(url, '_blank', 'noopener');
+}
+
 export async function openMail(subject: string, body: string): Promise<void> {
   const url = mailtoUrl(subject, body);
   if (isNative()) {

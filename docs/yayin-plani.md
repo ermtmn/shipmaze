@@ -14,10 +14,10 @@ Kararların ayrıntısı `varsayimlar-ve-riskler.md` D-30…D-35.
 
 ## A. Kod — hesap gerektirmeyen kısım (Claude, hemen)
 Hepsi web'de sahte (fake) servislerle çalışır ve testlenir; gerçek SDK'lar B/C'de takılır.
-1. **Reklam kuralları** (REQ-034): geçiş reklamı yalnız bölüm sonu ekranında, 3–5 tamamlanan bölümde bir; seyirde asla; ilk 5 bölümde ve ilk oturumda yok; reklam kaldırılmışsa hiç. Saf fonksiyon + test.
-2. **Devam et** (REQ-035, D-31): kaza/batma ekranında "Reklam izle ve devam et"; ödül yalnız "tamamlandı" geri çağrısından sonra, bölüm başına bir kez (tekil ödül testi).
-3. **Reklam kaldırma + geri yükleme** (REQ-036): Ayarlar ve mağaza ekranı; satın alma durumu kayıtta.
-4. **İlk açılış gizlilik ekranı + Ayarlar → Gizlilik** (REQ-037): reklam izni (UMP/ATT sırası), "Verilerimi sil", gizlilik politikası bağlantısı.
+1. ✅ **Reklam kuralları** (REQ-034): geçiş reklamı yalnız bölüm sonu ekranında, 3–5 tamamlanan bölümde bir; seyirde asla; ilk 5 bölümde ve ilk oturumda yok; reklam kaldırılmışsa hiç. Saf fonksiyon + test.
+2. ✅ **Devam et** (REQ-035, D-31): kaza/batma ekranında "Reklam izle ve devam et"; ödül yalnız "tamamlandı" geri çağrısından sonra, bölüm başına bir kez (tekil ödül testi).
+3. ✅ (D-60, sahte servisle) **Reklam kaldırma + geri yükleme** (REQ-036): Ayarlar ve mağaza ekranı; satın alma durumu kayıtta.
+4. ✅ (D-60; UMP/ATT C'de) **İlk açılış gizlilik ekranı + Ayarlar → Gizlilik** (REQ-037): reklam izni (UMP/ATT sırası), "Verilerimi sil", gizlilik politikası bağlantısı.
 5. **Aktarma kodu ekranı** (REQ-032, D-32).
 6. **Liderlik ekranı** (REQ-033): bölüm + gemi sınıfı + sürüm; günlük görev tablosu.
 7. **Senkron kuyruğu** (REQ-031): işlem kimliği, zaman damgası, sürüm, idempotent gönderim, çakışma politikası; offline/online çakışma testleri.
@@ -60,7 +60,7 @@ Hepsi web'de sahte (fake) servislerle çalışır ve testlenir; gerçek SDK'lar 
 2. **Şimdi (günler sürebilir):** App Store Connect → *İş* (Business) → **Ücretli Uygulamalar Sözleşmesi**, vergi formu ve banka bilgisi. Satın alma ve reklam geliri için şart.
 3. Firebase: yeni proje `shipmaze`, Blaze planı (bütçe uyarısı ile), iOS uygulaması ekle (`com.azaleasan.shipmaze`).
 4. AdMob hesabı → iOS uygulaması ekle → *Uygulama kimliği* ve 2 reklam birimi (geçiş, ödüllü). Bu kimlikler gizli değildir, sohbete yazılabilir.
-5. Satın alma ürünü: App Store Connect → uygulama → Uygulama İçi Satın Alımlar → Tüketilmeyen, `com.azaleasan.shipmaze.removeads`, 0,99 $.
+5. Satın alma ürünü (Apple ID 6847072629): App Store Connect → uygulama → Uygulama İçi Satın Alımlar → Tüketilmeyen, `com.azaleasan.shipmaze.removeads`, 0,99 $.
 
 ## Sıra
 A (Claude) ∥ F1–F2 (ürün sahibi) → TestFlight + cihaz testleri → F3–F4 → B + C → D'deki iPad/performans → E → inceleme.

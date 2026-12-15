@@ -1,7 +1,7 @@
 {
   "$id": "save.schema.json",
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "SaveGame (schemaVersion 6)",
+  "title": "SaveGame (schemaVersion 7)",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -54,7 +54,7 @@
   },
   "properties": {
     "schemaVersion": {
-      "const": 6
+      "const": 7
     },
     "playerId": {
       "type": "string",
@@ -299,10 +299,14 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "rateShown"
+        "rateShown",
+        "privacySeen"
       ],
       "properties": {
         "rateShown": {
+          "type": "boolean"
+        },
+        "privacySeen": {
           "type": "boolean"
         }
       }

@@ -475,3 +475,13 @@ div.mbox { cursor: default; }
 .hud .bottom > .horn span { font: 800 9px/1 system-ui, sans-serif; letter-spacing: .06em; color: #e8d49a; text-transform: uppercase; }
 .hud .bottom > .horn.on { border-color: var(--gold); box-shadow: 0 0 0 3px rgb(216 180 90 / .55), 0 0 18px rgb(255 209 102 / .5); transform: scale(.96); }
 @media (max-width: 350px) { .hud .bottom > .horn { width: 56px; height: 56px; } .hud .bottom > .horn svg { width: 28px; height: 28px; } }
+
+/* D-60: ayarlar bölümleri (reklam kaldırma, gizlilik), ilk açılış gizlilik ekranı */
+.set-sec { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid rgb(255 255 255 / .12); }
+.set-sec h3 { margin: 0; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; opacity: .7; }
+.set-sec .btn { width: 100%; }
+.set-ok { margin: 0; color: #8fe3a8; font-weight: 700; }
+.btn.danger { background: rgb(190 50 50 / .22); border-color: rgb(255 110 110 / .55); color: #ffd6d6; }
+.privacy-list { text-align: left; margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 15px; line-height: 1.4; max-width: 420px; }
+.rate-badge { display: flex; justify-content: center; }
+.rate-badge .logo { width: 210px; height: auto; }
