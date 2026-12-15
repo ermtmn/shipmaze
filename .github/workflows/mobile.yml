@@ -90,7 +90,7 @@ jobs:
           xcodebuild -version
       - run: npm ci
       - run: npm run build
-      - run: npx cap sync ios
+      - run: npx cap sync ios && node scripts/fix-spm.mjs
       - name: Sürüm
         id: ver
         run: echo "name=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"

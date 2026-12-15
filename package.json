@@ -13,7 +13,8 @@
     "validate": "vitest run tests/content.test.ts tests/mission.test.ts",
     "check": "npm run lint && npm run typecheck && npm test && npm run build",
     "postinstall": "node tools/patch-plugins.mjs",
-    "build:functions": "vite build --config vite.functions.config.ts"
+    "build:functions": "vite build --config vite.functions.config.ts",
+    "cap:ios": "cap sync ios && node scripts/fix-spm.mjs"
   },
   "repository": {
     "type": "git",
