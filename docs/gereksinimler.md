@@ -37,7 +37,7 @@ Durum: ✅ tamamlandı (test geçti) · 🟡 kısmen · ⬜ başlamadı.
 | REQ-029 | Offline kariyer ve sonsuz mod | §2, §14 | P0 | 2, 5 | T08 | 🟡 (yerel kayıt: tamamlanan, yıldız, en iyi puan, gemiler ✅) |
 | REQ-030 | Yerel kayıt: şema sürümü, migration, bozuk kayıt yedeği | §14, §18 | P0 | 0 | save.test.ts | ✅ |
 | REQ-031 | Senkron: işlem kimliği, zaman damgası, sürüm, idempotent ödül, çakışma politikası | §14 | P0 | 6 | T09 | 🟡 (SyncEvent şeması) |
-| REQ-032 | Bulut kayıt ve cihaz değişimi | §2 | P0 | 6 | T12 | ⬜ |
+| REQ-032 | Bulut kayıt ve cihaz değişimi | §2 | P0 | 6 | T12 | 🟡 Aktarma kodu ekranı + sunucu (D-66); cihazda test bekliyor |
 | REQ-033 | Liderlik tablosu: görev + gemi sınıfı + sürüm + doğrulanmış skor | §12, §14 | P0 | 6 | Birim | ⬜ |
 | REQ-034 | AdMob geçiş reklamı 3-5 bölümde bir, seyir sırasında asla | §2, §15 | P0 | 6 | T10 | 🟡 (kurallar + sahte servis, ads.test.ts T10; gerçek AdMob Faz 6-C) |
 | REQ-035 | Ödüllü reklam: isteğe bağlı, doğrulanmış callback sonrası tek ödül | §15 | P0 | 6 | T09 | 🟡 (devam et akışı, tekil ödül, ads.test.ts T09; gerçek AdMob Faz 6-C) |

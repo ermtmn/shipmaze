@@ -16,6 +16,8 @@ import { CAREER_COUNT, careerLevel } from '../../src/data/career';
 import { dailyMission, dailyVersionKey } from '../../src/data/daily';
 import { GAME_VERSION } from '../../src/core/version';
 import { checkName } from '../../src/core/nameFilter';
+import { migrateSave, SaveMigrationError } from '../../src/data/save/save';
+import { randomInt } from 'node:crypto';
 import { checkReplayShape, judgeReplay, runReplay, type ReplayLog } from '../../src/replay/replay';
 
 declare const __FUNCTIONS_BUILD__: string;
@@ -118,4 +120,59 @@ export const deleteMyData = onCall({ enforceAppCheck: true }, async (req) => {
   codes.docs.forEach((d) => batch.delete(d.ref));
   await batch.commit();
   return { ok: true, deleted: entries.size };
+});
+
+// ---------- Aktarma kodu (D-32, D-66) ----------
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // karışan 0/O, 1/I yok
+const CODE_TTL_MS = DAY_MS;
+const MAX_SAVE_BYTES = 200_000;
+
+function newCode(): string {
+  let c = '';
+  for (let i = 0; i < 8; i++) c += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)];
+  return c;
+}
+
+export const createTransferCode = onCall({ enforceAppCheck: true }, async (req) => {
+  const uid = requireUid(req.auth);
+  const raw = (req.data ?? {}) as { save?: unknown };
+  const text = JSON.stringify(raw.save ?? null);
+  if (text.length > MAX_SAVE_BYTES) throw new HttpsError('invalid-argument', 'too_big');
+  try {
+    migrateSave(raw.save);
+  } catch (e) {
+    throw new HttpsError('invalid-argument', e instanceof SaveMigrationError ? 'bad_save' : 'save');
+  }
+  await rateLimit(uid, 'transfer');
+  const old = await db.collection('transferCodes').where('uid', '==', uid).get();
+  const batch = db.batch();
+  old.docs.forEach((d) => batch.delete(d.ref));
+  let code = newCode();
+  for (let i = 0; i < 5 && (await db.doc(`transferCodes/${code}`).get()).exists; i++) code = newCode();
+  const expiresAt = Date.now() + CODE_TTL_MS;
+  batch.set(db.doc(`transferCodes/${code}`), { uid, save: text, createdAt: FieldValue.serverTimestamp(), expiresAt });
+  await batch.commit();
+  return { code, expiresAt };
+});
+
+export const redeemTransferCode = onCall({ enforceAppCheck: true }, async (req) => {
+  const uid = requireUid(req.auth);
+  const code = String((req.data as { code?: unknown } | null)?.code ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (code.length !== 8) throw new HttpsError('invalid-argument', 'code');
+  await rateLimit(uid, 'redeem');
+  const ref = db.doc(`transferCodes/${code}`);
+  const text = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw new HttpsError('not-found', 'no_code');
+    if ((snap.get('expiresAt') as number) < Date.now()) {
+      tx.delete(ref);
+      throw new HttpsError('deadline-exceeded', 'expired');
+    }
+    tx.delete(ref); // tek kullanımlık
+    return snap.get('save') as string;
+  });
+  // satın alma Apple'dan geri yüklenir; kodla taşınmaz
+  const save = migrateSave(JSON.parse(text));
+  save.ads = { ...save.ads, removeAds: false };
+  return { save };
 });

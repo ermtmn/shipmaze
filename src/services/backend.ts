@@ -144,3 +144,34 @@ export async function deleteMyDataRemote(): Promise<boolean> {
     return false;
   }
 }
+
+// ---------- Aktarma kodu (D-66) ----------
+
+export type TransferCreate = { ok: true; code: string; expiresAt: number } | { ok: false; reason: string };
+export type TransferRedeem = { ok: true; save: unknown } | { ok: false; reason: string };
+
+const errCode = (e: unknown) => String((e as { code?: string; message?: string }).message ?? (e as { code?: string }).code ?? 'error');
+
+/** Bu cihazın ilerlemesini sunucuya koyar, 24 saat geçerli tek kullanımlık kod döner. */
+export async function createTransfer(save: unknown): Promise<TransferCreate> {
+  if (!(await signIn())) return { ok: false, reason: 'offline' };
+  try {
+    const { FirebaseFunctions } = await import('@capacitor-firebase/functions');
+    const r = await FirebaseFunctions.callByName<unknown, { code: string; expiresAt: number }>({ name: 'createTransferCode', region: 'europe-west1', data: { save } });
+    return { ok: true, ...r.data };
+  } catch (e) {
+    return { ok: false, reason: errCode(e) };
+  }
+}
+
+/** Kodla ilerlemeyi al (kod kullanılınca silinir). */
+export async function redeemTransfer(code: string): Promise<TransferRedeem> {
+  if (!(await signIn())) return { ok: false, reason: 'offline' };
+  try {
+    const { FirebaseFunctions } = await import('@capacitor-firebase/functions');
+    const r = await FirebaseFunctions.callByName<unknown, { save: unknown }>({ name: 'redeemTransferCode', region: 'europe-west1', data: { code } });
+    return { ok: true, save: r.data.save };
+  } catch (e) {
+    return { ok: false, reason: errCode(e) };
+  }
+}

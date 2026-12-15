@@ -171,3 +171,12 @@ describe('Kayıt okuma/yazma', () => {
     expect(store.getItem(SAVE_KEY)).toBeNull();
   });
 });
+
+describe('Aktarma kodu kaydı (D-66)', () => {
+  it('kayıt JSON olarak gidip gelince aynen yüklenir', () => {
+    const s = { ...createNewSave('eski'), playerName: 'Erman', completedLevels: ['proto_001'], stars: { proto_001: 3 as const } };
+    const back = migrateSave(JSON.parse(JSON.stringify(s)));
+    expect(back.playerName).toBe('Erman');
+    expect(back.stars.proto_001).toBe(3);
+  });
+});

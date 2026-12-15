@@ -1,6 +1,6 @@
 {
   "name": "shipmaze",
-  "version": "0.23.0",
+  "version": "0.24.0",
   "description": "Captain's Challenge: ShipMaze \u2014 2D deniz seyir, labirent ve manevra oyunu (taray\u0131c\u0131 prototipi)",
   "scripts": {
     "dev": "vite --host",

@@ -3,7 +3,7 @@ import { GAME_VERSION } from './core/version';
 import { KNOT } from './core/math';
 import { loadContent } from './data/content';
 import { CAREER_COUNT, careerLevel, careerList, reconcileShips, type CareerMeta } from './data/career';
-import { createNewSave, loadSave, writeSave, type KeyValueStore } from './data/save/save';
+import { createNewSave, loadSave, migrateSave, writeSave, type KeyValueStore } from './data/save/save';
 import type { LevelConfig, MapConfig, SaveGame, ShipConfig } from './data/types';
 import { BOAT_UNLOCK_ORDER, buildCustom } from './world/levelgen';
 import { DevKeyboard } from './input/devKeyboard';
@@ -16,7 +16,7 @@ import { HangarPreview } from './ui/hangar3d';
 import { afterInterstitial, continueNeedsAd, countCompletedLevel, rewardGranted, shouldShowInterstitial } from './services/adPolicy';
 import { FakeAdService, InstantAdService, type AdService } from './services/ads';
 import { AdMobService } from './services/admob';
-import { deleteRemoteData, getBoard, reportName, submitRun, syncProfile, type BoardEntry } from './services/backend';
+import { createTransfer, redeemTransfer, deleteRemoteData, getBoard, reportName, submitRun, syncProfile, type BoardEntry } from './services/backend';
 import { dailyMission as buildDaily, hash32 } from './data/daily';
 import { ReplayRecorder, type LevelRef } from './replay/replay';
 import { checkName } from './core/nameFilter';
@@ -773,6 +773,10 @@ function extraSettings(): string {
     ? `<p class="set-ok">${t('shop.owned')}</p>`
     : `<button class="btn primary" data-act="buy">${t('shop.remove', { price: '$0.99' })}</button><small class="muted">${t('shop.remove_desc')}</small>`;
   return `<section class="set-sec"><h3>${t('shop.section')}</h3>${shopHtml}<button class="btn ghost" data-act="restore">${t('shop.restore')}</button></section>
+    <section class="set-sec"><h3>${t('transfer.section')}</h3>
+      <button class="btn" data-act="tx-make">📤 ${t('transfer.make')}</button>
+      <button class="btn" data-act="tx-use">📥 ${t('transfer.use')}</button>
+      <small class="muted">${t('transfer.help')}</small></section>
     <section class="set-sec"><h3>${t('privacy.section')}</h3>
       <button class="btn" data-act="policy">${t('privacy.policy')}</button>
       <button class="btn" data-act="terms">${t('privacy.terms')}</button>
@@ -816,6 +820,71 @@ function bindExtraSettings(rerender: () => void) {
     else showToast(t('rate.thanks_web'));
   });
   on('delete', () => confirmDelete(rerender));
+  on('tx-make', () => makeTransferCode());
+  on('tx-use', () => useTransferCode(rerender));
+}
+
+function modalCard(html: string): HTMLElement {
+  const modal = document.createElement('div');
+  modal.className = 'rate-modal';
+  modal.innerHTML = `<div class="rate-card">${html}</div>`;
+  overlay.appendChild(modal);
+  return modal;
+}
+
+const transferError = (reason: string) =>
+  reason === 'offline' ? t('board.offline') : /no_code|not.found/i.test(reason) ? t('transfer.no_code') : /expired|deadline/i.test(reason) ? t('transfer.expired') : /too_fast|exhausted/i.test(reason) ? t('transfer.too_fast') : !isNative() ? t('board.phone_only') : t('transfer.failed');
+
+/** Aktarma kodu oluştur (D-66): bu cihazın ilerlemesi 24 saatliğine sunucuda bekler. */
+function makeTransferCode() {
+  if (!isNative()) return showToast(t('board.phone_only'));
+  const modal = modalCard(`<h3>📤 ${t('transfer.make')}</h3><p class="muted">${t('board.loading')}</p>`);
+  void createTransfer(save).then((r) => {
+    const card = modal.querySelector('.rate-card')!;
+    if (!r.ok) {
+      card.innerHTML = `<h3>📤 ${t('transfer.make')}</h3><p>${transferError(r.reason)}</p><button class="btn" data-x="ok">${t('settings.done')}</button>`;
+    } else {
+      const pretty = `${r.code.slice(0, 4)}-${r.code.slice(4)}`;
+      const until = new Date(r.expiresAt).toLocaleString(getLanguage() === 'tr' ? 'tr-TR' : 'en-US', { dateStyle: 'short', timeStyle: 'short' });
+      card.innerHTML = `<h3>📤 ${t('transfer.make')}</h3><p class="tx-code">${pretty}</p><p class="muted small">${t('transfer.made', { until })}</p><button class="btn primary" data-x="ok">${t('settings.done')}</button>`;
+    }
+    card.querySelector('[data-x="ok"]')!.addEventListener('click', () => modal.remove());
+  });
+}
+
+/** Aktarma kodu gir: onaydan sonra bu cihazdaki ilerlemenin yerine gelen ilerleme yazılır. */
+function useTransferCode(rerender: () => void) {
+  if (!isNative()) return showToast(t('board.phone_only'));
+  const modal = modalCard(`<h3>📥 ${t('transfer.use')}</h3><p class="muted small">${t('transfer.warn')}</p>
+    <input id="tx-in" maxlength="9" autocapitalize="characters" autocomplete="off" placeholder="XXXX-XXXX">
+    <button class="btn primary" data-x="go" disabled>${t('transfer.go')}</button><button class="btn ghost" data-x="no">${t('shop.cancel')}</button>`);
+  const inp = modal.querySelector<HTMLInputElement>('#tx-in')!;
+  const go = modal.querySelector<HTMLButtonElement>('[data-x="go"]')!;
+  const clean = () => inp.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  inp.addEventListener('input', () => (go.disabled = clean().length !== 8));
+  modal.querySelector('[data-x="no"]')!.addEventListener('click', () => modal.remove());
+  go.addEventListener('click', () => {
+    go.disabled = true;
+    void redeemTransfer(clean()).then((r) => {
+      if (!r.ok) {
+        go.disabled = false;
+        return showToast(transferError(r.reason));
+      }
+      try {
+        const got = migrateSave(r.save);
+        got.prompts = { ...got.prompts, privacySeen: true };
+        got.ads = { ...got.ads, removeAds: save.ads.removeAds };
+        save = got;
+        persist();
+        pushProfile();
+        modal.remove();
+        showToast(t('transfer.done', { name: save.playerName }));
+        rerender();
+      } catch {
+        showToast(t('transfer.failed'));
+      }
+    });
+  });
 }
 
 /** "Verilerimi sil" (REQ-037): yerel kayıt sıfırlanır; sunucu kaydı Firebase bağlanınca deleteMyData ile silinir. */
