@@ -3,6 +3,8 @@ import { defineConfig } from 'vite';
 /** Cloud Functions paketi: oyun kodu (src/) içeri gömülür; Firebase kütüphaneleri dışarıda kalır. */
 export default defineConfig({
   publicDir: false,
+  // her dağıtımda yeni sürüm: firebase-tools "değişiklik yok" deyip çağırma iznini (invoker) atlamasın
+  define: { __FUNCTIONS_BUILD__: JSON.stringify(new Date().toISOString()) },
   build: {
     ssr: 'functions/src/index.ts',
     outDir: 'functions/lib',

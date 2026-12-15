@@ -18,6 +18,8 @@ import { GAME_VERSION } from '../../src/core/version';
 import { checkName } from '../../src/core/nameFilter';
 import { checkReplayShape, judgeReplay, runReplay, type ReplayLog } from '../../src/replay/replay';
 
+declare const __FUNCTIONS_BUILD__: string;
+console.log(`shipmaze functions build ${__FUNCTIONS_BUILD__}`);
 setGlobalOptions({ region: 'europe-west1', maxInstances: 10 });
 initializeApp();
 const db = getFirestore();
