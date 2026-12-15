@@ -83,7 +83,8 @@ export function mailtoUrl(subject: string, body: string): string {
 /** App Store'daki uygulama numarası (Apple ID, gizli değil). */
 export const APP_STORE_ID = '6847072629';
 export const WRITE_REVIEW_URL = `https://apps.apple.com/app/id${APP_STORE_ID}?action=write-review`;
-export const PRIVACY_URL = 'https://azaleasan.com/shipmaze/privacy';
+export const PRIVACY_URL = 'https://azaleasan.com/shipmaze/privacy/';
+export const TERMS_URL = 'https://azaleasan.com/shipmaze/terms/';
 
 /** Dış bağlantıyı açar: telefonda Safari/App Store, tarayıcıda yeni sekme. */
 export async function openExternal(url: string): Promise<void> {

@@ -485,3 +485,17 @@ div.mbox { cursor: default; }
 .privacy-list { text-align: left; margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 15px; line-height: 1.4; max-width: 420px; }
 .rate-badge { display: flex; justify-content: center; }
 .rate-badge .logo { width: 210px; height: auto; }
+
+/* D-64: sıralama */
+.board-slot { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+.board-slot p { margin: 0; text-align: center; }
+.board-list { max-height: 56vh; overflow: auto; }
+ol.board { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+ol.board li { display: grid; grid-template-columns: 2.2em 1fr auto auto 2em; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 10px; background: rgb(255 255 255 / .06); font-size: 15px; }
+ol.board li.me { background: rgb(255 209 102 / .22); outline: 1px solid rgb(255 209 102 / .6); }
+.b-rank { font-weight: 800; opacity: .8; text-align: right; }
+.b-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.b-score { font-weight: 800; color: #ffd166; }
+.b-time { opacity: .7; font-size: 13px; }
+.b-more { appearance: none; border: 0; background: none; color: inherit; font-size: 20px; cursor: pointer; }
+.name-err { min-height: 1.2em; margin: 0; color: #ffb3b3; }

@@ -125,6 +125,22 @@ jobs:
             archive | tail -n 30
           # Arşiv imzasız; App Store dağıtım imzası dışa aktarmada bulutta atılır (geliştirme profili/cihaz gerekmez).
           test "${PIPESTATUS[0]}" -eq 0
+          # Gömülü ikili çerçeveler (GoogleMobileAds, UMP) üreticinin imzasıyla gelir; dışa aktarmanın kendi dağıtım
+          # imzasını tutarlı atabilmesi için önce yerel (ad-hoc) imzayla değiştirilir (D-63).
+          FW="$RUNNER_TEMP/ShipMaze.xcarchive/Products/Applications/App.app/Frameworks"
+          if [ -d "$FW" ]; then
+            for f in "$FW"/*.framework "$FW"/*.dylib; do
+              [ -e "$f" ] || continue
+              codesign --remove-signature "$f" 2>/dev/null || true
+              codesign --force --sign - --timestamp=none --preserve-metadata=identifier "$f"
+              echo "yeniden imzalandı: $(basename "$f")"
+            done
+          fi
+          # Uygulamanın kendisi de yerel imzayla, yetkileriyle (App Attest, D-63) imzalanır; dışa aktarma bu yetkileri
+          # dağıtım profiline taşır.
+          codesign --force --sign - --timestamp=none --entitlements ios/App/App/App.entitlements \
+            "$RUNNER_TEMP/ShipMaze.xcarchive/Products/Applications/App.app"
+          codesign -d --entitlements - "$RUNNER_TEMP/ShipMaze.xcarchive/Products/Applications/App.app" 2>/dev/null | tail -n 8
           cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

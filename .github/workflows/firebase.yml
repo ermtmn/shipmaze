@@ -1,0 +1,37 @@
+name: Firebase deploy
+
+# Sunucu (Cloud Functions + Firestore kuralları/indeksleri) dağıtımı — elle tetiklenir (D-65).
+# Gizli: FIREBASE_SERVICE_ACCOUNT (Google Cloud hizmet hesabı JSON anahtarı) yalnız GitHub Secrets'ta.
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 'Ne dağıtılsın'
+        type: choice
+        default: 'functions,firestore'
+        options: ['functions,firestore', 'firestore', 'functions']
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run tests/replay.test.ts
+      - run: npm run build:functions
+      - run: npm ci --omit=dev
+        working-directory: functions
+      - name: Hizmet hesabı
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          test -n "$SA" || { echo "FIREBASE_SERVICE_ACCOUNT secret'ı eksik"; exit 1; }
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/sa.json" >> "$GITHUB_ENV"
+      - name: Dağıt
+        run: npx --yes firebase-tools@15 deploy --only "${{ inputs.only }}" --project shipmaze-61889 --non-interactive --force

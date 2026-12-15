@@ -10,13 +10,16 @@ import { DevKeyboard } from './input/devKeyboard';
 import type { Mission } from './rules/mission';
 import { scoreMission } from './rules/scoring';
 import { GameSession } from './game';
-import { deviceSummary, initNative, isNative, openExternal, openMail, PRIVACY_URL, requestStoreReview, SUPPORT_EMAIL, WRITE_REVIEW_URL } from './services/native';
+import { deviceSummary, initNative, isNative, openExternal, openMail, PRIVACY_URL, TERMS_URL, requestStoreReview, SUPPORT_EMAIL, WRITE_REVIEW_URL } from './services/native';
 import { FakePurchaseService, InstantPurchaseService, type PurchaseService } from './services/purchases';
 import { HangarPreview } from './ui/hangar3d';
 import { afterInterstitial, continueNeedsAd, countCompletedLevel, rewardGranted, shouldShowInterstitial } from './services/adPolicy';
 import { FakeAdService, InstantAdService, type AdService } from './services/ads';
 import { AdMobService } from './services/admob';
-import { deleteRemoteData, syncProfile } from './services/backend';
+import { deleteRemoteData, getBoard, reportName, submitRun, syncProfile, type BoardEntry } from './services/backend';
+import { dailyMission as buildDaily, hash32 } from './data/daily';
+import { ReplayRecorder, type LevelRef } from './replay/replay';
+import { checkName } from './core/nameFilter';
 import { getLanguage, loc, setLanguage, t, type Lang } from './ui/i18n';
 import { careerChartTile, TILE_H, type ChartTextures, type ChartTex } from './ui/careerChart';
 import { chartSprites, type ChartSprites } from './ui/natureSprites';
@@ -183,15 +186,22 @@ function nameScreen(after: () => void, draft?: string) {
        <h2>${t('menu.name_title')}</h2>
        <p class="muted">${t('menu.name_sub')}</p>
        <input id="cap-name" maxlength="16" autocomplete="nickname" placeholder="${esc(t('menu.name_placeholder'))}" value="${esc(draft ?? save.playerName)}">
+       <p class="name-err small" aria-live="polite"></p>
        <button class="btn primary big" data-act="start" disabled>${t('menu.start')}</button>
      </div>`,
     'menu',
   );
   const inp = overlay.querySelector<HTMLInputElement>('#cap-name')!;
   const btn = overlay.querySelector<HTMLButtonElement>('[data-act="start"]')!;
-  const valid = () => inp.value.trim().length >= 2;
-  btn.disabled = !valid();
-  inp.addEventListener('input', () => (btn.disabled = !valid()));
+  const err = overlay.querySelector<HTMLElement>('.name-err')!;
+  const valid = () => checkName(inp.value) === null;
+  const refresh = () => {
+    const p = checkName(inp.value);
+    btn.disabled = p !== null;
+    err.textContent = p && p !== 'short' ? t(`name.${p}`) : '';
+  };
+  refresh();
+  inp.addEventListener('input', refresh);
   inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && valid()) btn.click(); });
   bindLang(() => nameScreen(after, inp.value));
   on('start', () => {
@@ -721,7 +731,11 @@ function settingsScreen(back: () => void) {
   const commit = () => {
     if (inGame) return persist();
     const nm = overlay.querySelector<HTMLInputElement>('#set-name')!.value.trim();
-    if (nm.length >= 2 && nm.slice(0, 16) !== save.playerName) {
+    const prob = checkName(nm);
+    if (prob && nm !== save.playerName) {
+      showToast(t(`name.${prob}`));
+      overlay.querySelector<HTMLInputElement>('#set-name')!.value = save.playerName;
+    } else if (nm.slice(0, 16) !== save.playerName) {
       save.playerName = nm.slice(0, 16);
       pushProfile();
     }
@@ -761,6 +775,7 @@ function extraSettings(): string {
   return `<section class="set-sec"><h3>${t('shop.section')}</h3>${shopHtml}<button class="btn ghost" data-act="restore">${t('shop.restore')}</button></section>
     <section class="set-sec"><h3>${t('privacy.section')}</h3>
       <button class="btn" data-act="policy">${t('privacy.policy')}</button>
+      <button class="btn" data-act="terms">${t('privacy.terms')}</button>
       <button class="btn" data-act="consent">${t('privacy.ads_consent')}</button>
       <button class="btn danger" data-act="delete">${t('privacy.delete')}</button></section>
     <section class="set-sec"><h3>${t('settings.more')}</h3>
@@ -791,6 +806,7 @@ function bindExtraSettings(rerender: () => void) {
     showToast(ok ? t('shop.restored') : t('shop.nothing'));
   });
   on('policy', () => void openExternal(PRIVACY_URL));
+  on('terms', () => void openExternal(TERMS_URL));
   on('consent', () => {
     if (!admob) return showToast(t('privacy.ads_consent_soon'));
     void admob.showPrivacyOptions().then((shown) => { if (!shown) showToast(t('privacy.ads_consent_none')); });
@@ -833,13 +849,15 @@ function privacyScreen(after: () => void) {
        ${logoSVG('logo logo-big')}
        <h2>${t('privacy.title')}</h2>
        <ul class="privacy-list"><li>${t('privacy.p1')}</li><li>${t('privacy.p2')}</li><li>${t('privacy.p3')}</li><li>${t('privacy.p4')}</li></ul>
-       <button class="link-btn" data-act="policy">${t('privacy.policy')}</button>
+       <p class="muted small">${t('privacy.accept')}</p>
+       <div><button class="link-btn" data-act="policy">${t('privacy.policy')}</button> · <button class="link-btn" data-act="terms">${t('privacy.terms')}</button></div>
        <button class="btn primary big" data-act="ok">${t('privacy.ok')}</button>
      </div>`,
     'menu',
   );
   bindLang(() => privacyScreen(after));
   on('policy', () => void openExternal(PRIVACY_URL));
+  on('terms', () => void openExternal(TERMS_URL));
   on('ok', () => {
     save.prompts = { ...save.prompts, privacySeen: true };
     persist();
@@ -847,6 +865,92 @@ function privacyScreen(after: () => void) {
     void admob?.start();
     after();
   });
+}
+
+// ---------- Sıralama (D-64) ----------
+
+/** Bu seyir için gönderim durumu (aynı sonuç ekranı yeniden çizilirse tekrar gönderilmez). */
+let submitted: { rec: ReplayRecorder; text: string } | null = null;
+
+function boardSlot(ok: boolean): string {
+  if (!recorder || !recorderRef) return '';
+  const done = submitted?.rec === recorder ? submitted.text : ok ? t('board.sending') : '';
+  return `<div class="board-slot"><p class="muted small" id="board-msg">${esc(done)}</p><button class="btn" data-act="board">🏆 ${t('board.title')}</button></div>`;
+}
+
+function bindBoard(ok: boolean, total: number, rerender: () => void) {
+  const rec = recorder, ref = recorderRef;
+  if (!rec || !ref) return;
+  on('board', () => leaderboardScreen(boardOf(ref), rerender));
+  if (!ok || submitted?.rec === rec) return;
+  const setMsg = (text: string) => {
+    submitted = { rec, text };
+    const el = overlay.querySelector('#board-msg');
+    if (el) el.textContent = text;
+  };
+  if (!isNative()) return setMsg(t('board.phone_only'));
+  if (rec.overflow) return setMsg(t('board.too_long'));
+  setMsg(t('board.sending'));
+  void submitRun(rec.log(), total).then((r) => {
+    if (r.ok) setMsg(r.best ? (r.rank ? t('board.rank', { n: r.rank }) : t('board.saved')) : t('board.not_best'));
+    else setMsg(r.reason === 'offline' ? t('board.offline') : r.reason.startsWith('not_found') || r.reason === 'unimplemented' ? t('board.soon') : t('board.rejected'));
+  });
+}
+
+const BLOCK_KEY = 'shipmaze.blocked';
+function blocked(): string[] {
+  try { return JSON.parse(localStorage.getItem(BLOCK_KEY) ?? '[]') as string[]; } catch { return []; }
+}
+function setBlocked(list: string[]) {
+  try { localStorage.setItem(BLOCK_KEY, JSON.stringify(list.slice(-500))); } catch { /* yok say */ }
+}
+
+/** İlk 50; engellenen oyuncular gizli. Her satırda bildir / engelle (App Store 1.2). */
+function leaderboardScreen(board: string, back: () => void) {
+  show(`<h2>🏆 ${t('board.title')}</h2><p class="muted small">${esc(boardTitle(board))}</p><div class="board-list"><p class="muted">${t('board.loading')}</p></div><button class="btn ghost" data-act="bback">${t('app.back')}</button>`, 'dim');
+  on('bback', back);
+  if (!isNative()) {
+    overlay.querySelector('.board-list')!.innerHTML = `<p class="muted">${t('board.phone_only')}</p>`;
+    return;
+  }
+  void Promise.all([getBoard(board), import('./services/backend').then((b) => b.signIn())]).then(([rows, me]) => {
+    const list = overlay.querySelector('.board-list');
+    if (!list) return;
+    if (!rows) { list.innerHTML = `<p class="muted">${t('board.offline')}</p>`; return; }
+    const hide = new Set(blocked());
+    const vis = rows.filter((r) => !hide.has(r.uid));
+    if (!vis.length) { list.innerHTML = `<p class="muted">${t('board.empty')}</p>`; return; }
+    list.innerHTML = `<ol class="board">${vis.map((r: BoardEntry, i) => `<li class="${r.uid === me ? 'me' : ''}"><span class="b-rank">${i + 1}</span><span class="b-name">${esc(r.name)}</span><span class="b-score">${r.score}</span><span class="b-time">${r.timeSec.toFixed(1)} sn</span>${r.uid === me ? '<span></span>' : `<button class="b-more" data-uid="${esc(r.uid)}" aria-label="${t('board.more')}">⋯</button>`}</li>`).join('')}</ol>`;
+    list.querySelectorAll<HTMLElement>('.b-more').forEach((b) => b.addEventListener('click', () => boardActions(b.dataset.uid!, board, () => leaderboardScreen(board, back))));
+  });
+}
+
+function boardActions(uid: string, board: string, rerender: () => void) {
+  const modal = document.createElement('div');
+  modal.className = 'rate-modal';
+  modal.innerHTML = `<div class="rate-card"><h3>${t('board.more')}</h3>
+    <button class="btn" data-b="report">🚩 ${t('board.report')}</button>
+    <button class="btn" data-b="block">🚫 ${t('board.block')}</button>
+    <button class="btn ghost" data-b="no">${t('shop.cancel')}</button></div>`;
+  overlay.appendChild(modal);
+  const close = () => modal.remove();
+  modal.querySelector('[data-b="no"]')!.addEventListener('click', close);
+  modal.querySelector('[data-b="report"]')!.addEventListener('click', () => {
+    close();
+    void reportName(uid, board).then((ok) => showToast(ok ? t('board.reported') : t('board.offline')));
+  });
+  modal.querySelector('[data-b="block"]')!.addEventListener('click', () => {
+    close();
+    setBlocked([...blocked(), uid]);
+    showToast(t('board.blocked'));
+    rerender();
+  });
+}
+
+function boardTitle(board: string): string {
+  if (board.startsWith('daily_')) return t('board.daily', { date: board.slice(6) });
+  const n = Number(board.slice(7));
+  return t('board.career', { n, title: loc(careerLevel(n, content).level.title) });
 }
 
 function playLevel(order: number) {
@@ -870,7 +974,6 @@ let mode: PlayMode = { kind: 'career' };
 let current: { level: LevelConfig; map: MapConfig } | null = null;
 
 const catalog = () => Object.fromEntries(content.ships.map((s) => [s.id, s]));
-const hash32 = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 /** Sonsuz Deniz etabı: her etap yeni tohum, zorluk etapla artar; gemi açılmış gemilerden. */
@@ -882,13 +985,9 @@ function endlessLeg(leg: number): { level: LevelConfig; map: MapConfig } {
   return { level: b.level, map: b.map };
 }
 
-/** Günlük görev: tarih + sürüm (ana.ara) ile sabit tohum → herkes için aynı gemi, hava, başlangıç. */
+/** Günlük görev (paylaşılan kod; sunucu da aynısını kurar). */
 function dailyMission(date: string): { level: LevelConfig; map: MapConfig } {
-  const seed = hash32(`${date}|${GAME_VERSION.split('.').slice(0, 2).join('.')}`);
-  const ships = content.ships.filter((s) => s.role === 'player').sort((a, b) => a.id.localeCompare(b.id));
-  const ship = ships[seed % ships.length]!;
-  const b = buildCustom({ id: `daily_${date.replaceAll('-', '')}`, title: { tr: `Günlük Görev · ${date}`, en: `Daily Mission · ${date}` }, seed, difficulty: 35 + (seed % 55), shipId: ship.id, slalom: true }, catalog());
-  return { level: b.level, map: b.map };
+  return buildDaily(date, GAME_VERSION, content.ships);
 }
 
 function startEndless(leg: number, total: number) {
@@ -903,23 +1002,32 @@ function startEndless(leg: number, total: number) {
 function startDaily() {
   const date = todayStr();
   mode = { kind: 'daily', date };
-  startMission(dailyMission(date));
+  startMission(dailyMission(date), { kind: 'daily', date });
 }
 
 function startLevel(order: number) {
   mode = { kind: 'career' };
-  startMission(careerLevel(order, content));
+  startMission(careerLevel(order, content), { kind: 'career', order });
 }
 
-function startMission(lm: { level: LevelConfig; map: MapConfig }) {
+/** Sıralama tablosu kimliği: kariyer bölümü ya da günün görevi. */
+const boardOf = (ref: LevelRef) => (ref.kind === 'career' ? `career_${ref.order}` : `daily_${ref.date}`);
+/** Son seyrin kaydı (yalnız kariyer ve günlük görevde). */
+let recorder: ReplayRecorder | null = null;
+let recorderRef: LevelRef | null = null;
+
+function startMission(lm: { level: LevelConfig; map: MapConfig }, ref?: LevelRef) {
   endSession();
   hide();
   audio.stopMenuMusic();
   current = lm;
   const { level, map } = lm;
   const ship = shipById(level.shipIds[0]!);
+  recorderRef = ref ?? null;
+  recorder = ref ? new ReplayRecorder(ref, ship.id, GAME_VERSION) : null;
   try {
     session = new GameSession({
+      recorder: recorder ?? undefined,
       root: gameRoot,
       level,
       ship,
@@ -957,7 +1065,7 @@ function pauseScreen(level: LevelConfig) {
     session?.resume();
   };
   on('resume', resume);
-  on('restart', () => (current ? startMission(current) : startLevel(level.order)));
+  on('restart', () => (current ? startMission(current, recorderRef ?? undefined) : startLevel(level.order)));
   on('settings', () => settingsScreen(() => pauseScreen(level)));
   on('levels', homeScreen);
 }
@@ -1040,12 +1148,14 @@ function resultScreen(m: Mission) {
      <div class="breakdown" aria-label="${t('result.breakdown')}">${lines}</div>
      ${colregList(m)}
      ${evs.length ? `<details class="events"><summary>${t('result.events')} (${evs.length})</summary><ul>${evs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
+     ${boardSlot(ok)}
      ${ok && next ? `<button class="btn primary" data-act="next">${t('result.next')}</button>` : ''}
      ${ok ? '' : reviveButton(m)}
      <button class="btn ${ok && next ? '' : m.canRevive() ? '' : 'primary'}" data-act="retry">${t('result.retry')}</button>
      <button class="btn ghost" data-act="levels">${t('result.menu')}</button>`,
     'dim',
   );
+  bindBoard(ok, score.total, () => resultScreen(m));
   on('next', () => leaveResult(lv.order, () => playLevel(next!)));
   on('retry', () => leaveResult(lv.order, () => startLevel(lv.order)));
   on('levels', () => leaveResult(lv.order, homeScreen));
@@ -1087,7 +1197,7 @@ function modeResultScreen(m: Mission) {
       save.daily = { date: md.date, best, stars };
       persist();
     }
-    head = `<p class="muted">${t('result.daily_best', { n: save.daily.date === md.date ? save.daily.best : 0 })}</p><p class="muted small">${t('daily.online_note')}</p>`;
+    head = `<p class="muted">${t('result.daily_best', { n: save.daily.date === md.date ? save.daily.best : 0 })}</p><p class="muted small">${t('daily.same_for_all')}</p>${boardSlot(ok)}`;
     buttons = `<button class="btn primary" data-act="retry">${t('result.retry')}</button><button class="btn ghost" data-act="home">${t('result.menu')}</button>`;
   }
   const lines = score.lines
@@ -1105,9 +1215,10 @@ function modeResultScreen(m: Mission) {
      ${buttons}`,
     'dim',
   );
+  if (md.kind === 'daily') bindBoard(ok, score.total, () => modeResultScreen(m));
   if (nextLeg) { const go = nextLeg; on('cont', () => leaveResult(null, go)); }
   on('again', () => leaveResult(null, () => startEndless(1, 0)));
-  on('retry', () => leaveResult(null, () => current && startMission(current)));
+  on('retry', () => leaveResult(null, () => current && startMission(current, recorderRef ?? undefined)));
   on('home', () => leaveResult(null, homeScreen));
   bindRevive();
 }

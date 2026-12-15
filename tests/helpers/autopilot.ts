@@ -10,7 +10,7 @@ import { checkReachability } from '../../src/world/reachability';
  * Seviyenin gerçek fizikle ve gerçek görev kurallarıyla bitirilebildiğini kanıtlar.
  * Oyuncuya sunulmaz (oyunda otomatik dümen yok — şartname §11).
  */
-export function autopilotRun(level: LevelConfig, mapCfg: MapConfig, ship: ShipConfig, opts: { cruise?: EngineOrder; clearance?: number; maxSec?: number; catalog?: Partial<Record<string, ShipConfig>>; trace?: [number, number, number][] } = {}) {
+export function autopilotRun(level: LevelConfig, mapCfg: MapConfig, ship: ShipConfig, opts: { cruise?: EngineOrder; clearance?: number; maxSec?: number; catalog?: Partial<Record<string, ShipConfig>>; trace?: [number, number, number][]; recorder?: import('../../src/replay/replay').ReplayRecorder } = {}) {
   const world = new WorldMap(mapCfg);
   // Mümkün olan en geniş emniyet payıyla rota ara (dar koylarda pay küçülür)
   const route = [opts.clearance ?? Math.max(14, ship.dimensions.beam * 1.5), 14, 8, 4]
@@ -83,7 +83,12 @@ export function autopilotRun(level: LevelConfig, mapCfg: MapConfig, ship: ShipCo
       const need = (m.state.u ** 2 - (vArr * 0.8) ** 2) / (2 * ship.movement.deceleration);
       if (toGoal - level.goal.zone.radius < need * 1.2 + L) order = 'astern_half';
     }
-    m.step({ order, rudderTargetDeg: clamp(err * 1.5 - m.state.r * 0.8, -35, 35) }, FIXED_DT);
+    let rud = clamp(err * 1.5 - m.state.r * 0.8, -35, 35);
+    if (opts.recorder) {
+      rud = Math.round(rud * 10) / 10;
+      opts.recorder.record(order, rud);
+    }
+    m.step({ order, rudderTargetDeg: rud }, FIXED_DT);
     if (opts.trace && i % 30 === 0) opts.trace.push([m.state.pos.x, m.state.pos.y, m.state.headingDeg]);
   }
   return m;

@@ -6,12 +6,32 @@
 import { isNative } from './native';
 
 let uidP: Promise<string | null> | null = null;
+let appCheckP: Promise<boolean> | null = null;
+
+/**
+ * Hile koruması (D-63): Firebase App Check, iOS'ta Apple App Attest ile. Sunucu (Firestore, Functions) yalnız
+ * gerçek, değiştirilmemiş ShipMaze uygulamasından gelen istekleri kabul eder (konsolda "Enforce" açılınca).
+ * Diğer Firebase çağrılarından önce bir kez.
+ */
+export function initAppCheck(): Promise<boolean> {
+  if (!isNative()) return Promise.resolve(false);
+  return (appCheckP ??= (async () => {
+    try {
+      const { FirebaseAppCheck } = await import('@capacitor-firebase/app-check');
+      await FirebaseAppCheck.initialize({ isTokenAutoRefreshEnabled: true });
+      return true;
+    } catch {
+      return false;
+    }
+  })());
+}
 
 /** Anonim giriş (bir kez). Çevrimdışı ya da hata: null — oyun yerel çalışmaya devam eder. */
 export function signIn(): Promise<string | null> {
   if (!isNative()) return Promise.resolve(null);
   return (uidP ??= (async () => {
     try {
+      await initAppCheck();
       const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
       const cur = await FirebaseAuthentication.getCurrentUser();
       if (cur.user) return cur.user.uid;
@@ -46,7 +66,8 @@ export async function deleteRemoteData(): Promise<void> {
   if (!isNative()) return;
   try {
     const uid = await signIn();
-    if (uid) {
+    // önce sunucu tarafı (sıralama girdileri vb.); Functions henüz yoksa en azından profil silinir
+    if (uid && !(await deleteMyDataRemote())) {
       const { FirebaseFirestore } = await import('@capacitor-firebase/firestore');
       await FirebaseFirestore.deleteDocument({ reference: `players/${uid}` });
     }
@@ -56,5 +77,70 @@ export async function deleteRemoteData(): Promise<void> {
     /* çevrimdışı: destek e-postasıyla silme yolu politikada yazılı */
   } finally {
     uidP = null;
+  }
+}
+
+// ---------- Sıralama (D-64) ----------
+
+export interface BoardEntry {
+  uid: string;
+  name: string;
+  score: number;
+  timeSec: number;
+  shipId: string;
+  version: string;
+}
+
+export type SubmitResult = { ok: true; rank: number | null; best: boolean } | { ok: false; reason: string };
+
+/** Kaydı sunucuya gönder; sunucu yeniden oynatıp doğrular ve sıralamaya yazar (Cloud Functions submitRun). */
+export async function submitRun(log: unknown, claimedTotal: number): Promise<SubmitResult> {
+  const uid = await signIn();
+  if (!uid) return { ok: false, reason: 'offline' };
+  try {
+    const { FirebaseFunctions } = await import('@capacitor-firebase/functions');
+    const r = await FirebaseFunctions.callByName<unknown, SubmitResult>({ name: 'submitRun', region: 'europe-west1', data: { log, claimedTotal }, timeout: 30000 });
+    return r.data;
+  } catch (e) {
+    return { ok: false, reason: String((e as { code?: string }).code ?? 'error') };
+  }
+}
+
+/** İlk 50 (puan, sonra süre). Çevrimdışı ya da tarayıcı: null. */
+export async function getBoard(board: string): Promise<BoardEntry[] | null> {
+  if (!(await signIn())) return null;
+  try {
+    const { FirebaseFirestore } = await import('@capacitor-firebase/firestore');
+    const r = await FirebaseFirestore.getCollection<Omit<BoardEntry, 'uid'>>({
+      reference: `leaderboards/${board}/entries`,
+      queryConstraints: [{ type: 'orderBy', fieldPath: 'score', directionStr: 'desc' }, { type: 'limit', limit: 50 }],
+    });
+    return r.snapshots.filter((s) => s.data).map((s) => ({ uid: s.id, ...(s.data as Omit<BoardEntry, 'uid'>) }));
+  } catch {
+    return null;
+  }
+}
+
+/** Uygunsuz kaptan adını bildir (Cloud Functions reportName → incelemeye düşer, 24 saatte bakılır). */
+export async function reportName(targetUid: string, board: string): Promise<boolean> {
+  if (!(await signIn())) return false;
+  try {
+    const { FirebaseFunctions } = await import('@capacitor-firebase/functions');
+    await FirebaseFunctions.callByName({ name: 'reportName', region: 'europe-west1', data: { targetUid, board } });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Sunucudaki tüm kayıtları sil (Cloud Functions deleteMyData): sıralama girdileri, profil, aktarma kodları. */
+export async function deleteMyDataRemote(): Promise<boolean> {
+  if (!(await signIn())) return false;
+  try {
+    const { FirebaseFunctions } = await import('@capacitor-firebase/functions');
+    await FirebaseFunctions.callByName({ name: 'deleteMyData', region: 'europe-west1' });
+    return true;
+  } catch {
+    return false;
   }
 }

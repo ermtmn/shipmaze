@@ -10,6 +10,7 @@ import { ORDER_POS } from './ui/telegraph';
 import { Scene3D } from './ui/scene3d';
 import { haptic, keepScreenOn } from './services/native';
 import { WorldMap } from './world/map';
+import { quantizeRudder, type ReplayRecorder } from './replay/replay';
 
 export interface GameOptions {
   root: HTMLElement;
@@ -25,6 +26,8 @@ export interface GameOptions {
   onEnd: (m: Mission) => void;
   onPause: () => void;
   onToast: (msg: string) => void;
+  /** Sıralama için oyun kaydı (D-64); verilmezse kayıt tutulmaz. */
+  recorder?: ReplayRecorder;
 }
 
 /** Bir bölüm oturumu: sabit adımlı fizik + giriş + 3D sahne + HUD + ses. */
@@ -162,6 +165,7 @@ export class GameSession {
    */
   revive(): boolean {
     if (!this.mission.revive()) return false;
+    this.o.recorder?.markRevive();
     this.ended = false;
     this.endTimer = 0;
     this.floodAlarmOn = false;
@@ -183,7 +187,9 @@ export class GameSession {
 
   private step = (dt: number) => {
     if (this.o.dev) this.hud.helm.rotateBy(this.o.dev.helmDelta(dt));
-    this.rudderTarget = rudderFromHelm(this.hud.helm.angle, this.o.ship.rudder.limitDeg);
+    // 0,1° çözünürlük: sunucudaki yeniden oynatma birebir aynı girdiyi kullanır (D-64)
+    this.rudderTarget = quantizeRudder(rudderFromHelm(this.hud.helm.angle, this.o.ship.rudder.limitDeg));
+    if (this.mission.status === 'running') this.o.recorder?.record(this.order, this.rudderTarget);
     this.mission.step({ order: this.order, rudderTargetDeg: this.rudderTarget }, dt);
     const m = this.mission;
     if (m.lastImpactAt > this.lastImpactHandled && m.lastImpactAt <= m.time) {

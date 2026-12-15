@@ -1,7 +1,7 @@
 {
   "name": "shipmaze",
-  "version": "0.22.0",
-  "description": "Captain's Challenge: ShipMaze — 2D deniz seyir, labirent ve manevra oyunu (tarayıcı prototipi)",
+  "version": "0.23.0",
+  "description": "Captain's Challenge: ShipMaze \u2014 2D deniz seyir, labirent ve manevra oyunu (taray\u0131c\u0131 prototipi)",
   "scripts": {
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "validate": "vitest run tests/content.test.ts tests/mission.test.ts",
     "check": "npm run lint && npm run typecheck && npm test && npm run build",
-    "postinstall": "node tools/patch-plugins.mjs"
+    "postinstall": "node tools/patch-plugins.mjs",
+    "build:functions": "vite build --config vite.functions.config.ts"
   },
   "repository": {
     "type": "git",
