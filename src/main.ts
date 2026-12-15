@@ -16,6 +16,7 @@ import { HangarPreview } from './ui/hangar3d';
 import { afterInterstitial, continueNeedsAd, countCompletedLevel, rewardGranted, shouldShowInterstitial } from './services/adPolicy';
 import { FakeAdService, InstantAdService, type AdService } from './services/ads';
 import { AdMobService } from './services/admob';
+import { deleteRemoteData, syncProfile } from './services/backend';
 import { getLanguage, loc, setLanguage, t, type Lang } from './ui/i18n';
 import { careerChartTile, TILE_H, type ChartTextures, type ChartTex } from './ui/careerChart';
 import { chartSprites, type ChartSprites } from './ui/natureSprites';
@@ -196,6 +197,7 @@ function nameScreen(after: () => void, draft?: string) {
   on('start', () => {
     save.playerName = inp.value.trim().slice(0, 16);
     persist();
+    pushProfile();
     after();
   });
 }
@@ -719,7 +721,10 @@ function settingsScreen(back: () => void) {
   const commit = () => {
     if (inGame) return persist();
     const nm = overlay.querySelector<HTMLInputElement>('#set-name')!.value.trim();
-    if (nm.length >= 2) save.playerName = nm.slice(0, 16);
+    if (nm.length >= 2 && nm.slice(0, 16) !== save.playerName) {
+      save.playerName = nm.slice(0, 16);
+      pushProfile();
+    }
     persist();
   };
   overlay.querySelector<HTMLInputElement>('#set-name')!.addEventListener('change', commit);
@@ -808,6 +813,7 @@ function confirmDelete(cancel: () => void) {
   modal.querySelector('[data-del="no"]')!.addEventListener('click', () => { modal.remove(); cancel(); });
   modal.querySelector('[data-del="yes"]')!.addEventListener('click', () => {
     modal.remove();
+    void deleteRemoteData();
     const fresh = createNewSave(crypto.randomUUID?.() ?? `p-${Date.now()}`);
     fresh.settings.language = save.settings.language;
     fresh.prompts.privacySeen = true;
@@ -1132,6 +1138,8 @@ void initNative(() => {
 
 // harita resimleri ve doğa modelleri açılışta yüklenmeye başlar (menü haritası beklemesin, D-48)
 if (save.prompts.privacySeen && !save.ads.removeAds) void admob?.start();
+const pushProfile = () => void syncProfile({ name: save.playerName, version: GAME_VERSION, removeAds: save.ads.removeAds });
+if (save.prompts.privacySeen && save.playerName) pushProfile();
 void chartSprites();
 void chartManifest();
 // geliştirici aracı (D-58): ?chartgen=1 ile karoları 3× çizip WebP olarak döndürür (tools/render-chart.py)
