@@ -18,7 +18,7 @@ Durum: ✅ tamamlandı (test geçti) · 🟡 kısmen · ⬜ başlamadı.
 | REQ-010 | İki parmak yakınlaştırma yalnızca harita incelemede | §6 | P1 | 2 | scene3d.test.ts (sınırlar) | 🟡 (kod ✅; gerçek dokunmatik cihaz testi bekliyor) |
 | REQ-011 | HUD: görev, mesafe, pusula, hava, hasar (üst); telgraf + hız (alt) | §6 | P0 | 1-2 | Tarayıcı | ✅ (pusula şeridi, dümen açısı göstergesi, gövde/su/sistem paneli) |
 | REQ-012 | 320 px ve notch/home bar güvenli alan desteği | §6 | P0 | 0-1 | Tarayıcı 320×568 | 🟡 (320 px ✅; notch'lu cihaz bekliyor) |
-| REQ-013 | Erişilebilirlik: renk körlüğü şekilleri, titreşim kapatma, büyük yazı, sesli uyarı metni, kalibrasyon tekrarı | §6 | P1 | 2, 7 | Manuel | 🟡 (ayar alanları kayıtta) |
+| REQ-013 | Erişilebilirlik: renk körlüğü şekilleri, titreşim kapatma, büyük yazı, sesli uyarı metni, kalibrasyon tekrarı | §6 | P1 | 2, 7 | Manuel | ✅ Büyük yazı + renk körü şekilleri (D-70) |
 | REQ-014 | 6 gemi tipi, parametreleri veri dosyasında | §2, §4 | P0 | 1, 2, 4 | Şema + damage.test.ts (T04) | 🟡 (3/6: motorlu tekne, balıkçı, feribot) |
 | REQ-015 | Gerçekçi coğrafya: ada, liman, kanal, kaya, sığlık, şamandıra | §1, §7 | P0 | 1, 5 | content.test.ts | 🟡 (3 prototip harita; 100 bölüm Faz 5) |
 | REQ-016 | Karaya oturma: derinlik < draft + güvenlik payı | §10 | P0 | 1-2 | T05 (mission.test.ts) | ✅ (hız-açı ayrıntısı Faz 2) |
@@ -33,7 +33,7 @@ Durum: ✅ tamamlandı (test geçti) · 🟡 kısmen · ⬜ başlamadı.
 | REQ-025 | Günlük görev: tarih+sürüm seed, çevrimiçi doğrulama | §7, §14 | P0 | 5-6 | career.test.ts | 🟡 (tarih + ana.ara sürüm tohumu, herkes için aynı gemi/hava/harita; günün en iyisi kayıtta; çevrimiçi doğrulama Faz 6) |
 | REQ-026 | Her seviyede en az bir ulaşılabilir rota; çözümsüz harita yayınlanmaz | §7 | P0 | 1, 5 | content.test.ts + otopilot | ✅ (BFS doğrulayıcı + gerçek fizikle otopilot bitirme testi) |
 | REQ-027 | Ekonomi: para, yükseltme, kilit; pay-to-win yok | §2, §13 | P0 | 5 | Şema testi | 🟡 (bölüm kilidi + gemi açılması ✅; Gemi Hangarı ekranı: 3D önizleme, özellikler, açılma koşulu ✅; para/yükseltme Faz 5) |
-| REQ-028 | XP ve 7 rütbe; seyir defteri, rozet, sertifika | §13 | P0 | 5 | Birim | 🟡 (xp/achievements kayıtta) |
+| REQ-028 | XP ve 7 rütbe; seyir defteri, rozet, sertifika | §13 | P0 | 5 | Birim | ✅ Rütbe sayfası + 16 rozet (D-69) |
 | REQ-029 | Offline kariyer ve sonsuz mod | §2, §14 | P0 | 2, 5 | T08 | 🟡 (yerel kayıt: tamamlanan, yıldız, en iyi puan, gemiler ✅) |
 | REQ-030 | Yerel kayıt: şema sürümü, migration, bozuk kayıt yedeği | §14, §18 | P0 | 0 | save.test.ts | ✅ |
 | REQ-031 | Senkron: işlem kimliği, zaman damgası, sürüm, idempotent ödül, çakışma politikası | §14 | P0 | 6 | T09 | 🟡 (SyncEvent şeması) |

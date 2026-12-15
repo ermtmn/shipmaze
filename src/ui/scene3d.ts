@@ -121,6 +121,28 @@ export interface Scene3DOptions {
   ship: ShipConfig;
   /** Trafik gemileri (COLREG). */
   npcs?: readonly NpcShip[];
+  /** Erişilebilirlik (D-70): şamandıralarda ■ iskele / ▲ sancak işareti. */
+  colorBlind?: boolean;
+}
+
+/** Renk körü işareti: koyu daire üzerinde beyaz şekil (her zaman kameraya bakar). */
+function shapeSprite(shape: 'square' | 'triangle'): THREE.Sprite {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d')!;
+  g.fillStyle = 'rgba(10,22,28,.85)';
+  g.beginPath(); g.arc(32, 32, 30, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke();
+  g.fillStyle = '#fff';
+  if (shape === 'square') g.fillRect(18, 18, 28, 28);
+  else { g.beginPath(); g.moveTo(32, 13); g.lineTo(50, 46); g.lineTo(14, 46); g.closePath(); g.fill(); }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+  sp.scale.set(2.6, 2.6, 1);
+  sp.renderOrder = 5;
+  sp.userData.cbMark = true;
+  return sp;
 }
 
 export class Scene3D {
@@ -137,6 +159,7 @@ export class Scene3D {
   private pose = { heave: 0, pitch: 0, roll: 0 };
   private shipModel: THREE.Group;
   private buoyGroups: THREE.Group[] = [];
+  private cbMarks: THREE.Sprite[] = [];
   /** Harita sınırını gösteren sarı özel işaret şamandıraları (D-15): konumlar + her parça için yerel matris. */
   private edgeBuoys: { pts: { x: number; z: number }[]; parts: { mesh: THREE.InstancedMesh; local: THREE.Matrix4 }[]; mat: THREE.MeshStandardMaterial } | null = null;
   private goal: THREE.Group;
@@ -555,6 +578,12 @@ export class Scene3D {
     });
   }
 
+  /** Erişilebilirlik ayarı oyun sırasında değişince (D-70). */
+  setColorBlind(on: boolean): void {
+    this.o.colorBlind = on;
+    for (const m of this.cbMarks) m.visible = on;
+  }
+
   private buildBuoy(b: Buoy): void {
     const g = new THREE.Group();
     const std = (c: string) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.5 });
@@ -582,6 +611,13 @@ export class Scene3D {
     }
     // fener (gece): IALA renkleri — iskele kırmızı, sancak yeşil, diğerleri beyaz; çakar
     const lc = b.type === 'port' ? 0xff3344 : b.type === 'starboard' ? 0x33ff88 : b.type === 'isolated_danger' ? 0xffffff : 0xfff3c4;
+    if (b.type === 'port' || b.type === 'starboard') {
+      const mk = shapeSprite(b.type === 'port' ? 'square' : 'triangle');
+      mk.position.y = 5.2;
+      mk.visible = !!this.o.colorBlind;
+      g.add(mk);
+      this.cbMarks.push(mk);
+    }
     const lamp = glowSprite(lc, 3.2);
     lamp.position.y = 3.3;
     lamp.userData.flash = b.type === 'port' || b.type === 'starboard' ? 4 : b.type === 'safe_water' ? 10 : 1;

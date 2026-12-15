@@ -20,6 +20,7 @@ import { createTransfer, redeemTransfer, deleteRemoteData, getBoard, reportName,
 import { dailyMission as buildDaily, hash32 } from './data/daily';
 import { ReplayRecorder, type LevelRef } from './replay/replay';
 import { checkName } from './core/nameFilter';
+import { awardBadges, BADGES, missionBadges, rankFor, RANKS, saveBadges, totalStars } from './rules/progress';
 import { getLanguage, loc, setLanguage, t, type Lang } from './ui/i18n';
 import { careerChartTile, TILE_H, type ChartTextures, type ChartTex } from './ui/careerChart';
 import { chartSprites, type ChartSprites } from './ui/natureSprites';
@@ -39,10 +40,17 @@ gameRoot.id = 'game';
  * transform, getBoundingClientRect'e yansıdığı için dümen ve gaz kolu hesapları değişmez.
  */
 export const uiScale = (w: number, h: number): number => Math.round(Math.min(1.7, Math.max(1, Math.min(w / 430, h / 900))) * 100) / 100;
+/** Büyük yazı (D-70): menüler ek %15 büyür, HUD yazıları büyür. */
+let largeText = false;
 function applyUiScale() {
   const s = uiScale(window.innerWidth, window.innerHeight);
-  document.documentElement.style.setProperty('--ui', String(s));
-  document.documentElement.classList.toggle('ui-scaled', s > 1.03);
+  const so = Math.round(s * (largeText ? 1.15 : 1) * 100) / 100;
+  const root = document.documentElement;
+  root.style.setProperty('--ui', String(s));
+  root.style.setProperty('--uio', String(so));
+  root.classList.toggle('ui-scaled', s > 1.03);
+  root.classList.toggle('ov-scaled', so > 1.03);
+  root.classList.toggle('large-text', largeText);
 }
 applyUiScale();
 window.addEventListener('resize', applyUiScale);
@@ -557,7 +565,7 @@ function homeScreen() {
     'home',
     `<div class="menu-grid">
         <button class="mbox" data-act="play"><span class="mbox-ic">🧭</span><b>${t('menu.progress', { n: cur, total: CAREER_COUNT })}</b><small>${esc(nextTxt)}</small></button>
-        <div class="mbox"><span class="mbox-ic">⚓</span><b>${esc(t('menu.captain', { name: save.playerName }))}</b><small>★ ${t('menu.stars_total', { n: starsTotal })}</small></div>
+        <button class="mbox" data-act="rank"><span class="mbox-ic">⚓</span><b>${esc(t('menu.captain', { name: save.playerName }))}</b><small>${t(`rank.${rankFor(starsTotal).rank.key}`)} · ★ ${starsTotal}</small></button>
         <button class="mbox" data-act="endless"><span class="mbox-ic">🌊</span><b>${t('menu.endless')}</b><small>${t('menu.endless_best', { n: save.endless.bestStreak })}</small></button>
         <button class="mbox" data-act="daily"><span class="mbox-ic">📅</span><b>${t('menu.daily')}</b><small>${save.daily.date === todayStr() ? `${'★'.repeat(save.daily.stars)}${'☆'.repeat(3 - save.daily.stars)} ${save.daily.best}` : t('menu.daily_new')}</small></button>
         <button class="mbox-info" data-act="modes-info" aria-label="${t('modes.title')}">ⓘ</button>
@@ -588,6 +596,7 @@ function homeScreen() {
   on('endless', () => { audio.unlock(); startEndless(1, 0); });
   on('modes-info', modesInfo);
   on('daily', () => { audio.unlock(); startDaily(); });
+  on('rank', () => rankScreen(homeScreen));
 }
 
 /** Geri bildirim: oyuncunun e-posta uygulamasını hazır konu ve teknik bilgiyle açar (support@azaleasan.com). */
@@ -735,6 +744,10 @@ function settingsScreen(back: () => void) {
      <label class="set-name">${t('settings.name')} <input id="set-name" maxlength="16" value="${esc(save.playerName)}" ${inGame ? 'disabled' : ''}>${inGame ? `<small class="muted">${t('settings.name_locked')}</small>` : ''}</label>
      <div class="set-row col"><span>${t('settings.assistant_mode')}</span><div class="seg">${modes}</div><small class="muted">${t('settings.assist_help')}</small></div>
      ${row('music')}${row('sfx')}${row('ambient')}${row('assistant')}
+     <section class="set-sec"><h3>${t('settings.access')}</h3>
+       <label class="toggle"><input type="checkbox" data-a11y="largeText" ${save.settings.largeText ? 'checked' : ''}><span>${t('settings.large_text')}</span></label>
+       <label class="toggle"><input type="checkbox" data-a11y="colorBlindShapes" ${save.settings.colorBlindShapes ? 'checked' : ''}><span>${t('settings.colorblind')}</span></label>
+       <small class="muted">${t('settings.colorblind_help')}</small></section>
      ${inGame ? '' : extraSettings()}`;
   if (inGame) {
     show(`<h2>${t('settings.title')}</h2>${body}<button class="btn primary" data-act="done">${t('settings.done')}</button>`, 'dim');
@@ -771,6 +784,15 @@ function settingsScreen(back: () => void) {
       overlay.querySelectorAll('[data-assist]').forEach((x) => x.classList.toggle('on', x === b));
       if (session) session.setAssistantMode(save.settings.assistantMode);
       persist();
+    }),
+  );
+  overlay.querySelectorAll<HTMLInputElement>('[data-a11y]').forEach((inp) =>
+    inp.addEventListener('change', () => {
+      const k = inp.dataset.a11y as 'largeText' | 'colorBlindShapes';
+      save.settings = { ...save.settings, [k]: inp.checked };
+      persist();
+      applyA11y();
+      if (k === 'colorBlindShapes') session?.setColorBlind(inp.checked);
     }),
   );
   if (!inGame) bindExtraSettings(() => settingsScreen(back));
@@ -949,6 +971,55 @@ function privacyScreen(after: () => void) {
   });
 }
 
+// ---------- Rütbe ve rozetler (D-69) ----------
+
+const careerIdToOrder = new Map(career.map((c) => [c.id, c.order]));
+const progressCtx = () => ({ orderOf: (id: string) => careerIdToOrder.get(id), playerShipCount: content.ships.filter((x) => x.role === 'player').length });
+const progressed = new WeakSet<Mission>();
+
+/** Bölüm sonunda (bir kez): yeni rozetleri ve rütbe atlamayı kaydet, sırayla göster. */
+function progressAfter(m: Mission) {
+  if (progressed.has(m)) return;
+  progressed.add(m);
+  const before = rankFor(starsBefore ?? totalStars(save)).index;
+  const fresh = awardBadges(save, [...saveBadges(save, progressCtx()), ...missionBadges(m)]);
+  const after = rankFor(totalStars(save));
+  save.xp = Object.values(save.bestScores).reduce<number>((a, b) => a + b, 0);
+  persist();
+  const notes = [
+    ...(after.index > before ? [t('rank.up', { rank: t(`rank.${after.rank.key}`) })] : []),
+    ...fresh.map((id) => t('badge.new', { name: t(`badge.${id}`) })),
+  ];
+  notes.forEach((msg, i) => setTimeout(() => showToast(msg), 900 + i * 2600));
+}
+/** Bölüm başlarken yıldız toplamı (rütbe atlamayı anlamak için). */
+let starsBefore: number | null = null;
+
+function rankScreen(back: () => void) {
+  const stars = totalStars(save);
+  const r = rankFor(stars);
+  const have = new Set(save.achievements);
+  const ladder = RANKS.map((k, i) => `<li class="${i < r.index ? 'past' : i === r.index ? 'now' : ''}"><span>${t(`rank.${k.key}`)}</span><small>★ ${k.minStars}</small></li>`).join('');
+  const badges = BADGES.map((b) => {
+    const ok = have.has(b.id);
+    return `<li class="${ok ? 'got' : 'locked'}"><span class="bd-ic" aria-hidden="true">${ok ? b.icon : '🔒'}</span><b>${t(`badge.${b.id}`)}</b><small>${t(`badge.${b.id}.how`)}</small>${ok ? `<em class="sr">${t('badge.earned')}</em>` : ''}</li>`;
+  }).join('');
+  pageShell(
+    'home',
+    `<div class="page-body rank-body">
+      <h2 class="page-h">${esc(t('menu.captain', { name: save.playerName }))}</h2>
+      <div class="rank-card"><span class="rank-ic">⚓</span><div><b>${t(`rank.${r.rank.key}`)}</b><small>★ ${stars} / 297</small>
+        <div class="rank-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(r.progress * 100)}"><i style="width:${Math.round(r.progress * 100)}%"></i></div>
+        <small>${r.next ? t('rank.next', { rank: t(`rank.${r.next.key}`), n: r.next.minStars - stars }) : t('rank.max')}</small></div></div>
+      <h3 class="rank-h">${t('rank.ladder')}</h3><ol class="rank-ladder">${ladder}</ol>
+      <h3 class="rank-h">${t('badge.title')} · ${have.size}/${BADGES.length}</h3><ul class="badges">${badges}</ul>
+      <button class="btn back-btn" data-act="rback"><span>←</span>${t('app.back')}</button>
+    </div>`,
+    () => rankScreen(back),
+  );
+  on('rback', back);
+}
+
 // ---------- Sıralama (D-64) ----------
 
 /** Bu seyir için gönderim durumu (aynı sonuç ekranı yeniden çizilirse tekrar gönderilmez). */
@@ -1106,6 +1177,7 @@ function startMission(lm: { level: LevelConfig; map: MapConfig }, ref?: LevelRef
   const { level, map } = lm;
   const ship = shipById(level.shipIds[0]!);
   recorderRef = ref ?? null;
+  starsBefore = totalStars(save);
   recorder = ref ? new ReplayRecorder(ref, ship.id, GAME_VERSION) : null;
   try {
     session = new GameSession({
@@ -1217,6 +1289,7 @@ function resultScreen(m: Mission) {
     persist();
   }
   const next = lv.order < CAREER_COUNT ? lv.order + 1 : null;
+  progressAfter(m);
   const lines = score.lines
     .map((l) => `<div class="sline"><span class="sl-name">${t(`score.${l.key}`)}<small>${esc(t(`scoreinfo.${l.key}`, l.reason.values))}</small></span><span class="sl-bar"><b style="width:${Math.round(l.ratio * 100)}%"></b></span><span class="sl-pts">${Math.round(l.points)}/${Math.round(l.max)}</span></div>`)
     .join('');
@@ -1282,6 +1355,7 @@ function modeResultScreen(m: Mission) {
     head = `<p class="muted">${t('result.daily_best', { n: save.daily.date === md.date ? save.daily.best : 0 })}</p><p class="muted small">${t('daily.same_for_all')}</p>${boardSlot(ok)}`;
     buttons = `<button class="btn primary" data-act="retry">${t('result.retry')}</button><button class="btn ghost" data-act="home">${t('result.menu')}</button>`;
   }
+  progressAfter(m);
   const lines = score.lines
     .map((l) => `<div class="sline"><span class="sl-name">${t(`score.${l.key}`)}<small>${esc(t(`scoreinfo.${l.key}`, l.reason.values))}</small></span><span class="sl-bar"><b style="width:${Math.round(l.ratio * 100)}%"></b></span><span class="sl-pts">${Math.round(l.points)}/${Math.round(l.max)}</span></div>`)
     .join('');
@@ -1331,6 +1405,13 @@ void initNative(() => {
 
 // harita resimleri ve doğa modelleri açılışta yüklenmeye başlar (menü haritası beklemesin, D-48)
 if (save.prompts.privacySeen && !save.ads.removeAds) void admob?.start();
+awardBadges(save, saveBadges(save, progressCtx()));
+function applyA11y() {
+  largeText = save.settings.largeText;
+  document.documentElement.classList.toggle('cb-shapes', save.settings.colorBlindShapes);
+  applyUiScale();
+}
+applyA11y();
 const pushProfile = () => void syncProfile({ name: save.playerName, version: GAME_VERSION, removeAds: save.ads.removeAds });
 if (save.prompts.privacySeen && save.playerName) pushProfile();
 void chartSprites();

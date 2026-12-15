@@ -504,9 +504,58 @@ ol.board li.me { background: rgb(255 209 102 / .22); outline: 1px solid rgb(255 
 #tx-in { font: 700 24px ui-monospace, Menlo, monospace; letter-spacing: .1em; text-align: center; text-transform: uppercase; padding: 10px; border-radius: 12px; border: 1px solid rgb(255 255 255 / .3); background: rgb(0 0 0 / .25); color: inherit; }
 
 /* D-68: tablet ölçeği — menü ve HUD telefon boyutunda yerleşir, büyütülür */
-.ui-scaled #overlay, .ui-scaled .hud {
+.ui-scaled .hud {
   inset: auto; left: 0; top: 0;
   width: calc(100% / var(--ui)); height: calc(100% / var(--ui));
   transform: scale(var(--ui)); transform-origin: 0 0;
 }
+/* menü katmanı: tablet ölçeği × büyük yazı (D-70) */
+.ov-scaled #overlay {
+  inset: auto; left: 0; top: 0;
+  width: calc(100% / var(--uio)); height: calc(100% / var(--uio));
+  transform: scale(var(--uio)); transform-origin: 0 0;
+}
 .ui-scaled #toast { scale: var(--ui); }
+
+/* D-70: erişilebilirlik — büyük yazı (HUD) ve renk körü simgeleri */
+.large-text .hud .mission b { font-size: 17px; }
+.large-text .hud .mission span { font-size: 14px; }
+.large-text .hud .assist, .large-text .hud .warn { font-size: 15.5px; line-height: 1.3; }
+.large-text .hud .tape .ticks em { font-size: 13px; }
+.large-text .hud .instr .speed { font-size: 18px; }
+.large-text .hud .instr .order { font-size: 10px; }
+.large-text #toast { font-size: 16px; }
+.cb-shapes .events.colreg li b::before { margin-right: 4px; }
+.cb-shapes .events.colreg li[data-o="compliant"] b::before { content: "✓"; }
+.cb-shapes .events.colreg li[data-o="partial"] b::before { content: "~"; }
+.cb-shapes .events.colreg li[data-o="violation"] b::before { content: "✗"; }
+.cb-shapes .hud .status .hz { outline: 1px dashed rgb(255 255 255 / .5); }
+label.toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 15px; padding: 6px 2px; cursor: pointer; }
+label.toggle input { appearance: none; width: 46px; height: 28px; border-radius: 14px; background: rgb(255 255 255 / .18); position: relative; flex: none; order: 2; cursor: pointer; transition: background .2s; }
+label.toggle input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #f2ead6; transition: transform .2s; }
+label.toggle input:checked { background: var(--turquoise, #22c3c3); }
+label.toggle input:checked::after { transform: translateX(18px); }
+
+/* D-69: rütbe ve rozetler */
+.rank-body { display: flex; flex-direction: column; gap: 10px; }
+.rank-card { display: flex; gap: 14px; align-items: center; padding: 14px; border-radius: 16px; background: rgb(255 255 255 / .07); border: 1px solid rgb(216 180 90 / .45); }
+.rank-card .rank-ic { font-size: 40px; }
+.rank-card > div { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+.rank-card b { font-size: 22px; color: #ffd166; }
+.rank-bar { height: 10px; border-radius: 5px; background: rgb(255 255 255 / .12); overflow: hidden; }
+.rank-bar i { display: block; height: 100%; background: linear-gradient(90deg, #d8b45a, #ffd166); }
+.rank-h { margin: 6px 0 0; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; opacity: .75; }
+.rank-ladder { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.rank-ladder li { padding: 6px 8px; border-radius: 10px; background: rgb(255 255 255 / .05); display: flex; flex-direction: column; font-size: 13px; opacity: .55; }
+.rank-ladder li.past { opacity: .85; }
+.rank-ladder li.now { opacity: 1; background: rgb(255 209 102 / .2); outline: 1px solid rgb(255 209 102 / .7); font-weight: 800; }
+.rank-ladder small { opacity: .75; }
+.badges { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.badges li { display: grid; grid-template-columns: 34px 1fr; grid-template-rows: auto auto; column-gap: 8px; padding: 8px; border-radius: 12px; background: rgb(255 255 255 / .06); }
+.badges li .bd-ic { grid-row: 1 / 3; font-size: 26px; align-self: center; text-align: center; }
+.badges li b { font-size: 14px; }
+.badges li small { font-size: 11.5px; opacity: .8; line-height: 1.25; }
+.badges li.locked { opacity: .5; }
+.badges li.got { background: rgb(255 209 102 / .14); border: 1px solid rgb(255 209 102 / .45); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+button.mbox { font: inherit; color: inherit; text-align: left; cursor: pointer; }

@@ -73,7 +73,7 @@ export class GameSession {
     });
     this.hud.assistantMode = o.settings.assistantMode;
     o.root.replaceChildren(this.canvas, this.hud.root);
-    this.scene = new Scene3D({ canvas: this.canvas, map: o.map, world: this.mission.world, level: o.level, ship: o.ship, npcs: this.mission.npcs });
+    this.scene = new Scene3D({ canvas: this.canvas, map: o.map, world: this.mission.world, level: o.level, ship: o.ship, npcs: this.mission.npcs, colorBlind: o.settings.colorBlindShapes });
     this.scene.rig.faceHeading(this.mission.state.headingDeg);
     if (o.dev) {
       o.dev.onOrder = (d) => {
@@ -221,6 +221,11 @@ export class GameSession {
   forceMarine(kind: 'dolphins' | 'whale'): void {
     const st = this.mission.state;
     this.scene.marine.forceSighting(this.mission.time, st.pos.x, st.pos.y, st.headingDeg, kind, Math.abs(st.u));
+  }
+
+  /** Erişilebilirlik: renk körü işaretleri (D-70). */
+  setColorBlind(on: boolean): void {
+    this.scene.setColorBlind(on);
   }
 
   /** Ayarlardan asistan kipi değişince (oyun duraklatılmışken). */
