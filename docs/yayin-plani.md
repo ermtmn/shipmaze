@@ -62,5 +62,13 @@ Hepsi web'de sahte (fake) servislerle çalışır ve testlenir; gerçek SDK'lar 
 4. AdMob hesabı → iOS uygulaması ekle → *Uygulama kimliği* ve 2 reklam birimi (geçiş, ödüllü). Bu kimlikler gizli değildir, sohbete yazılabilir.
 5. Satın alma ürünü (Apple ID 6847072629): App Store Connect → uygulama → Uygulama İçi Satın Alımlar → Tüketilmeyen, `com.azaleasan.shipmaze.removeads`, 0,99 $.
 
+## Kimlikler (gizli değil)
+- App Store Apple ID: `6847072629` · satın alma ürünü `com.azaleasan.shipmaze.removeads`
+- AdMob yayıncı: `pub-7404929487301539` (azaleasan.com/app-ads.txt yayında)
+- AdMob geçiş (interstitial): `ca-app-pub-7404929487301539/5698838095`
+- AdMob ödüllü (rewarded, devam et): `ca-app-pub-7404929487301539/1404369869`
+- AdMob App ID (`ca-app-pub-…~…`): bekleniyor
+- Gizlilik politikası: https://azaleasan.com/shipmaze/privacy/ · tanıtım: https://azaleasan.com/shipmaze/
+
 ## Sıra
 A (Claude) ∥ F1–F2 (ürün sahibi) → TestFlight + cihaz testleri → F3–F4 → B + C → D'deki iPad/performans → E → inceleme.
