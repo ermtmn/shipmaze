@@ -11,6 +11,7 @@ import { Scene3D } from './ui/scene3d';
 import { haptic, keepScreenOn } from './services/native';
 import { WorldMap } from './world/map';
 import { quantizeRudder, type ReplayRecorder } from './replay/replay';
+import { sharedRenderer } from './ui/sharedRenderer';
 
 export interface GameOptions {
   root: HTMLElement;
@@ -34,7 +35,7 @@ export interface GameOptions {
 export class GameSession {
   readonly mission: Mission;
   private o: GameOptions;
-  private canvas = document.createElement('canvas');
+  private canvas = sharedRenderer().canvas;
   private scene: Scene3D;
   private hud: Hud;
   private stepper = new FixedStepper();
@@ -59,7 +60,6 @@ export class GameSession {
     this.o = o;
     this.mission = new Mission(o.level, o.ship, new WorldMap(o.map), crypto.randomUUID?.() ?? String(Date.now()), o.catalog);
     this.order = o.level.spawn.engineOrder;
-    this.canvas.className = 'game-canvas';
     this.hud = new Hud({
       onOrder: (ord) => {
         this.order = ord;
@@ -283,6 +283,10 @@ export class GameSession {
     this.o.audio.stopLevel();
     this.releaseScreen?.();
     this.releaseScreen = null;
+    this.canvas.removeEventListener('pointerdown', this.onPointerDown);
+    this.canvas.removeEventListener('pointermove', this.onPointerMove);
+    this.canvas.removeEventListener('pointerup', this.onPointerUp);
+    this.canvas.removeEventListener('pointercancel', this.onPointerUp);
     this.scene.dispose();
     this.o.root.replaceChildren();
   }

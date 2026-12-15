@@ -22,6 +22,12 @@ export class GameAudio {
   private engineOsc: OscillatorNode[] = [];
   private engineGain: GainNode | null = null;
   private engineFilter: BiquadFilterNode | null = null;
+  private engineAm: GainNode | null = null;
+  private engineLfo: OscillatorNode | null = null;
+  private engineHiss: GainNode | null = null;
+  private engineNoise: AudioBufferSourceNode | null = null;
+  private engineMults: number[] = [];
+  private engineProfile = { idle: 36, full: 100, lpIdle: 650, lpFull: 2000, am: 0.3, amDiv: 4 };
   private waves: GainNode | null = null;
   private rain: GainNode | null = null;
   private musicGain: GainNode | null = null;
@@ -107,23 +113,56 @@ export class GameAudio {
     if (!this.ctx || !this.bus) return;
     this.stopLevel();
     const c = this.ctx;
-    this.baseFreq = Math.max(18, 62 - Math.log2(shipLength) * 8);
+    // Motor (D-74): telefon hoparlörü 100 Hz altını veremediği için harmoniği zengin testere dalgası + yanma "pıt pıt"
+    // ritmi (genlik modülasyonu) + egzoz/su hışırtısı. Tekne boyuna göre karakter: dıştan takma / iç motor / dizel.
+    const L = shipLength;
+    this.engineProfile = L < 9 ? { idle: 48, full: 150, lpIdle: 900, lpFull: 3200, am: 0.22, amDiv: 2 }
+      : L < 17 ? { idle: 36, full: 100, lpIdle: 650, lpFull: 2000, am: 0.32, amDiv: 4 }
+      : { idle: 26, full: 62, lpIdle: 420, lpFull: 1200, am: 0.38, amDiv: 3 };
+    this.baseFreq = this.engineProfile.idle;
     this.engineFilter = c.createBiquadFilter();
     this.engineFilter.type = 'lowpass';
-    this.engineFilter.frequency.value = 200;
+    this.engineFilter.frequency.value = this.engineProfile.lpIdle;
+    this.engineFilter.Q.value = 0.9;
     this.engineGain = c.createGain();
     this.engineGain.gain.value = 0;
     this.engineFilter.connect(this.engineGain).connect(this.bus.sfx);
-    for (const [type, mult] of [['sawtooth', 1], ['square', 0.5], ['sine', 2]] as [OscillatorType, number][]) {
+    // yanma ritmi: ana sesin genliği motor devriyle aynı hızda (bölü amDiv) dalgalanır
+    this.engineAm = c.createGain();
+    this.engineAm.gain.value = 1 - this.engineProfile.am;
+    this.engineAm.connect(this.engineFilter);
+    const lfo = c.createOscillator();
+    lfo.type = 'square';
+    lfo.frequency.value = this.baseFreq / this.engineProfile.amDiv;
+    const lfoDepth = c.createGain();
+    lfoDepth.gain.value = this.engineProfile.am;
+    lfo.connect(lfoDepth).connect(this.engineAm.gain);
+    lfo.start();
+    this.engineLfo = lfo;
+    for (const [type, mult, vol] of [['sawtooth', 1, 0.22], ['sawtooth', 1.007, 0.16], ['square', 0.5, 0.12], ['sawtooth', 2, 0.07]] as [OscillatorType, number, number][]) {
       const o = c.createOscillator();
       o.type = type;
       o.frequency.value = this.baseFreq * mult;
       const g = c.createGain();
-      g.gain.value = type === 'sine' ? 0.3 : 0.18;
-      o.connect(g).connect(this.engineFilter);
+      g.gain.value = vol;
+      o.connect(g).connect(this.engineAm);
       o.start();
       this.engineOsc.push(o);
     }
+    this.engineMults = [1, 1.007, 0.5, 2];
+    // egzoz / pervane suyu hışırtısı: devirle açılır
+    const ns = c.createBufferSource();
+    ns.buffer = this.noiseBuffer(3);
+    ns.loop = true;
+    const nf = c.createBiquadFilter();
+    nf.type = 'bandpass';
+    nf.frequency.value = 700;
+    nf.Q.value = 0.8;
+    this.engineHiss = c.createGain();
+    this.engineHiss.gain.value = 0;
+    ns.connect(nf).connect(this.engineHiss).connect(this.engineFilter);
+    ns.start();
+    this.engineNoise = ns;
     const loop = (gainNode: GainNode, freq: number, q: number) => {
       const src = c.createBufferSource();
       src.buffer = this.noiseBuffer(4);
@@ -187,6 +226,13 @@ export class GameAudio {
       try { o.stop(); } catch { /* zaten durmuş */ }
     }
     this.engineOsc = [];
+    for (const n of [this.engineLfo, this.engineNoise]) {
+      try { n?.stop(); } catch { /* zaten durmuş */ }
+    }
+    this.engineLfo = this.engineNoise = null;
+    this.engineAm?.disconnect();
+    this.engineHiss?.disconnect();
+    this.engineAm = this.engineHiss = null;
     for (const g of [this.engineGain, this.waves, this.rain, this.musicGain, this.dangerGain]) g?.disconnect();
     this.engineGain = this.waves = this.rain = this.musicGain = this.dangerGain = null;
   }
@@ -195,10 +241,14 @@ export class GameAudio {
   update(rpm: number, speedN: number, risk: number, rain: number, wave: number, t: number): void {
     if (!this.ctx || !this.engineGain || !this.engineFilter) return;
     const now = this.ctx.currentTime;
-    const f = this.baseFreq * (0.7 + 0.9 * rpm);
-    this.engineOsc.slice(0, 3).forEach((o, i) => o.frequency.setTargetAtTime(f * [1, 0.5, 2][i]!, now, 0.3));
-    this.engineGain.gain.setTargetAtTime(0.08 + 0.32 * rpm, now, 0.2);
-    this.engineFilter.frequency.setTargetAtTime(180 + 900 * rpm + 300 * speedN, now, 0.2);
+    // devir: rölantiden tam yola; ses rölantide çok hafif, yol verdikçe açılır (D-74)
+    const P = this.engineProfile;
+    const f = P.idle + (P.full - P.idle) * Math.pow(rpm, 0.8);
+    this.engineOsc.slice(0, this.engineMults.length).forEach((o, i) => o.frequency.setTargetAtTime(f * this.engineMults[i]!, now, 0.35));
+    this.engineLfo?.frequency.setTargetAtTime(f / P.amDiv, now, 0.35);
+    this.engineGain.gain.setTargetAtTime(0.035 + 0.3 * rpm, now, 0.25);
+    this.engineFilter.frequency.setTargetAtTime(P.lpIdle + (P.lpFull - P.lpIdle) * rpm + 200 * speedN, now, 0.25);
+    this.engineHiss?.gain.setTargetAtTime(0.05 + 0.35 * rpm, now, 0.3);
     this.waves?.gain.setTargetAtTime(0.25 + 0.25 * wave * 0.5 + 0.2 * speedN, now, 0.5);
     this.rain?.gain.setTargetAtTime(rain * 0.5, now, 0.8);
     this.musicGain?.gain.setTargetAtTime(0.12 * (1 - risk * 0.6), now, 1);

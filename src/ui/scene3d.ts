@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { sharedRenderer } from './sharedRenderer';
 import { buildNature, loadNature, type NatureItem } from './nature3d';
 import { fbm, hash2, vnoise } from '../core/noise';
 import { headingVec } from '../core/math';
@@ -145,6 +146,9 @@ function shapeSprite(shape: 'square' | 'triangle'): THREE.Sprite {
   return sp;
 }
 
+/** Harita başına arazi hesapları (D-75): yeniden denemede yeniden hesaplanmaz. */
+const terrainCache = new WeakMap<object, { pos: Float32Array; col: Float32Array; idx: Uint32Array; normal: Float32Array; trees: [number, number, number, number][] }>();
+
 export class Scene3D {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
@@ -198,12 +202,9 @@ export class Scene3D {
 
   constructor(o: Scene3DOptions) {
     this.o = o;
-    this.renderer = new THREE.WebGLRenderer({ canvas: o.canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer = sharedRenderer().renderer;
+    this.renderer.localClippingEnabled = false;
+    this.renderer.clippingPlanes = [];
     this.camera = new THREE.PerspectiveCamera(FOV_DEG, 1, 1, 8000);
 
     this.scene.background = this.skyColor.clone();
@@ -289,6 +290,13 @@ export class Scene3D {
    */
   private buildTerrain(): void {
     const f = this.field;
+    // aynı harita yeniden kurulurken (tekrar dene) hesaplar önbellekten (D-75)
+    const hit = terrainCache.get(this.o.map);
+    if (hit) {
+      this.addTerrainMesh(hit.pos, hit.col, hit.idx, hit.normal);
+      this.addOuterTrees(hit.trees);
+      return;
+    }
     const x0 = f.originX, x1 = f.originX + (f.cols - 1) * f.cell;
     const z0 = f.originZ, z1 = f.originZ + (f.rows - 1) * f.cell;
     const M = 3000;
@@ -336,18 +344,26 @@ export class Scene3D {
         idx[q++] = a; idx[q++] = c; idx[q++] = b; idx[q++] = b; idx[q++] = c; idx[q++] = d;
       }
     }
+    const normal = this.addTerrainMesh(pos, col, idx, null);
+    const trees = this.outerTreePoints(x0, x1, z0, z1);
+    this.addOuterTrees(trees);
+    terrainCache.set(this.o.map, { pos, col, idx, normal, trees });
+  }
+
+  private addTerrainMesh(pos: Float32Array, col: Float32Array, idx: Uint32Array, normal: Float32Array | null): Float32Array {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     geo.setIndex(new THREE.BufferAttribute(idx, 1));
-    geo.computeVertexNormals();
+    if (normal) geo.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
+    else geo.computeVertexNormals();
     const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
     mesh.receiveShadow = mesh.castShadow = true;
     this.scene.add(mesh);
-    this.buildOuterTrees(x0, x1, z0, z1);
+    return (geo.getAttribute('normal') as THREE.BufferAttribute).array as Float32Array;
   }
 
-  private buildOuterTrees(x0: number, x1: number, z0: number, z1: number): void {
+  private outerTreePoints(x0: number, x1: number, z0: number, z1: number): [number, number, number, number][] {
     // Etek üzerinde seyrek ağaçlar (yakın halka)
     const pts: [number, number, number, number][] = [];
     let seed = 29;
@@ -360,6 +376,10 @@ export class Scene3D {
       if (h < 2.2 || h > 45 || fbm(x * 0.03, z * 0.03, 3) < 0.46) continue;
       pts.push([x, h, z, 0.8 + rnd() * 0.7]);
     }
+    return pts;
+  }
+
+  private addOuterTrees(pts: [number, number, number, number][]): void {
     const crowns = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2.7, 0).scale(1, 1.25, 1), new THREE.MeshStandardMaterial({ color: '#2f5a2a', roughness: 1 }), pts.length);
     const q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), tint = new THREE.Color();
     pts.forEach(([x, h, z, s2], i) => {
@@ -966,6 +986,9 @@ export class Scene3D {
       });
       const cap = sm.userData.captain as THREE.Object3D | undefined;
       if (cap) cap.visible = !cockpit;
+      // kokpitte ekrandaki dokunmatik dümen tek dümen olarak kalır; 3D dümen üst üste binmesin (D-76)
+      const w3 = sm.userData.wheel as THREE.Object3D | undefined;
+      if (w3) w3.visible = !cockpit;
     }
     if (cockpit && helm) {
       // Göz: dümen başı; geminin baş-kıç/yalpa hareketiyle birlikte sallanır
@@ -1032,15 +1055,21 @@ export class Scene3D {
     this.renderer.render(this.scene, this.camera);
   }
 
+  /**
+   * Çizici paylaşılır (D-75), kapatılmaz. Geometri ve malzemeler biraz gecikmeli bırakılır: yeni bölüm aynı
+   * gölgelendiricileri kullanacağı için programlar o arada önbellekten düşmez, yeniden derlenmez.
+   */
   dispose(): void {
     this.boatEnv?.dispose();
-    this.renderer.dispose();
-    this.scene.traverse((o) => {
-      const mesh = o as THREE.Mesh;
-      mesh.geometry?.dispose?.();
-      const mt = mesh.material as THREE.Material | THREE.Material[] | undefined;
-      if (Array.isArray(mt)) mt.forEach((x) => x.dispose());
-      else mt?.dispose?.();
-    });
+    const scene = this.scene;
+    setTimeout(() => {
+      scene.traverse((o) => {
+        const mesh = o as THREE.Mesh;
+        mesh.geometry?.dispose?.();
+        const mt = mesh.material as THREE.Material | THREE.Material[] | undefined;
+        if (Array.isArray(mt)) mt.forEach((x) => x.dispose());
+        else mt?.dispose?.();
+      });
+    }, 4000);
   }
 }

@@ -61,8 +61,8 @@ export class Hud {
   readonly horn: HornControl;
   private sayN = 0;
   private q = <T extends Element>(sel: string) => this.root.querySelector(sel) as T;
-  private miniBase: ImageData | null = null;
   private miniScale = 1;
+  private rig: CameraRig | null = null;
   private msgs = new MessageQueue();
   private msgHtml = '';
   private minimap: HTMLCanvasElement;
@@ -126,6 +126,7 @@ export class Hud {
 
   /** Kamera görünümüne göre: kokpitte mini harita hep açık, 180° çevirme gizli. */
   applyView(rig: CameraRig): void {
+    this.rig = rig;
     const cockpit = rig.view === 'cockpit';
     this.q<HTMLElement>('.mini').style.display = rig.mode === 'follow' || cockpit ? 'block' : 'none';
     this.q<HTMLElement>('.cam-flip').style.visibility = cockpit ? 'hidden' : 'visible';
@@ -144,17 +145,19 @@ export class Hud {
     this.msgs.reset();
   }
 
+  /**
+   * Mini harita (D-73): oyuncu merkezde, kamerayla aynı yöne döner (ana görüntüde yukarısı neresiyse mini haritada da
+   * orası), çevresindeki ~MINI_R metreyi gösterir. Hedef daire dışındaysa kenarda ok.
+   */
   private buildMinimap(cfg: MapConfig): void {
-    const n = this.minimap.width;
-    this.miniScale = n / Math.max(cfg.size.w, cfg.size.h);
+    const PX = 2.2; // taban görüntüde metre başına piksel (yakınlaştırınca keskin kalsın)
+    const k = Math.min(PX, 2400 / Math.max(cfg.size.w, cfg.size.h));
+    this.miniScale = k;
     const off = document.createElement('canvas');
-    off.width = off.height = n;
+    off.width = Math.ceil(cfg.size.w * k);
+    off.height = Math.ceil(cfg.size.h * k);
     const g = off.getContext('2d')!;
-    g.fillStyle = '#12425c';
-    g.fillRect(0, 0, n, n);
-    g.save();
-    g.translate((n - cfg.size.w * this.miniScale) / 2, (n - cfg.size.h * this.miniScale) / 2);
-    g.scale(this.miniScale, this.miniScale);
+    g.scale(k, k);
     g.fillStyle = '#16506d';
     g.fillRect(0, 0, cfg.size.w, cfg.size.h);
     const fills: Record<string, string> = { shoal: '#56b3ad', land: '#5d7b45', pier: '#c9c3b6', rock: '#55585c', wreck: '#ff8a3a' };
@@ -170,57 +173,95 @@ export class Hud {
     }
     // Harita sınırı: sarı kesik çizgi (3D'deki sarı sınır şamandıraları, D-15)
     g.strokeStyle = '#ffcc00';
-    g.lineWidth = 1.6 / this.miniScale;
-    g.setLineDash([5 / this.miniScale, 4 / this.miniScale]);
+    g.lineWidth = 3 / k;
+    g.setLineDash([10 / k, 8 / k]);
     g.strokeRect(0, 0, cfg.size.w, cfg.size.h);
-    g.setLineDash([]);
-    g.restore();
-    this.miniBase = g.getImageData(0, 0, n, n);
+    this.miniMap = off;
+  }
+
+  private miniMap: HTMLCanvasElement | null = null;
+  private miniYaw = 0;
+  /** Mini haritanın yarıçapı (metre): küçük haritada tamamı, büyükte çevre. */
+  private miniRadius(cfg: MapConfig): number {
+    return Math.max(140, Math.min(260, Math.max(cfg.size.w, cfg.size.h) * 0.2));
   }
 
   private drawMinimap(m: Mission): void {
-    if (!this.miniBase) return;
+    if (!this.miniMap) return;
     const g = this.minimap.getContext('2d')!;
     const cfg = m.world.config;
-    const n = this.minimap.width, k = this.miniScale;
-    const ox = (n - cfg.size.w * k) / 2, oy = (n - cfg.size.h * k) / 2;
-    g.putImageData(this.miniBase, 0, 0);
+    const n = this.minimap.width;
+    const R = this.miniRadius(cfg);
+    const s = n / 2 / R; // ekran px / metre
+    const k = this.miniScale;
+    const p = m.state.pos;
+    const rot = (-this.miniYaw * Math.PI) / 180;
+    const toScreen = (x: number, y: number): [number, number] => {
+      const dx = x - p.x, dy = y - p.y;
+      return [n / 2 + (dx * Math.cos(rot) - dy * Math.sin(rot)) * s, n / 2 + (dx * Math.sin(rot) + dy * Math.cos(rot)) * s];
+    };
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = '#0b2f42';
+    g.fillRect(0, 0, n, n);
+    g.save();
+    g.translate(n / 2, n / 2);
+    g.rotate(rot);
+    g.scale(s / k, s / k);
+    g.translate(-p.x * k, -p.y * k);
+    g.imageSmoothingEnabled = true;
+    g.drawImage(this.miniMap, 0, 0);
+    g.restore();
+    // hedef: içerideyse sarı daire, dışarıdaysa kenarda ok
     const z = m.level.goal.zone;
+    const [zx, zy] = toScreen(z.x, z.y);
+    const dz = Math.hypot(zx - n / 2, zy - n / 2);
     g.fillStyle = '#ffd166';
-    g.beginPath();
-    g.arc(ox + z.x * k, oy + z.y * k, Math.max(4, z.radius * k), 0, Math.PI * 2);
-    g.fill();
-    for (const n of m.npcs) {
-      g.save();
-      g.translate(ox + n.state.pos.x * k, oy + n.state.pos.y * k);
-      g.rotate((n.state.headingDeg * Math.PI) / 180);
-      const danger = m.colreg.current.some((r) => r.npcId === n.def.id);
-      g.fillStyle = danger ? '#ff5a4e' : '#9fd0ff';
-      g.strokeStyle = '#000';
-      g.lineWidth = 1;
+    if (dz < n / 2 - 6) {
       g.beginPath();
-      g.moveTo(0, -6);
-      g.lineTo(3.5, 4.5);
-      g.lineTo(-3.5, 4.5);
+      g.arc(zx, zy, Math.max(4, z.radius * s), 0, Math.PI * 2);
+      g.fill();
+    } else {
+      const a = Math.atan2(zy - n / 2, zx - n / 2);
+      g.save();
+      g.translate(n / 2 + Math.cos(a) * (n / 2 - 10), n / 2 + Math.sin(a) * (n / 2 - 10));
+      g.rotate(a + Math.PI / 2);
+      g.beginPath();
+      g.moveTo(0, -8);
+      g.lineTo(6, 4);
+      g.lineTo(-6, 4);
+      g.closePath();
+      g.fill();
+      g.restore();
+    }
+    const boat = (x: number, y: number, hdg: number, fill: string, size: number) => {
+      const [sx, sy] = toScreen(x, y);
+      g.save();
+      g.translate(sx, sy);
+      g.rotate(((hdg - this.miniYaw) * Math.PI) / 180);
+      g.fillStyle = fill;
+      g.strokeStyle = '#000';
+      g.lineWidth = 1.2;
+      g.beginPath();
+      g.moveTo(0, -size);
+      g.lineTo(size * 0.68, size * 0.75);
+      g.lineTo(-size * 0.68, size * 0.75);
       g.closePath();
       g.fill();
       g.stroke();
       g.restore();
+    };
+    for (const npc of m.npcs) {
+      const danger = m.colreg.current.some((r) => r.npcId === npc.def.id);
+      boat(npc.state.pos.x, npc.state.pos.y, npc.state.headingDeg, danger ? '#ff5a4e' : '#9fd0ff', 6);
     }
-    g.save();
-    g.translate(ox + m.state.pos.x * k, oy + m.state.pos.y * k);
-    g.rotate((m.state.headingDeg * Math.PI) / 180);
-    g.fillStyle = '#fff';
-    g.strokeStyle = '#000';
-    g.lineWidth = 1.5;
-    g.beginPath();
-    g.moveTo(0, -8);
-    g.lineTo(5.5, 6);
-    g.lineTo(-5.5, 6);
-    g.closePath();
-    g.fill();
-    g.stroke();
-    g.restore();
+    boat(p.x, p.y, m.state.headingDeg, '#fff', 8);
+    // kuzey işareti (kamera döndükçe kenarda gezer)
+    const na = rot - Math.PI / 2;
+    g.fillStyle = '#ff6b5e';
+    g.font = 'bold 13px system-ui, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('N', n / 2 + Math.cos(na) * (n / 2 - 12), n / 2 + Math.sin(na) * (n / 2 - 12));
   }
 
   /** Asistan kipi (ayarlardan): off | basic | full. */
@@ -351,6 +392,7 @@ export class Hud {
     we.classList.toggle('critical', s.flood > 0 || s.rudderJammed || s.engineHP <= 0);
     this.root.classList.toggle('danger', m.risk > 0.6 || s.flood > 0);
 
+    this.miniYaw = this.rig?.yaw ?? 0;
     this.drawMinimap(m);
   }
 

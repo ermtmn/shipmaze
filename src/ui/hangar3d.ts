@@ -4,6 +4,8 @@ import type { ShipConfig } from '../data/types';
 import { buildShipModel } from './ships3d';
 
 /** Gemi Hangarı önizlemesi: seçili gemi sakin suda yavaşça döner. Tek WebGL bağlamı, ekrandan çıkınca dispose. */
+let hangarShared: { canvas: HTMLCanvasElement; renderer: THREE.WebGLRenderer } | null = null;
+
 export class HangarPreview {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -16,8 +18,24 @@ export class HangarPreview {
   private dragX: number | null = null;
   private locked = false;
 
-  constructor(readonly canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  readonly canvas: HTMLCanvasElement;
+
+  /**
+   * Filo önizlemesi tek tuval ve tek WebGL bağlamıyla (D-75): her sayfa açılışında yeni bağlam kurmak
+   * gölgelendirici derlemesiyle gecikme yapıyordu. Yer tutucu tuval, paylaşılan tuvalle değiştirilir.
+   */
+  constructor(placeholder: HTMLCanvasElement) {
+    if (!hangarShared) {
+      const c = document.createElement('canvas');
+      hangarShared = { canvas: c, renderer: new THREE.WebGLRenderer({ canvas: c, antialias: true, alpha: true }) };
+    }
+    const canvas = hangarShared.canvas;
+    canvas.className = placeholder.className;
+    const label = placeholder.getAttribute('aria-label');
+    if (label) canvas.setAttribute('aria-label', label);
+    placeholder.replaceWith(canvas);
+    this.canvas = canvas;
+    this.renderer = hangarShared.renderer;
     // D-68: tablette arayüz büyütüldüğü için tuval de o oranda yüksek çözünürlükle çizilir
     const ui = Number(getComputedStyle(document.documentElement).getPropertyValue('--ui')) || 1;
     this.renderer.setPixelRatio(Math.min((window.devicePixelRatio || 1) * ui, 3));
@@ -36,15 +54,10 @@ export class HangarPreview {
     // tekne malzemelerine gökyüzü yansıması (D-26)
     setBoatEnvironment(skyEnvironment(this.renderer, new THREE.Color('#9fc8e6'), new THREE.Vector3(0.5, 0.7, 0.4)), 1);
     // parmakla döndür
-    canvas.addEventListener('pointerdown', (e) => { this.dragX = e.clientX; canvas.setPointerCapture(e.pointerId); });
-    canvas.addEventListener('pointermove', (e) => {
-      if (this.dragX === null) return;
-      this.angle += (e.clientX - this.dragX) * 0.012;
-      this.dragX = e.clientX;
-    });
-    const up = () => { this.dragX = null; };
-    canvas.addEventListener('pointerup', up);
-    canvas.addEventListener('pointercancel', up);
+    canvas.addEventListener('pointerdown', this.onDown);
+    canvas.addEventListener('pointermove', this.onMove);
+    canvas.addEventListener('pointerup', this.onUp);
+    canvas.addEventListener('pointercancel', this.onUp);
     this.raf = requestAnimationFrame(this.loop);
   }
 
@@ -93,9 +106,22 @@ export class HangarPreview {
     this.renderer.render(this.scene, this.camera);
   };
 
+  private onDown = (e: PointerEvent) => { this.dragX = e.clientX; this.canvas.setPointerCapture(e.pointerId); };
+  private onMove = (e: PointerEvent) => {
+    if (this.dragX === null) return;
+    this.angle += (e.clientX - this.dragX) * 0.012;
+    this.dragX = e.clientX;
+  };
+  private onUp = () => { this.dragX = null; };
+
+  /** Bağlam kapatılmaz (paylaşılan); yalnız döngü ve dinleyiciler durur, sahne bırakılır. */
   dispose(): void {
     cancelAnimationFrame(this.raf);
-    this.renderer.dispose();
-    this.renderer.forceContextLoss();
+    this.canvas.removeEventListener('pointerdown', this.onDown);
+    this.canvas.removeEventListener('pointermove', this.onMove);
+    this.canvas.removeEventListener('pointerup', this.onUp);
+    this.canvas.removeEventListener('pointercancel', this.onUp);
+    const scene = this.scene;
+    setTimeout(() => scene.traverse((o) => { (o as THREE.Mesh).geometry?.dispose?.(); }), 4000);
   }
 }

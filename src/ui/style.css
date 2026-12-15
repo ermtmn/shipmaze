@@ -559,3 +559,8 @@ label.toggle input:checked::after { transform: translateX(18px); }
 .badges li.got { background: rgb(255 209 102 / .14); border: 1px solid rgb(255 209 102 / .45); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 button.mbox { font: inherit; color: inherit; text-align: left; cursor: pointer; }
+/* D-75: bölüm hazırlanırken anında geri bildirim */
+.loading { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 30px 10px; }
+.loading-ic { font-size: 44px; animation: loading-bob 1s ease-in-out infinite alternate; }
+.loading p { margin: 0; font-weight: 700; opacity: .85; }
+@keyframes loading-bob { from { transform: translateY(-4px) rotate(-8deg); } to { transform: translateY(4px) rotate(8deg); } }

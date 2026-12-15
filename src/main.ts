@@ -1172,6 +1172,14 @@ let recorderRef: LevelRef | null = null;
 
 function startMission(lm: { level: LevelConfig; map: MapConfig }, ref?: LevelRef) {
   endSession();
+  // dokunur dokunmaz tepki (D-75): önce "hazırlanıyor" katmanı çizilsin, sahne kurulumu bir sonraki karede
+  show(`<div class="loading"><span class="loading-ic">⚓</span><p>${esc(loc(lm.level.title))}</p></div>`, 'dim');
+  const token = ++missionToken;
+  requestAnimationFrame(() => setTimeout(() => { if (token === missionToken) buildMission(lm, ref); }, 0));
+}
+let missionToken = 0;
+
+function buildMission(lm: { level: LevelConfig; map: MapConfig }, ref?: LevelRef) {
   hide();
   audio.stopMenuMusic();
   current = lm;
@@ -1381,6 +1389,7 @@ function modeResultScreen(m: Mission) {
 }
 
 function endSession() {
+  missionToken++;
   session?.destroy();
   session = null;
 }
