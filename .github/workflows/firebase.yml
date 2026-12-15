@@ -23,8 +23,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx vitest run tests/replay.test.ts
+      - run: npm ci
+        working-directory: functions
+      - run: npx tsc --noEmit -p functions
       - run: npm run build:functions
-      - run: npm ci --omit=dev
+      - run: npm prune --omit=dev
         working-directory: functions
       - name: Hizmet hesabı
         env:
