@@ -15,6 +15,7 @@ import { FakePurchaseService, InstantPurchaseService, type PurchaseService } fro
 import { HangarPreview } from './ui/hangar3d';
 import { afterInterstitial, continueNeedsAd, countCompletedLevel, rewardGranted, shouldShowInterstitial } from './services/adPolicy';
 import { FakeAdService, InstantAdService, type AdService } from './services/ads';
+import { AdMobService } from './services/admob';
 import { getLanguage, loc, setLanguage, t, type Lang } from './ui/i18n';
 import { careerChartTile, TILE_H, type ChartTextures, type ChartTex } from './ui/careerChart';
 import { chartSprites, type ChartSprites } from './ui/natureSprites';
@@ -59,9 +60,10 @@ function persist() {
 
 const audio = new GameAudio(save.settings.volumes);
 // Reklam (Faz 6-A): şimdilik sahte servis; testte anında biter. Uygulama açılışı sayılır (ilk oturum reklamsız).
-const ads: AdService = params.get('test') === '1'
+const admob = isNative() && params.get('test') !== '1' ? new AdMobService() : null;
+const ads: AdService = admob ?? (params.get('test') === '1'
   ? new InstantAdService()
-  : new FakeAdService(app, () => ({ ad: t('ad.test'), skip: t('ad.skip'), closeIn: (n) => t('ad.close_in', { n }), rewardIn: (n) => t('ad.reward_in', { n }) }));
+  : new FakeAdService(app, () => ({ ad: t('ad.test'), skip: t('ad.skip'), closeIn: (n) => t('ad.close_in', { n }), rewardIn: (n) => t('ad.reward_in', { n }) })));
 const shop: PurchaseService = params.get('test') === '1'
   ? new InstantPurchaseService()
   : new FakePurchaseService(app, () => ({ title: t('shop.fake_title'), body: (price) => t('shop.fake_body', { price }), buy: t('shop.fake_buy'), cancel: t('shop.cancel') }), (() => { try { return window.localStorage; } catch { return null; } })());
@@ -784,7 +786,10 @@ function bindExtraSettings(rerender: () => void) {
     showToast(ok ? t('shop.restored') : t('shop.nothing'));
   });
   on('policy', () => void openExternal(PRIVACY_URL));
-  on('consent', () => showToast(t('privacy.ads_consent_soon')));
+  on('consent', () => {
+    if (!admob) return showToast(t('privacy.ads_consent_soon'));
+    void admob.showPrivacyOptions().then((shown) => { if (!shown) showToast(t('privacy.ads_consent_none')); });
+  });
   on('rate', () => {
     if (isNative()) void openExternal(WRITE_REVIEW_URL);
     else showToast(t('rate.thanks_web'));
@@ -832,6 +837,8 @@ function privacyScreen(after: () => void) {
   on('ok', () => {
     save.prompts = { ...save.prompts, privacySeen: true };
     persist();
+    // izin pencereleri (UMP, ATT) gizlilik bilgisinden hemen sonra
+    void admob?.start();
     after();
   });
 }
@@ -970,9 +977,11 @@ function colregList(m: Mission): string {
 /** Sonuç ekranından çıkış: gerekiyorsa önce geçiş reklamı (doğal ara, REQ-034). */
 function leaveResult(careerOrder: number | null, go: () => void) {
   if (!shouldShowInterstitial(save.ads, { careerOrder })) return go();
-  void ads.showInterstitial().then(() => {
-    save.ads = afterInterstitial(save.ads);
-    persist();
+  void ads.showInterstitial().then((shown) => {
+    if (shown) {
+      save.ads = afterInterstitial(save.ads);
+      persist();
+    }
     go();
   });
 }
@@ -990,6 +999,8 @@ function bindRevive() {
     if (!continueNeedsAd(save.ads)) return go();
     void ads.showRewarded().then((r) => {
       if (rewardGranted(r)) go();
+      // reklam bulunamadıysa (dolum yok / çevrimdışı) oyuncu cezalandırılmaz
+      else if (r === 'unavailable') { showToast(t('ad.unavailable')); go(); }
       else showToast(t('ad.no_reward'));
     });
   });
@@ -1120,6 +1131,7 @@ void initNative(() => {
 });
 
 // harita resimleri ve doğa modelleri açılışta yüklenmeye başlar (menü haritası beklemesin, D-48)
+if (save.prompts.privacySeen && !save.ads.removeAds) void admob?.start();
 void chartSprites();
 void chartManifest();
 // geliştirici aracı (D-58): ?chartgen=1 ile karoları 3× çizip WebP olarak döndürür (tools/render-chart.py)

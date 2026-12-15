@@ -1,0 +1,26 @@
+rules_version = '2';
+// ShipMaze Firestore kuralları (D-61) — en az yetki:
+// - players/{uid}: oyuncu yalnız kendi belgesini okur/yazar (anonim giriş uid'si).
+// - leaderboards/**: herkes okur, kimse doğrudan yazamaz (skorlar yalnız Cloud Functions submitRun ile, yeniden oynatma doğrulamasından sonra).
+// - transferCodes/**: istemciye kapalı (Functions createTransferCode / redeemTransferCode).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /players/{uid} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'updatedAt', 'removeAds', 'version'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 16;
+    }
+    match /leaderboards/{board}/entries/{uid} {
+      allow read: if true;
+      allow write: if false;
+    }
+    match /transferCodes/{code} {
+      allow read, write: if false;
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
