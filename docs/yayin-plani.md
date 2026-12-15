@@ -67,7 +67,7 @@ Hepsi web'de sahte (fake) servislerle çalışır ve testlenir; gerçek SDK'lar 
 - AdMob yayıncı: `pub-7404929487301539` (azaleasan.com/app-ads.txt yayında)
 - AdMob geçiş (interstitial): `ca-app-pub-7404929487301539/5698838095`
 - AdMob ödüllü (rewarded, devam et): `ca-app-pub-7404929487301539/1404369869`
-- AdMob App ID (`ca-app-pub-…~…`): bekleniyor
+- AdMob App ID: `ca-app-pub-7404929487301539~7726235635`
 - Gizlilik politikası: https://azaleasan.com/shipmaze/privacy/ · tanıtım: https://azaleasan.com/shipmaze/
 
 ## Sıra
