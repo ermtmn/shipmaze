@@ -7,7 +7,7 @@ name: Mobile
 on:
   push:
     branches: [main]
-    paths-ignore: ['docs/**', '**/*.md']
+    paths-ignore: ['docs/**', '**/*.md', 'functions/**', 'vite.functions.config.ts', 'firestore.*', 'firebase.json', '.firebaserc', '.github/workflows/firebase.yml']
   workflow_dispatch:
     inputs:
       testflight:
