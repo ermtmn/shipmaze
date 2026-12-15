@@ -33,6 +33,19 @@ const content = loadContent();
 const app = document.getElementById('app')!;
 const gameRoot = document.createElement('div');
 gameRoot.id = 'game';
+/**
+ * Tablet ölçeği (D-68, iPad): arayüz telefon için tasarlandı (~430×900 mantıksal piksel). Büyük ekranda menü ve
+ * HUD bu boyutta yerleşip `transform: scale` ile büyütülür; böylece dokunma hedefleri ve yazılar orantılı kalır.
+ * transform, getBoundingClientRect'e yansıdığı için dümen ve gaz kolu hesapları değişmez.
+ */
+export const uiScale = (w: number, h: number): number => Math.round(Math.min(1.7, Math.max(1, Math.min(w / 430, h / 900))) * 100) / 100;
+function applyUiScale() {
+  const s = uiScale(window.innerWidth, window.innerHeight);
+  document.documentElement.style.setProperty('--ui', String(s));
+  document.documentElement.classList.toggle('ui-scaled', s > 1.03);
+}
+applyUiScale();
+window.addEventListener('resize', applyUiScale);
 const overlay = document.createElement('div');
 overlay.id = 'overlay';
 const toast = document.createElement('div');

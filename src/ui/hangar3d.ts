@@ -18,7 +18,9 @@ export class HangarPreview {
 
   constructor(readonly canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    // D-68: tablette arayüz büyütüldüğü için tuval de o oranda yüksek çözünürlükle çizilir
+    const ui = Number(getComputedStyle(document.documentElement).getPropertyValue('--ui')) || 1;
+    this.renderer.setPixelRatio(Math.min((window.devicePixelRatio || 1) * ui, 3));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.scene.add(new THREE.HemisphereLight('#cfe8ff', '#1d3a44', 1.1));

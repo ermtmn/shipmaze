@@ -502,3 +502,11 @@ ol.board li.me { background: rgb(255 209 102 / .22); outline: 1px solid rgb(255 
 /* D-66: aktarma kodu */
 .tx-code { font: 800 34px/1.1 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .12em; color: #ffd166; margin: 6px 0; user-select: all; -webkit-user-select: all; }
 #tx-in { font: 700 24px ui-monospace, Menlo, monospace; letter-spacing: .1em; text-align: center; text-transform: uppercase; padding: 10px; border-radius: 12px; border: 1px solid rgb(255 255 255 / .3); background: rgb(0 0 0 / .25); color: inherit; }
+
+/* D-68: tablet ölçeği — menü ve HUD telefon boyutunda yerleşir, büyütülür */
+.ui-scaled #overlay, .ui-scaled .hud {
+  inset: auto; left: 0; top: 0;
+  width: calc(100% / var(--ui)); height: calc(100% / var(--ui));
+  transform: scale(var(--ui)); transform-origin: 0 0;
+}
+.ui-scaled #toast { scale: var(--ui); }
