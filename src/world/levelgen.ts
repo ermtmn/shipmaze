@@ -155,13 +155,15 @@ function attempt(n: number, sub: number, ship: ShipConfig, catalog: Record<strin
   const diff = Math.min(1, Math.max(0, (n - 7) / 90));
   const R = turnRadius(ship);
   // kanal yarı genişliği: küçükte rahat, zorlaştıkça daralır; büyük gemide dönüş için pay
-  const hw0 = Math.max(26, B * 4 + L * 0.45, R * 0.22) * (1.55 - 0.5 * diff) * (sub > 3 ? 1.15 : 1);
+  // D-78: kanal daha dar başlar ve zorlukla daha çok daralır (eski: 1,55 → 1,05)
+  const hw0 = Math.max(24, B * 3.6 + L * 0.42, R * 0.2) * (slalom ? 1.55 - 0.5 * diff : 1.32 - 0.5 * diff) * (sub > 3 ? 1.15 : 1);
   const dur = targetDuration(n);
   const H = Math.round(Math.max(dur * cruise + 2 * L + 160, 10 * L + 260, 420));
   // kıvrım: dalga boyu ve genlik, eğrilik yarıçapı ≥ 2,2 × dönüş yarıçapı olacak şekilde
   const lambda = Math.max(H / (1.4 + r() * 1.6 + diff * 1.5), 260);
   const maxA = (lambda * lambda) / (4 * Math.PI * Math.PI * Math.max(2.2 * R, 40));
-  const A = Math.min(maxA, hw0 * (0.8 + diff * 1.4), lambda * 0.18) * (0.5 + r() * 0.5);
+  // D-78: kıvrımlar daha belirgin (dönüş yarıçapı sınırı korunur)
+  const A = slalom ? Math.min(maxA, hw0 * (0.8 + diff * 1.4), lambda * 0.18) * (0.5 + r() * 0.5) : Math.min(maxA, hw0 * (1.1 + diff * 1.6), lambda * 0.2) * (0.72 + r() * 0.28);
   const ph = r() * Math.PI * 2;
   const W = Math.round(2 * (A + hw0 * 1.35) + 200);
   const cx = (y: number) => W / 2 + A * Math.sin((2 * Math.PI * y) / lambda + ph);
@@ -213,8 +215,9 @@ function attempt(n: number, sub: number, ship: ShipConfig, catalog: Record<strin
 
   // engeller: kayalar ve sığlıklar kanal kenarına yakın, karşı tarafta geniş yol bırakır
   // slalom (günlük görev, D-42): daha çok engel, kanalın ortasına yakın, iki yana sırayla → zikzak gerekir
-  const nObs = slalom ? Math.min(14, 7 + Math.floor(diff * 6 + r() * 2)) : Math.min(10, 4 + Math.floor(diff * 7 + r() * 2));
-  const reach = slalom ? 0.42 - (sub > 3 ? 0.08 : 0) - (sub > 7 ? 0.08 : 0) : 0.7;
+  // D-78: kariyerde de engeller kanalın içine uzanır (kenarda değil): baştan 0,62, sonda 0,44 → zikzak gerekir
+  const nObs = slalom ? Math.min(16, 9 + Math.floor(diff * 6 + r() * 2)) : Math.min(12, 5 + Math.floor(diff * 7 + r() * 2));
+  const reach = slalom ? 0.42 - (sub > 3 ? 0.08 : 0) - (sub > 7 ? 0.08 : 0) : 0.62 - 0.12 * diff + (sub > 3 ? 0.08 : 0) + (sub > 7 ? 0.08 : 0);
   const span = spawnY - goalY - 2 * L - 80;
   for (let i = 0; i < nObs; i++) {
     const y = goalY + L + 40 + (span * (i + 0.5)) / nObs + (r() - 0.5) * 30;
@@ -222,13 +225,13 @@ function attempt(n: number, sub: number, ship: ShipConfig, catalog: Record<strin
     const side = i % 2 ? 1 : -1;
     const k = hw(y);
     const ox = cx(y) + side * k * reach;
-    const rad = Math.max(5, k * (slalom ? 0.18 : 0.13));
+    const rad = Math.max(5, k * (slalom ? 0.18 : 0.14 + 0.02 * diff));
     if (r() < 0.6) {
       areas.push({ kind: 'rock', points: octagon(ox, y, rad, r) });
       // kardinal şamandıra: tehlikenin kanal tarafında, güvenli suyu gösterir (her kayaya değil, kanal tıkanmasın)
       if (i % 2 === 0) buoys.push({ x: Math.round(cx(y) + side * k * 0.6), y: Math.round(y - rad - 6), type: side < 0 ? 'east' : 'west' });
     } else {
-      areas.push({ kind: 'shoal', depth: Math.max(0.6, Math.round(ship.draft * 0.5 * 10) / 10), points: octagon(cx(y) + side * k * (slalom ? reach + 0.06 : 0.78), y, rad, r) });
+      areas.push({ kind: 'shoal', depth: Math.max(0.6, Math.round(ship.draft * 0.5 * 10) / 10), points: octagon(cx(y) + side * k * (reach + 0.06), y, rad, r) });
     }
   }
   // yolda kalmış tekneler ve deniz feneri (D-12): ilk üretilen bölümden itibaren, zorlukla artar.
@@ -407,7 +410,7 @@ export function validateBuilt(b: Built, catalog: Record<string, ShipConfig>): st
   const errs: string[] = [];
   const world = new WorldMap(b.map);
   const ship = catalog[b.level.shipIds[0]!]!;
-  const reach = checkReachability(b.level, world, ship, ship.dimensions.beam * 0.5);
+  const reach = checkReachability(b.level, world, ship, Math.max(3, ship.dimensions.beam * 0.5));
   if (!reach.spawnOk) errs.push('başlangıç güvenli değil');
   else if (!reach.goalOk) errs.push('hedefte güvenli su yok');
   else if (!reach.reachable) errs.push('güvenli rota yok');
