@@ -11,6 +11,7 @@ import {
 } from '../src/data/save/save';
 import saveV5 from './fixtures/save_v5.json';
 import saveV6 from './fixtures/save_v6.json';
+import saveV7 from './fixtures/save_v7.json';
 
 class MemoryStore implements KeyValueStore {
   data = new Map<string, string>();
@@ -101,12 +102,12 @@ describe('Kayıt göçü (migration)', () => {
     const kv: KeyValueStore = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => void mem.set(k, v) };
     const { save, recovered } = loadSave(kv, () => 'yeni');
     expect(recovered).toBe(false);
-    expect(save.schemaVersion).toBe(7);
+    expect(save.schemaVersion).toBe(8);
     expect(save.playerName).toBe('Erman');
     expect(save.stars.proto_001).toBe(3);
     expect(save.ads.removeAds).toBe(false);
     writeSave(kv, save);
-    expect(JSON.parse(mem.get(SAVE_KEY)!).schemaVersion).toBe(7);
+    expect(JSON.parse(mem.get(SAVE_KEY)!).schemaVersion).toBe(8);
   });
 
   it('gerçek v6 kayıt dosyası v7\'ye yükselir: satın alma korunur, gizlilik bilgisi bir kez gösterilir', () => {
@@ -114,11 +115,23 @@ describe('Kayıt göçü (migration)', () => {
     const kv: KeyValueStore = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => void mem.set(k, v) };
     const { save, recovered } = loadSave(kv, () => 'yeni');
     expect(recovered).toBe(false);
-    expect(save.schemaVersion).toBe(7);
+    expect(save.schemaVersion).toBe(8);
     expect(save.ads.removeAds).toBe(true);
     expect(save.prompts).toEqual({ rateShown: true, privacySeen: false });
     writeSave(kv, save);
-    expect(JSON.parse(mem.get(SAVE_KEY)!).schemaVersion).toBe(7);
+    expect(JSON.parse(mem.get(SAVE_KEY)!).schemaVersion).toBe(8);
+  });
+
+  it('gerçek v7 kayıt v8\'e yükselir: dokunulmamış ses düzeyleri yeni varsayılana geçer (D-79)', () => {
+    const s = migrateSave(saveV7);
+    expect(s.schemaVersion).toBe(8);
+    expect(s.settings.volumes).toEqual({ music: 0.4, sfx: 0.6, ambient: 0.45, assistant: 0.3 });
+    expect(s.ads.removeAds).toBe(true);
+  });
+
+  it('v7 → v8: oyuncunun değiştirdiği ses düzeyleri korunur', () => {
+    const custom = { ...saveV7, settings: { ...saveV7.settings, volumes: { music: 0, sfx: 1, ambient: 0.6, assistant: 0.9 } } };
+    expect(migrateSave(custom).settings.volumes).toEqual({ music: 0, sfx: 1, ambient: 0.6, assistant: 0.9 });
   });
 
   it('gelecek sürüm kaydını reddeder (veri kaybı yerine hata)', () => {

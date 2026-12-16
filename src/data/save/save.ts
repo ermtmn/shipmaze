@@ -9,11 +9,11 @@ import { validateSave } from '../validate';
  *   2) MIGRATIONS'a (eski → yeni) bir adım eklenir,
  *   3) tests/save.test.ts'ye eski sürüm örneği (fixture) eklenir.
  */
-export const SAVE_SCHEMA_VERSION = 7;
+export const SAVE_SCHEMA_VERSION = 8;
 
 export const DEFAULT_SETTINGS: PlayerSettings = {
   language: 'tr',
-  volumes: { music: 0.7, sfx: 0.8, ambient: 0.6, assistant: 0.9 },
+  volumes: { music: 0.4, sfx: 0.6, ambient: 0.45, assistant: 0.3 },
   vibration: true,
   largeText: false,
   colorBlindShapes: false,
@@ -73,6 +73,17 @@ const MIGRATIONS: Record<number, (s: AnySave) => AnySave> = {
   5: (s) => ({ ...s, schemaVersion: 6, ads: { removeAds: false, levelsSinceAd: 0, sessions: 1, firstSessionAt: 0 } }),
   /** v6 → v7: ilk açılış gizlilik bilgisi (REQ-037). Mevcut oyuncuya da bir kez gösterilir. */
   6: (s) => ({ ...s, schemaVersion: 7, prompts: { ...(s.prompts as Record<string, unknown>), privacySeen: false } }),
+  /**
+   * v7 → v8 (D-79): yeni varsayılan ses düzeyleri (müzik 40, efekt 60, ortam 45, uyarı 30).
+   * Yalnız oyuncu ayarlara hiç dokunmadıysa (eski varsayılanlar aynen duruyorsa) değiştirilir.
+   */
+  7: (s) => {
+    const settings = { ...(s.settings as Record<string, unknown>) };
+    const v = settings.volumes as Record<string, unknown> | undefined;
+    const old = { music: 0.7, sfx: 0.8, ambient: 0.6, assistant: 0.9 };
+    if (v && (Object.keys(old) as (keyof typeof old)[]).every((k) => v[k] === old[k])) settings.volumes = { ...DEFAULT_SETTINGS.volumes };
+    return { ...s, schemaVersion: 8, settings };
+  },
 };
 
 export class SaveMigrationError extends Error {}

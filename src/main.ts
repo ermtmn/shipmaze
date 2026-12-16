@@ -586,11 +586,12 @@ function homeScreen() {
     sc.scrollTop += nr.top - sr.top - sr.height * 0.55;
   }
   mountCareerChart(stack, sc);
-  // geliştirici modunda herhangi bir durak, normalde yalnızca sıradaki durak başlatılır
+  // D-80: geçilmiş bölümler ve sıradaki durak oynanabilir; açılmamış duraklar kilitli (geliştirici modunda hepsi açık)
   overlay.querySelectorAll<SVGGElement>('.node').forEach((g) =>
     g.addEventListener('click', () => {
       const n = Number(g.dataset.order);
-      if (DEV || n === cur) playLevel(n);
+      if (DEV || n === cur || g.classList.contains('done')) playLevel(n);
+      else showToast(t('menu.level_locked'));
     }),
   );
   overlay.querySelectorAll<HTMLElement>('[data-act="play"]').forEach((b) => b.addEventListener('click', () => { audio.unlock(); playLevel(cur); }));

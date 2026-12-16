@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 7,
+  "playerId": "fixture-v7",
+  "playerName": "Erman",
+  "endless": {
+    "bestStreak": 3,
+    "bestScore": 241,
+    "runs": 4
+  },
+  "daily": {
+    "date": "2026-12-13",
+    "best": 78,
+    "stars": 2
+  },
+  "prompts": {
+    "rateShown": true,
+    "privacySeen": true
+  },
+  "localRevision": 17,
+  "completedLevels": [
+    "proto_001",
+    "proto_002",
+    "proto_003"
+  ],
+  "stars": {
+    "proto_001": 3,
+    "proto_002": 2,
+    "proto_003": 1
+  },
+  "bestScores": {
+    "proto_001": 93,
+    "proto_002": 81,
+    "proto_003": 62
+  },
+  "currencies": {
+    "coins": 0
+  },
+  "unlockedShips": [
+    "bowrider"
+  ],
+  "upgrades": {},
+  "xp": 0,
+  "achievements": [],
+  "settings": {
+    "language": "tr",
+    "volumes": {
+      "music": 0.7,
+      "sfx": 0.8,
+      "ambient": 0.6,
+      "assistant": 0.9
+    },
+    "vibration": true,
+    "largeText": false,
+    "colorBlindShapes": false,
+    "assistantMode": "basic"
+  },
+  "pendingSyncEvents": [],
+  "ads": {
+    "removeAds": true,
+    "levelsSinceAd": 2,
+    "sessions": 4,
+    "firstSessionAt": 1765700000000
+  }
+}

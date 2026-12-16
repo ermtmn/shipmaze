@@ -1,7 +1,7 @@
 {
   "$id": "save.schema.json",
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "SaveGame (schemaVersion 7)",
+  "title": "SaveGame (schemaVersion 8)",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -54,7 +54,7 @@
   },
   "properties": {
     "schemaVersion": {
-      "const": 7
+      "const": 8
     },
     "playerId": {
       "type": "string",
