@@ -19,6 +19,8 @@ export const FULL_MAX_MAP = 500;
 export const ZOOM_MAX = 1.8;
 const FOLLOW_TAU = 0.5;
 const LOOK_AHEAD_SEC = 1.6;
+/** Öndeki pay, görüş mesafesinin bu oranını aşmaz: yakınlaştırınca tekne ekranda kalır (D-82). */
+const LOOK_AHEAD_MAX = 0.18;
 
 export interface View3D {
   width: number;
@@ -115,7 +117,7 @@ export class CameraRig {
     if (this.mode === 'full' && this.zoom >= 0.95) goal = { x: this.mapW / 2, y: this.mapH / 2 };
     else {
       const f = headingVec(headingDeg);
-      const ahead = Math.max(0, speed) * LOOK_AHEAD_SEC;
+      const ahead = Math.min(Math.max(0, speed) * LOOK_AHEAD_SEC, this.distance * LOOK_AHEAD_MAX);
       goal = { x: ship.x + f.x * ahead, y: ship.y + f.y * ahead };
     }
     this.yaw += (this.yawGoal - this.yaw) * smoothFactor(dt, 0.18);

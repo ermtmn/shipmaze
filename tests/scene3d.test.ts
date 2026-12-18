@@ -71,3 +71,18 @@ describe('Tam görünüm sınırı', () => {
     expect(chooseMode(1400, 2000, 70, { width: 390, height: 844 }).mode).toBe('follow');
   });
 });
+
+describe('kamera yakınlaştırma odağı (D-82)', () => {
+  it('tam yakınlaştırmada hızlı giderken de odak teknenin yakınında kalır', () => {
+    const rig = new CameraRig();
+    rig.configure(3000, 3000, 8, { width: 400, height: 860 }, { x: 1000, y: 1000 });
+    rig.setZoom(0.3);
+    for (let i = 0; i < 600; i++) rig.update({ x: 1000, y: 1000 }, 0, 15, 1 / 60);
+    const off = Math.hypot(rig.target.x - 1000, rig.target.y - 1000);
+    expect(off).toBeLessThanOrEqual(rig.distance * 0.18 + 0.01);
+    rig.setZoom(1);
+    for (let i = 0; i < 600; i++) rig.update({ x: 1000, y: 1000 }, 0, 15, 1 / 60);
+    expect(Math.hypot(rig.target.x - 1000, rig.target.y - 1000)).toBeGreaterThan(15);
+  });
+});
+
