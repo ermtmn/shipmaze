@@ -73,9 +73,11 @@ Claude bu listeyi, ürün sahibi "yayına/incelemeye gönderelim" dediğinde **m
 5. Yayından sonra: AdMob → uygulama → App store details → Add (mağaza bağlantısı).
 
 **Claude**
-1. Mağaza ekran görüntülerini yenile (yeni simge D-83 ve Piri Reis haritası D-84; iPhone 1206×2622 + iPad 2064×2752, TR + EN).
+1. ~~Mağaza ekran görüntülerini yenile~~ — 2026-12-19 üretildi (Piri Reis haritası, 6 bölüm geçilmiş; iPhone 1206×2622 + iPad 2064×2752, TR + EN, JPEG); ürün sahibi App Store Connect'e yükleyecek.
 2. Release derlemesi: `gh workflow run mobile.yml --ref main -f testflight=true -f release=true` (canlı AdMob birimleri).
 3. Son `npm run check` + sürüm numarası 1.0.0.
+
+**Ürün sahibi onayları (2026-12-19):** 7–10 ve 20–30. bölüm zorluğu, motor sesi (D-81), tam yakınlaştırma kamerası (D-82) tamam.
 
 **Tamamlananlar (güvenlik, D-85):** App Check zorunlu (Functions kodda; Firestore ve Authentication konsolda, 2026-12-19 dışarıdan doğrulandı) · Firebase iOS anahtarı iOS uygulamalarına ve gerekli API'lere kısıtlı (2026-12-19).
 
