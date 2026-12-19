@@ -62,6 +62,23 @@ Hepsi web'de sahte (fake) servislerle çalışır ve testlenir; gerçek SDK'lar 
 4. AdMob hesabı → iOS uygulaması ekle → *Uygulama kimliği* ve 2 reklam birimi (geçiş, ödüllü). Bu kimlikler gizli değildir, sohbete yazılabilir.
 5. Satın alma ürünü (Apple ID 6847072629): App Store Connect → uygulama → Uygulama İçi Satın Alımlar → Tüketilmeyen, `com.azaleasan.shipmaze.removeads`, 0,99 $.
 
+## G. Canlıya geçmeden önce kontrol listesi (2026-12-19 durumu)
+Claude bu listeyi, ürün sahibi "yayına/incelemeye gönderelim" dediğinde **mutlaka hatırlatır**.
+
+**Ürün sahibi**
+1. App Store Connect → Business → Paid Apps Agreement + vergi + banka (bekliyor).
+2. TestFlight'ta "Reklamları kaldır" satın almasını sandbox hesabıyla dene (satın al + geri yükle).
+3. **Google Cloud faturalandırma:** proje ücretsiz deneme hesabında (kredi bitiş ~2027-03-15). Deneme bitince Cloud Functions durur → skor tablosu / skor gönderme / aktarma kodu bozulur. Yayından önce üst banttan **Upgrade** (tam hesap); hemen ardından Billing → Budgets & alerts → aylık 10 $, %50/%90/%100 e-posta.
+4. Release derlemesi gelince: App Store Connect → sürüm → Add Build + "Remove Ads" satın alımını ekle → Add for Review.
+5. Yayından sonra: AdMob → uygulama → App store details → Add (mağaza bağlantısı).
+
+**Claude**
+1. Mağaza ekran görüntülerini yenile (yeni simge D-83 ve Piri Reis haritası D-84; iPhone 1206×2622 + iPad 2064×2752, TR + EN).
+2. Release derlemesi: `gh workflow run mobile.yml --ref main -f testflight=true -f release=true` (canlı AdMob birimleri).
+3. Son `npm run check` + sürüm numarası 1.0.0.
+
+**Tamamlananlar (güvenlik, D-85):** App Check zorunlu (Functions kodda; Firestore ve Authentication konsolda, 2026-12-19 dışarıdan doğrulandı) · Firebase iOS anahtarı iOS uygulamalarına ve gerekli API'lere kısıtlı (2026-12-19).
+
 ## Kimlikler (gizli değil)
 - App Store Apple ID: `6847072629` · satın alma ürünü `com.azaleasan.shipmaze.removeads`
 - AdMob yayıncı: `pub-7404929487301539` (azaleasan.com/app-ads.txt yayında)
