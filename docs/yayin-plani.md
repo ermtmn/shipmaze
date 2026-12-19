@@ -62,22 +62,18 @@ Hepsi web'de sahte (fake) servislerle çalışır ve testlenir; gerçek SDK'lar 
 4. AdMob hesabı → iOS uygulaması ekle → *Uygulama kimliği* ve 2 reklam birimi (geçiş, ödüllü). Bu kimlikler gizli değildir, sohbete yazılabilir.
 5. Satın alma ürünü (Apple ID 6847072629): App Store Connect → uygulama → Uygulama İçi Satın Alımlar → Tüketilmeyen, `com.azaleasan.shipmaze.removeads`, 0,99 $.
 
-## G. Canlıya geçmeden önce kontrol listesi (2026-12-19 durumu)
-Claude bu listeyi, ürün sahibi "yayına/incelemeye gönderelim" dediğinde **mutlaka hatırlatır**.
+## G. Canlıya geçiş takvimi ve kontrol listesi (2026-12-19'da kuruldu)
+Claude bu listeyi, ürün sahibi "yayına/incelemeye gönderelim" dediğinde **mutlaka hatırlatır**. App Store Connect'te şu an 90 numaralı derleme (v0.31.0, test reklamları) sürüme ekli; incelemeye gidecek olan 1.0.0 derlemesidir.
 
-**Ürün sahibi**
-1. App Store Connect → Business → Paid Apps Agreement + vergi + banka (bekliyor).
-2. TestFlight'ta "Reklamları kaldır" satın almasını sandbox hesabıyla dene (satın al + geri yükle).
-3. **Google Cloud faturalandırma:** proje ücretsiz deneme hesabında (kredi bitiş ~2027-03-15). Deneme bitince Cloud Functions durur → skor tablosu / skor gönderme / aktarma kodu bozulur. Yayından önce üst banttan **Upgrade** (tam hesap); hemen ardından Billing → Budgets & alerts → aylık 10 $, %50/%90/%100 e-posta.
-4. Release derlemesi gelince: App Store Connect → sürüm → Add Build + "Remove Ads" satın alımını ekle → Add for Review.
-5. Yayından sonra: AdMob → uygulama → App store details → Add (mağaza bağlantısı).
+1. **Pazartesi 21 Aralık akşam — ürün sahibi:** Business → Agreements: Paid Apps Agreement kabul + Tax (W-8BEN) + Banking. Durum "Active" olana kadar birkaç saat–1 gün sürebilir. Aynı akşam: Users and Access → Sandbox → Test Accounts → kişisel Apple ID'den farklı bir e-postayla sandbox test hesabı.
+2. **Sözleşme Active olunca — ürün sahibi:** TestFlight'taki 90 numaralı derlemede Ayarlar → Reklamları kaldır → satın al (sandbox hesabı); uygulamayı silip kur → Satın alımları geri yükle. Sonucu Claude'a bildir.
+3. **Test temizse, aynı gün — Claude:** sürüm 1.0.0, son `npm run check`, release derlemesi (canlı AdMob birimleri): `gh workflow run mobile.yml --ref main -f testflight=true -f release=true`; TestFlight'a düştüğünde derleme numarasını bildirir. Menü altındaki "· test" yazısı kaybolmuş olmalı.
+4. **İncelemeye göndermeden — ürün sahibi:** Google Cloud → üst banttan Upgrade (deneme hesabı ~2027-03-15'te biter; geçilmezse Functions durur) + Billing → Budgets & alerts (aylık 10 $, %50/%90/%100).
+5. **Gönderim — ürün sahibi:** sürüm sayfası → Build: 1.0.0 derlemesini seç (90'ın yerine) → In-App Purchases and Subscriptions: "Remove Ads" ekle → ekran görüntüleri (TR + EN) ve inceleme notu kontrol → Version Release: "Manually release this version" → Add for Review → Submit.
+6. **İnceleme (genelde 1–2 gün):** red gelirse metni Claude'a ilet, birlikte yanıtlanır.
+7. **Onaydan sonra:** ürün sahibi "Release this version"; AdMob → uygulama → App store details → Add. Claude: Firebase App Check / skor tablosu / moderasyon kayıtlarını ilk günlerde kontrol eder. Android (Google Play) sonraki adım; öncesinde eski Android yuvarlak simgesinin kırpılması düzeltilecek (D-83).
 
-**Claude**
-1. ~~Mağaza ekran görüntülerini yenile~~ — 2026-12-19 üretildi (Piri Reis haritası, 6 bölüm geçilmiş; iPhone 1206×2622 + iPad 2064×2752, TR + EN, JPEG); ürün sahibi App Store Connect'e yükleyecek.
-2. Release derlemesi: `gh workflow run mobile.yml --ref main -f testflight=true -f release=true` (canlı AdMob birimleri).
-3. Son `npm run check` + sürüm numarası 1.0.0.
-
-**Ürün sahibi onayları (2026-12-19):** 7–10 ve 20–30. bölüm zorluğu, motor sesi (D-81), tam yakınlaştırma kamerası (D-82) tamam.
+**Ürün sahibi onayları (2026-12-19):** 7–10 ve 20–30. bölüm zorluğu, motor sesi (D-81), tam yakınlaştırma kamerası (D-82) tamam. Mağaza ekran görüntüleri yenilendi (iPhone 1206×2622 "Dynamic Island medium display", iPad 13" 2064×2752, TR + EN).
 
 **Tamamlananlar (güvenlik, D-85):** App Check zorunlu (Functions kodda; Firestore ve Authentication konsolda, 2026-12-19 dışarıdan doğrulandı) · Firebase iOS anahtarı iOS uygulamalarına ve gerekli API'lere kısıtlı (2026-12-19).
 
