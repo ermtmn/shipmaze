@@ -270,7 +270,7 @@ let chartCache: { box: HTMLDivElement; slots: HTMLDivElement[]; done: Set<number
  * D-58: menü haritasının zemini önceden, 3× çözünürlükte çizilip WebP karolar olarak gelir (public/chart/).
  * İmza (harita boyutu, karo yüksekliği, durak yerleri, çizim sürümü) uyuşmazsa telefonda çizime düşülür.
  */
-const CHART_ART_VERSION = 3;
+const CHART_ART_VERSION = 4;
 function chartSig(): string {
   const nodes = Array.from({ length: CAREER_COUNT }, (_, i) => mapPos(i + 1)).map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(';');
   return String(hash32(`${MAP_W}|${MAP_H}|${TILE_H}|${CHART_ART_VERSION}|${nodes}`));
@@ -411,6 +411,9 @@ function mountDrawnChart(stack: HTMLElement, scroller: HTMLElement): void {
   });
 }
 
+/** D-84: geçilen durağın balmumu mühür biçimi (16 köşeli, hafif dalgalı). */
+const SEAL_PTS = Array.from({ length: 16 }, (_, k) => { const r = k % 2 ? 18.5 : 16.5, a = (k * Math.PI) / 8; return `${(r * Math.cos(a)).toFixed(1)},${(r * Math.sin(a)).toFixed(1)}`; }).join(' ');
+
 /** Kariyer haritası: durakların, rotanın ve konu etiketlerinin katmanı (zemin tuval ayrı). */
 function careerMapSVG(cur: number): string {
   const W = MAP_W, H = MAP_H, STEP = MAP_STEP, pos = mapPos;
@@ -427,7 +430,7 @@ function careerMapSVG(cur: number): string {
   const labels = BANDS.map(([a]) => {
     const y = pos(a).y + STEP / 2 - 8;
     const txt = esc(t(career[a - 1]!.themeKey));
-    return `<g transform="translate(10 ${y})"><rect x="0" y="-15" width="${Math.min(W - 20, txt.length * 7.2 + 18)}" height="22" rx="11" fill="#08202e" fill-opacity=".78" stroke="#c9a24a" stroke-opacity=".6"/><text x="9" y="1" class="band-label">${txt}</text></g>`;
+    return `<g transform="translate(10 ${y})"><rect x="0" y="-15" width="${Math.min(W - 20, txt.length * 7 + 20)}" height="22" rx="4" fill="#f1dfb4" fill-opacity=".94" stroke="#2a1d12" stroke-width=".9"/><text x="9" y="1" class="band-label">${txt}</text></g>`;
   }).join('');
   const nodes = career
     .map((m) => {
@@ -437,19 +440,19 @@ function careerMapSVG(cur: number): string {
       const isCur = m.order === cur;
       const cls = done ? 'done' : isCur ? 'cur' : 'locked';
       const night = m.timeOfDay === 'night' ? '<circle r="5" cx="14" cy="-14" fill="#c9d6ff"/><circle r="4" cx="16" cy="-16" fill="#0d2f4a"/>' : '';
-      const starsTxt = done ? `<text y="33" class="node-stars">${'★'.repeat(st)}${'☆'.repeat(3 - st)}</text>` : '';
+      const starsTxt = done ? `<text y="-25" class="node-stars">${'★'.repeat(st)}<tspan class="empty">${'★'.repeat(3 - st)}</tspan></text>` : '';
       return `<g class="node ${cls}" data-level="${esc(m.id)}" data-order="${m.order}" transform="translate(${p.x.toFixed(1)} ${p.y})">
-        <circle r="${isCur ? 24 : 19}" class="node-halo"/>
-        <circle r="${isCur ? 22 : 17}" class="node-c"/>
+        <circle r="${isCur ? 27 : 19}" class="node-halo"/>
+        ${done ? `<polygon class="node-c" points="${SEAL_PTS}"/><circle r="12.5" class="node-ring"/>` : `<circle r="${isCur ? 22 : 16}" class="node-c"/>${isCur ? '<circle r="17.5" class="node-ring"/>' : ''}`}
         <text y="5" class="node-n">${m.order}</text>${starsTxt}${night}
       </g>`;
     })
     .join('');
-  const ship = `<g transform="translate(${curP.x.toFixed(1)} ${curP.y - 40})"><g class="map-ship"><path d="M0 -14 C6 -7 6.5 0 6 10 L-6 10 C-6.5 0 -6 -7 0 -14Z" fill="#fff" stroke="#0d2b3a" stroke-width="1.6"/><rect x="-3" y="-2" width="6" height="5" fill="#1d3f50"/></g></g>
-    <g transform="translate(${curP.x.toFixed(1)} ${curP.y + 36})"><rect x="-44" y="-11" width="88" height="20" rx="10" fill="#ffd166"/><text y="4" class="here">${t('menu.you_are_here')}</text></g>`;
+  const ship = `<g transform="translate(${curP.x.toFixed(1)} ${curP.y - 40})"><g class="map-ship"><path d="M0 -14 C6 -7 6.5 0 6 10 L-6 10 C-6.5 0 -6 -7 0 -14Z" fill="#f4ead2" stroke="#2a1d12" stroke-width="1.6"/><rect x="-3" y="-2" width="6" height="5" fill="#a8321f"/></g></g>
+    <g transform="translate(${curP.x.toFixed(1)} ${curP.y + 36})"><rect x="-44" y="-11" width="88" height="20" rx="4" fill="#f1dfb4" stroke="#5e1a10" stroke-width="1"/><text y="4" class="here">${t('menu.you_are_here')}</text></g>`;
   return `<svg class="career-map" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true">
-    <path d="${path}" fill="none" stroke="#06202d" stroke-opacity=".5" stroke-width="8" stroke-linecap="round"/>
-    <path d="${path}" fill="none" stroke="#fff3cf" stroke-width="2.6" stroke-dasharray="7 8" stroke-linecap="round"/>
+    <path d="${path}" fill="none" stroke="#f1dfb4" stroke-opacity=".55" stroke-width="7" stroke-linecap="round"/>
+    <path d="${path}" fill="none" stroke="#7a1f12" stroke-width="3" stroke-dasharray="0.1 7" stroke-linecap="round"/>
     ${labels}${nodes}${ship}
   </svg>`;
 }

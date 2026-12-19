@@ -16,7 +16,7 @@
 
 Azaleasan dışından alınan varlıklar Quaternius kaptan ve doğa modelleri, Poly Haven dokuları ve Freesound motor kayıtlarıdır (hepsi CC0). Yeni bir dış varlık eklendiğinde bu tabloya kaynak ve lisansıyla eklenmelidir.
 
-## Harita zemin dokuları (D-59)
+## Harita zemin dokuları (D-59; D-84'ten beri menü haritasında kullanılmıyor, yalnız depoda duruyor)
 
 - Kaynak: Poly Haven — https://polyhaven.com (aerial_beach_01, leafy_grass, grass_ground, aerial_ground_rock)
 - Lisans: CC0 1.0 (kamu malı; ticari kullanım serbest, atıf gerekmez)
