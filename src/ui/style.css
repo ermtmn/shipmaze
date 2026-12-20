@@ -592,3 +592,9 @@ button.mbox { font: inherit; color: inherit; text-align: left; cursor: pointer; 
 .career-map .node.open .node-n { fill: #5e1a10; }
 .career-map .node.open { cursor: pointer; }
 .shop-pack { font-size: 16px; }
+
+/* D-91: üst çubukta mağaza; kaza ekranında küçük reklamsız bağlantısı */
+.store-card { gap: 8px; }
+.store-card .set-ok { margin: 0; }
+.revive-noads { display: block; margin: 2px auto 0; font-size: 12px; font-weight: 600; opacity: .8; text-decoration: none; color: var(--foam); }
+.revive-noads::before { content: '🚫 '; }

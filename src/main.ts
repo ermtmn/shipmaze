@@ -497,7 +497,7 @@ function menuHeader(): string {
   const musicOn = save.settings.volumes.music > 0.01;
   return `<header class="menu-top">
       <div class="brand"><svg class="brand-ic" viewBox="-104 -104 208 208" aria-hidden="true">${badgeSVG()}</svg><span class="brand-name">Captain's Challenge:<b>ShipMaze</b></span></div>
-      <div class="menu-top-r">${langToggle()}<button class="icon-btn" data-act="feedback" aria-label="${t('fb.title')}">✉️</button><button class="icon-btn" data-act="music" aria-label="${t('menu.music')}" aria-pressed="${musicOn}">${musicIcon()}</button></div>
+      <div class="menu-top-r">${langToggle()}${save.ads.unlockAll ? '' : `<button class="icon-btn store-btn" data-act="store" aria-label="${t('shop.section')}">🛒</button>`}<button class="icon-btn" data-act="feedback" aria-label="${t('fb.title')}">✉️</button><button class="icon-btn" data-act="music" aria-label="${t('menu.music')}" aria-pressed="${musicOn}">${musicIcon()}</button></div>
     </header>`;
 }
 
@@ -514,6 +514,7 @@ function pageShell(active: Page, body: string, rerender: () => void): void {
     // başlık düğmeleri: bir kez bağlanır, sayfa değişse de yerinde kalır
     bindLang(() => { overlay.dataset.lang = ''; currentRerender(); });
     overlay.querySelector<HTMLElement>('.menu-top [data-act="feedback"]')?.addEventListener('click', () => { audio.unlock(); feedbackScreen(() => currentRerender()); });
+    overlay.querySelector<HTMLElement>('.menu-top [data-act="store"]')?.addEventListener('click', () => { audio.unlock(); storeModal(() => currentRerender()); });
     overlay.querySelector<HTMLElement>('.menu-top [data-act="music"]')?.addEventListener('click', (e) => {
       audio.unlock();
       const v = save.settings.volumes;
@@ -819,8 +820,43 @@ async function buyProduct(id: ProductId, after: () => void) {
     persist();
     pushProfile();
     showToast(t(id === CAPTAIN_PACK_ID ? 'shop.pack_thanks' : 'shop.thanks'));
+    if (save.ads.unlockAll) overlay.querySelector('.menu-top [data-act="store"]')?.remove();
     after();
   } else if (r === 'failed') showToast(t('shop.failed'));
+}
+
+/** Üst çubuktaki 🛒 düğmesi: iki ürün + geri yükleme, ayarlara girmeden (D-91). */
+function storeModal(after: () => void) {
+  const modal = document.createElement('div');
+  modal.className = 'rate-modal';
+  const pack = save.ads.unlockAll
+    ? `<p class="set-ok">${t('shop.pack_owned')}</p>`
+    : `<button class="btn primary shop-pack" data-sb="${CAPTAIN_PACK_ID}">${t('shop.pack', { price: FALLBACK_PRICE[CAPTAIN_PACK_ID] })}</button><small class="muted">${t('shop.pack_desc')}</small>`;
+  const noAds = save.ads.removeAds ? '' : `<button class="btn" data-sb="${REMOVE_ADS_ID}">${t('shop.remove', { price: FALLBACK_PRICE[REMOVE_ADS_ID] })}</button><small class="muted">${t('shop.remove_desc')}</small>`;
+  modal.innerHTML = `<div class="rate-card store-card"><h3>🛒 ${t('shop.section')}</h3>${pack}${noAds}
+    <button class="link-btn" data-sx="restore">${t('shop.restore')}</button>
+    <button class="btn ghost" data-sx="close">${t('app.ok')}</button></div>`;
+  overlay.appendChild(modal);
+  for (const id of PRODUCT_IDS) {
+    void shop.price(id).then((p) => {
+      const b = modal.querySelector<HTMLElement>(`[data-sb="${id}"]`);
+      if (p && b) b.textContent = t(id === CAPTAIN_PACK_ID ? 'shop.pack' : 'shop.remove', { price: p });
+    });
+  }
+  const close = () => modal.remove();
+  modal.querySelector('[data-sx="close"]')!.addEventListener('click', close);
+  modal.querySelectorAll<HTMLElement>('[data-sb]').forEach((b) => b.addEventListener('click', () => { close(); void buyProduct(b.dataset.sb as ProductId, after); }));
+  modal.querySelector('[data-sx="restore"]')!.addEventListener('click', async () => {
+    close();
+    const owned = await shop.restore();
+    if (owned.size) {
+      save.ads = applyOwned(save.ads, owned);
+      persist();
+      if (save.ads.unlockAll) overlay.querySelector('.menu-top [data-act="store"]')?.remove();
+      after();
+    }
+    showToast(owned.size ? t('shop.restored') : t('shop.nothing'));
+  });
 }
 
 /** Kilitli durağa dokununca: sıradaki bölümü geç ya da Kaptan Paketi ile hepsini aç (D-90). */
@@ -1326,10 +1362,19 @@ function leaveResult(careerOrder: number | null, go: () => void) {
 function reviveButton(m: Mission): string {
   if (!m.canRevive() || !session) return '';
   const label = continueNeedsAd(save.ads) ? t('result.revive_ad') : t('result.revive_free');
-  return `<button class="btn primary revive" data-act="revive">${label}</button><p class="muted small">${t('result.revive_note')}</p>`;
+  // D-91: reklamsız devam için küçük, göze batmayan bir bağlantı (reklam kaldırılmadıysa)
+  const noAds = continueNeedsAd(save.ads) ? `<button class="link-btn revive-noads" data-act="noads">${t('result.revive_noads', { price: FALLBACK_PRICE[REMOVE_ADS_ID] })}</button>` : '';
+  return `<button class="btn primary revive" data-act="revive">${label}</button><p class="muted small">${t('result.revive_note')}</p>${noAds}`;
 }
 
 function bindRevive() {
+  const link = overlay.querySelector<HTMLElement>('[data-act="noads"]');
+  if (link) void shop.price(REMOVE_ADS_ID).then((p) => { if (p) link.textContent = t('result.revive_noads', { price: p }); });
+  on('noads', () => void buyProduct(REMOVE_ADS_ID, () => {
+    const b = overlay.querySelector<HTMLElement>('[data-act="revive"]');
+    if (b) b.textContent = t('result.revive_free');
+    overlay.querySelector('[data-act="noads"]')?.remove();
+  }));
   on('revive', () => {
     const go = () => { if (session?.revive()) hide(); };
     if (!continueNeedsAd(save.ads)) return go();

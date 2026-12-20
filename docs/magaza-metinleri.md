@@ -92,7 +92,7 @@ Gizlilik: https://azaleasan.com/shipmaze/privacy/
 ```
 No account is needed. On first launch the app shows a short privacy notice with links to our Terms and Privacy Policy, then Google's consent form (EEA/UK only) and Apple's App Tracking Transparency prompt.
 Ads: rewarded ad to continue after a crash (once per level) and interstitial ads between levels (not in the first 5 levels or the first session).
-In-app purchases (both non-consumable) are in Settings (bottom-right tab) → Store, with Restore purchases: "Remove Ads" removes level-break ads; "Captain's Pack" unlocks all 99 career levels and also removes ads. Captain's Pack is also offered when the player taps a locked level on the map.
+In-app purchases (both non-consumable) are in Settings (bottom-right tab) → Store, with Restore purchases: "Remove Ads" removes level-break ads; "Captain's Pack" unlocks all 99 career levels and also removes ads. Both are also in the cart (🛒) button at the top of the main menu; Captain's Pack is also offered when the player taps a locked level on the map, and "Remove Ads" as a small link under the continue-after-crash button.
 Leaderboards: player names are filtered; every leaderboard row has a menu (⋯) to report a name or block a player. Reports are reviewed within 24 hours.
 Account/data deletion: Settings → Privacy → Delete my data.
 The game uses simplified, fictional charts and rules and states that it must not be used for real navigation.
