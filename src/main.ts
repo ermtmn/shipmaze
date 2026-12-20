@@ -1250,7 +1250,7 @@ function pauseScreen(level: LevelConfig) {
      <button class="btn primary" data-act="resume">${t('pause.resume')}</button>
      <button class="btn" data-act="restart">${t('pause.restart')}</button>
      <button class="btn" data-act="settings">${t('pause.settings')}</button>
-     <button class="btn" data-act="levels">🏠 ${t('pause.menu')}</button>`,
+     <button class="btn" data-act="levels">${t('pause.menu')}</button>`,
     'dim',
   );
   const resume = () => {
