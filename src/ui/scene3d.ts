@@ -61,6 +61,7 @@ uniform sampler2D uH; uniform vec2 uOrigin; uniform vec2 uSize; uniform float uT
 uniform vec2 uGridCenter; uniform float uGridSize; uniform float uIsFar;
 uniform vec3 uDeep; uniform vec3 uShallow; uniform vec3 uSky; uniform vec3 uSand; uniform float uWave;
 uniform vec3 uFogColor; uniform float uFogNear; uniform float uFogFar; uniform float uLight;
+uniform samplerCube uEnv; uniform vec3 uSunCol; uniform float uDay; uniform float uCov; uniform float uStorm;
 ${WAVE_GLSL}
 varying vec3 vW; varying vec3 vWave;
 float hh(vec2 p){ vec2 i=floor(p); vec2 f=fract(p); f=f*f*(3.-2.*f);
@@ -79,33 +80,53 @@ void main(){
   float nx = fbm2(q+vec2(e,0.) + vec2(t*.05, t*.02)) + .6*fbm2((q+vec2(e,0.))*2.3 - vec2(t*.04, -t*.06));
   float nz = fbm2(q+vec2(0.,e) + vec2(t*.05, t*.02)) + .6*fbm2((q+vec2(0.,e))*2.3 - vec2(t*.04, -t*.06));
   float amp = mix(1.6, 0.6, exp(-depth*.25)) * uWave;
-  vec3 N = normalize(vec3(-(nx-n0)/e*amp*.08 - vWave.y, 1., -(nz-n0)/e*amp*.08 - vWave.z));
-  // dalga tepelerinde köpük ve aydınlanma
-  float crest = smoothstep(0.55, 1.0, vWave.x / max(0.05, uWA[0] * 2.2));
   vec3 V = normalize(cameraPosition - vW);
+  float dist = length(cameraPosition - vW);
+  // D-87: Catch & Capital denizi — ince dalgacık ayrıntısı (yakında belirgin, uzakta söner)
+  vec2 qa = w*0.32 + vec2(t*0.22, t*0.15); float e2 = 0.07;
+  float b0 = fbm2(qa), bx = fbm2(qa+vec2(e2,0.)), bz = fbm2(qa+vec2(0.,e2));
+  vec2 qb = w*1.7 - vec2(t*0.5, t*0.31);
+  float c0 = hh(qb), cx = hh(qb+vec2(e2,0.)), cz = hh(qb+vec2(0.,e2));
+  float det = exp(-dist/90.) * (0.6 + 0.4*uWave);
+  vec3 N = normalize(vec3(-(nx-n0)/e*amp*.08 - vWave.y, 1., -(nz-n0)/e*amp*.08 - vWave.z)
+         + (vec3(b0-bx, 0., b0-bz)*0.6 + vec3(c0-cx, 0., c0-cz)*0.3)*det);
+  float crest = smoothstep(0.55, 1.0, vWave.x / max(0.05, uWA[0] * 2.2));
   vec3 L = normalize(uSun);
+  // açık deniz rengi: dalga tepeleri ışığı içinden geçirir (C&C), sığda ShipMaze kıyı rengi ve kum
+  float hN = clamp(vWave.x/(uWA[0]*1.6+0.01)*0.5+0.5, 0., 1.);
+  const vec3 OD = vec3(0.0015, 0.0319, 0.0685), OS = vec3(0.0103, 0.2623, 0.3231); // C&C #05324A / #1A8C9A (doğrusal)
+  vec3 ocean = mix(OD, OS, pow(hN,1.7)*0.7);
+  float sss = pow(max(dot(V, -L)*0.5+0.5, 0.), 4.) * hN * (0.4+0.6*uDay);
+  ocean += OS*sss*0.9;
   float k = 1. - exp(-depth*0.23);
-  vec3 col = mix(uShallow, uDeep, k);
-  col *= 0.82 + 0.36*fbm2(w*0.012 + vec2(3.1, t*0.004));
+  vec3 col = mix(uShallow, ocean, k);
+  col *= 0.86 + 0.28*fbm2(w*0.012 + vec2(3.1, t*0.004));
   float see = exp(-depth*0.85);
   float c1 = fbm2(w*0.32 + vec2(t*.35, t*.2)), c2 = fbm2(w*0.32*1.27 - vec2(t*.28, -t*.31));
   float caust = pow(1. - abs(c1 - c2), 10.);
   vec3 bed = uSand * (0.75 + 0.5*hh(w*0.6)) + caust*0.55;
   col = mix(col, bed, see*0.78);
-  float fres = 0.03 + 0.97*pow(1. - max(dot(N, V), 0.), 5.);
-  col = mix(col, uSky, fres*0.38);
-  float spec = pow(max(dot(reflect(-L, N), V), 0.), 160.);
-  col += vec3(1.,.95,.85) * min(spec * 1.2, 0.5);
-  col *= 0.88 + 0.2*n0;
+  col *= uLight;
+  // gökyüzü yansıması (gökyüzü kubbesinden yakalanan küp), Fresnel
+  vec3 r = reflect(-V, N); r.y = abs(r.y);
+  vec3 sky = textureLod(uEnv, r, 1.0).rgb * 0.62;
+  float fres = 0.02 + 0.98*pow(1. - max(dot(N, V), 0.), 5.);
+  col = mix(col, sky, clamp(fres, 0., 1.)*0.5);
+  // güneş / ay yolu: keskin parlama + dalga yüzlerinde çakıp sönen kıvılcımlar
+  float sp = max(dot(r, L), 0.);
+  col += uSunCol * (pow(sp, 600.)*5. + pow(sp, 60.)*0.14) * (1. - uStorm*0.8);
+  float gl = step(0.955, hh(w*3.1 + vec2(t*1.3, -t*0.9))) * pow(sp, 90.);
+  col += uSunCol * gl * 2.2 * exp(-dist/220.) * (1. - uStorm*0.8);
+  // bulut gölgeleri denizde akar
+  float cs = smoothstep(0.58-uCov*0.35, 0.9-uCov*0.2, fbm2(w*0.006 + vec2(t*0.012, t*0.005)));
+  col *= 1. - 0.28*cs*uDay*(1. - uStorm*0.5);
   float foam = smoothstep(0.6, 0.0, depth) * (0.5 + 0.5*fbm2(w*0.35 + vec2(t*.4)));
   float band = sin(depth*5.5 - t*2.1 + fbm2(w*0.08)*5.);
   foam += smoothstep(0.86, 1.0, band) * smoothstep(1.3, 0.2, depth) * (0.3 + 0.7*fbm2(w*0.2 - t*.2));
   foam += smoothstep(0.78, 0.95, fbm2(w*0.05 + vec2(t*0.03, 0.))) * 0.25 * max(0., uWave - 1.);
   foam += crest * (0.25 + 0.75*fbm2(w*0.25 + vec2(t*.3))) * smoothstep(0.3, 1.2, uWA[0]);
-  col = mix(col, vec3(0.95, 0.98, 1.0), clamp(foam, 0., 1.)*0.85);
-  col *= uLight;
-  float d = length(cameraPosition - vW);
-  col = mix(col, uFogColor, smoothstep(uFogNear, uFogFar, d));
+  col = mix(col, vec3(0.92, 0.96, 0.98)*uLight, clamp(foam, 0., 1.)*0.85);
+  col = mix(col, uFogColor, smoothstep(uFogNear, uFogFar, dist));
   gl_FragColor = vec4(col, 1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -181,6 +202,10 @@ export class Scene3D {
   /** 0 gündüz, 0.45 alacakaranlık, 1 gece. */
   private night = 0;
   private skyDome: SkyDome;
+  // D-87: deniz yansıması için gökyüzü küpü (yalnız gök kubbesi çizilir, ~1 sn'de bir yenilenir)
+  private skyCube = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  private skyCubeCam = new THREE.CubeCamera(1, 9000, this.skyCube);
+  private skyCubeT = -99;
   /** D-41: gerçek doğa modelleri gelene kadar görünen basit ağaç/kaya ve modellerin yerleşimi. */
   private procTrees: THREE.Object3D[] = [];
   private procRocks: THREE.Object3D[] = [];
@@ -251,6 +276,7 @@ export class Scene3D {
     this.skyDome = new SkyDome(o.level.timeOfDay ?? 'day', new THREE.Vector3(0.35, 0.42, -0.84));
     this.skyDome.setWeather(o.level.weatherTimeline[0]?.type ?? 'clear', this.skyColor, 1);
     this.scene.add(this.skyDome.group);
+    this.skyCubeCam.layers.set(SkyDome.LAYER);
     const r = this.buildRain();
     this.rain = r.lines;
     this.rainPos = r.pos;
@@ -412,6 +438,7 @@ export class Scene3D {
       uSky: { value: this.skyColor.clone() }, uSand: { value: new THREE.Color('#d4bf8f') }, uWave: { value: 1 },
       uFogColor: { value: this.skyColor.clone() }, uFogNear: { value: 300 }, uFogFar: { value: 1200 },
       uGridCenter: { value: new THREE.Vector2() }, uGridSize: { value: 400 }, uIsFar: { value: 0 }, uLight: { value: 1 },
+      uEnv: { value: this.skyCube.texture }, uSunCol: { value: new THREE.Vector3(1, 0.96, 0.9) }, uDay: { value: 1 }, uCov: { value: 0.3 }, uStorm: { value: 0 },
       uWDX: { value: zeros() }, uWDZ: { value: zeros() }, uWK: { value: zeros() }, uWW: { value: zeros() }, uWA: { value: zeros() }, uWP: { value: zeros() },
     };
     const near = new THREE.ShaderMaterial({ uniforms, vertexShader: WATER_VERT, fragmentShader: WATER_FRAG });
@@ -916,6 +943,22 @@ export class Scene3D {
     (u.uSky!.value as THREE.Color).copy(this.skyColor);
     this.skyDome.setWeather(w.keyframe.type, this.skyColor, Math.min(1, dt * 0.4));
     this.skyDome.update(m.time, this.camera.position);
+    const wl = this.skyDome.waterLight(new THREE.Vector3(0.35, 0.42, -0.84));
+    (u.uSun!.value as THREE.Vector3).copy(wl.dir);
+    (u.uSunCol!.value as THREE.Vector3).copy(wl.col);
+    u.uDay!.value = wl.day;
+    u.uCov!.value = wl.cover;
+    u.uStorm!.value = wl.storm;
+    if (this.farWaterMat) {
+      const fu = this.farWaterMat.uniforms;
+      for (const k of ['uDay', 'uCov', 'uStorm']) fu[k]!.value = u[k]!.value;
+    }
+    if (m.time - this.skyCubeT > 1 || m.time < this.skyCubeT) {
+      this.skyCubeT = m.time;
+      this.skyCubeCam.position.set(this.camera.position.x, 2, this.camera.position.z);
+      this.skyCubeCam.updateMatrixWorld();
+      this.skyCubeCam.update(this.renderer, this.scene);
+    }
     (u.uFogColor!.value as THREE.Color).copy(this.skyColor);
     u.uFogNear!.value = fog.near;
     u.uFogFar!.value = fog.far;
@@ -1069,8 +1112,8 @@ export class Scene3D {
    */
   dispose(): void {
     this.boatEnv?.dispose();
-    const sky = this.skyDome;
-    setTimeout(() => sky.dispose(), 4000);
+    const sky = this.skyDome, cube = this.skyCube;
+    setTimeout(() => { sky.dispose(); cube.dispose(); }, 4000);
     const scene = this.scene;
     setTimeout(() => {
       scene.traverse((o) => {

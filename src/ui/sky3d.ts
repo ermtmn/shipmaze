@@ -51,6 +51,9 @@ export class SkyDome {
   private L: ReturnType<typeof lightAt>;
   private cover = CLOUD_COVER.clear!;
   moonIllum = 0.5;
+  private tod: TimeOfDay;
+  /** Gökyüzü nesneleri bu katmanda da çizilir: deniz yansıması için küp kamerası yalnız onu görür (D-87). */
+  static readonly LAYER = 2;
 
   /**
    * @param timeOfDay bölümün saati
@@ -58,6 +61,7 @@ export class SkyDome {
    * @param radius kubbe yarıçapı (kameranın uzak düzleminden küçük)
    */
   constructor(timeOfDay: TimeOfDay, sunLight: THREE.Vector3, radius = 5200, now = Date.now()) {
+    this.tod = timeOfDay;
     this.L = lightAt(HOUR[timeOfDay]);
     const L = this.L;
     // güneş: gündüz gölge ışığının yönünde; alacakaranlıkta ileride (kuzeybatı) ufkun hemen altında, gece ufkun altında
@@ -168,6 +172,21 @@ export class SkyDome {
     this.moon.position.copy(this.moonDir).multiplyScalar(R2);
     this.sunGlow.position.copy(this.sunDir).multiplyScalar(R2);
     this.setWeather('clear', new THREE.Color('#b7ccd4'), 1);
+    this.group.traverse((o) => o.layers.enable(SkyDome.LAYER));
+  }
+
+  /**
+   * Denizdeki parlamanın ışığı (D-87): gündüz gölge ışığı yönü (önde, güneş yolu), alacakaranlıkta batan güneş,
+   * gece ay. Renk ve güç C&C'deki gibi saate ve aya göre.
+   */
+  waterLight(dayLight: THREE.Vector3): { dir: THREE.Vector3; col: THREE.Vector3; day: number; cover: number; storm: number } {
+    const L = this.L;
+    const storm = clamp((this.cover - 0.3) / 0.7, 0, 1);
+    const night = this.tod === 'night';
+    const dir = night ? this.moonDir.clone() : this.tod === 'dusk' ? new THREE.Vector3(this.sunDir.x, Math.max(0.06, this.sunDir.y), this.sunDir.z).normalize() : dayLight.clone().normalize();
+    const sc = night ? 0.12 + 0.4 * this.moonIllum : (0.4 + 0.9 * L.day + 0.5 * L.dusk) * (1 - storm * 0.7);
+    const col = night ? new THREE.Vector3(0.55 * sc, 0.65 * sc, 0.9 * sc) : new THREE.Vector3(sc, (0.95 - L.dusk * 0.35) * sc, (0.88 - L.dusk * 0.5) * sc);
+    return { dir, col, day: L.day + L.dusk * 0.4, cover: this.cover, storm };
   }
 
   private drawMoon(cv: HTMLCanvasElement, ph: number): void {
