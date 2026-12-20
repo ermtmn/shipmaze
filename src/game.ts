@@ -12,6 +12,7 @@ import { haptic, keepScreenOn } from './services/native';
 import { WorldMap } from './world/map';
 import { quantizeRudder, type ReplayRecorder } from './replay/replay';
 import { sharedRenderer } from './ui/sharedRenderer';
+import { autoDockStart, autoDockStep, type DockPose } from './rules/autodock';
 
 export interface GameOptions {
   root: HTMLElement;
@@ -46,6 +47,8 @@ export class GameSession {
   private paused = false;
   private ended = false;
   private endTimer = 0;
+  /** D-88: başarıdan sonra hedefe kendiliğinden süzülme (yalnız görüntü). */
+  private dock: DockPose | null = null;
   private releaseScreen: (() => void) | null = null;
   private rescuesHandled = 0;
   private lastImpactHandled = -Infinity;
@@ -168,6 +171,8 @@ export class GameSession {
     this.o.recorder?.markRevive();
     this.ended = false;
     this.endTimer = 0;
+    this.dock = null;
+    this.o.audio.setEngineOff(false);
     this.floodAlarmOn = false;
     this.o.audio.alarm(0);
     this.setOrder('stop');
@@ -254,7 +259,20 @@ export class GameSession {
       if (m.status === 'running') alpha = this.stepper.advance(dt, this.step);
       else if (!this.ended) {
         this.endTimer += dt;
-        if (this.endTimer > 1.2) {
+        // D-88: başarıda tekne hedefin ortasına yavaşça süzülür, gaz kolu yavaşa sonra stopa gelir
+        if (m.status === 'success') {
+          if (!this.dock) {
+            this.dock = autoDockStart(m.state.pos, m.state.headingDeg, m.state.u);
+            this.setOrder('slow');
+          }
+          if (!this.dock.done) {
+            this.dock = autoDockStep(this.dock, m.level.goal, dt);
+            if (this.dock.done) this.setOrder('stop');
+          }
+        }
+        const wait = m.status === 'success' && this.dock ? (this.dock.done ? Math.max(1.2, this.dock.t + 0.7) : Infinity) : 1.2;
+        if (this.endTimer > wait) {
+          this.o.audio.setEngineOff(true);
           this.ended = true;
           if (m.status === 'success') this.o.audio.success();
           this.o.audio.alarm(0);
@@ -262,17 +280,28 @@ export class GameSession {
         }
       }
       this.scene.throttlePos = ORDER_POS[this.order];
-      this.scene.update(dt, m, m.status === 'running' ? alpha : 1);
+      this.scene.update(dt, this.dock ? this.dockView(m, this.dock) : m, m.status === 'running' ? alpha : 1);
     }
     this.scene.render();
     this.hud.update(dt, m, this.rudderTarget, this.order, null, this.scene.rig.yaw);
     // ses
     if (m.state.flood > 0 && !this.floodAlarmOn) this.floodAlarmOn = true;
     this.o.audio.alarm(this.floodAlarmOn && m.status === 'running' ? m.time + 1 : 0);
-    const rpm = m.state.engineHP > 0 ? Math.abs(orderRatio(m.ship, this.order)) : 0;
+    const rpm = m.status === 'running' ? (m.state.engineHP > 0 ? Math.abs(orderRatio(m.ship, this.order)) : 0) : this.dock && !this.dock.done ? 0.12 : 0;
+    const spd = this.dock ? this.dock.u : m.status === 'running' ? Math.abs(m.state.u) : 0;
+    if (m.status === 'failed' && !this.ended) this.o.audio.setEngineOff(true);
     const k = m.weather.keyframe;
-    this.o.audio.update(this.paused ? 0 : rpm, Math.abs(m.state.u) / m.ship.movement.maxSpeed, m.risk, k.type === 'rain' || k.type === 'storm' ? k.intensity : 0, { calm: 0.5, slight: 1, moderate: 1.5, rough: 2, very_rough: 2.5 }[k.waveState], m.time);
+    this.o.audio.update(this.paused ? 0 : rpm, spd / m.ship.movement.maxSpeed, m.risk, k.type === 'rain' || k.type === 'storm' ? k.intensity : 0, { calm: 0.5, slight: 1, moderate: 1.5, rough: 2, very_rough: 2.5 }[k.waveState], m.time);
   };
+
+  /** Yanaşma görüntüsü: görev durumu aynı kalır, yalnızca teknenin konumu / başı süzülme pozundan gelir. */
+  private dockView(m: Mission, d: DockPose): Mission {
+    const view = Object.create(m) as Mission;
+    const st = { ...m.state, pos: d.pos, headingDeg: d.headingDeg, u: d.u, v: 0, r: 0 };
+    Object.defineProperty(view, 'state', { value: st });
+    Object.defineProperty(view, 'prevState', { value: st });
+    return view;
+  }
 
   destroy(): void {
     cancelAnimationFrame(this.raf);

@@ -34,6 +34,8 @@ export class GameAudio {
   private engineRate = 1;
   private engineBuf: Partial<Record<`${EngineKind}_${'idle' | 'run'}`, AudioBuffer>> = {};
   private engineLoading = false;
+  /** D-88: bölüm bitince motor kapanır (sonuç ekranında rölanti sesi kalmasın). */
+  private engineOff = false;
   private waves: GainNode | null = null;
   private rain: GainNode | null = null;
   private musicGain: GainNode | null = null;
@@ -156,6 +158,7 @@ export class GameAudio {
   startLevel(shipLength: number): void {
     if (!this.ctx || !this.bus) return;
     this.stopLevel();
+    this.engineOff = false;
     const c = this.ctx;
     // Motor (D-81): gerçek kayıtlardan (CC0, docs/varlik-lisanslari.md) kesintisiz döngüler. Rölanti ve seyir
     // döngüsü devire göre eşit güçle karışır; hız (playbackRate) devirle artar. Tekne boyuna göre:
@@ -252,6 +255,11 @@ export class GameAudio {
   }
 
   /** Her karede: makine devri (0..1), hız oranı, risk (0..1), yağmur (0..1), dalga katsayısı, zaman. */
+  /** Motoru yavaşça susturur (bölüm sonu); `on` ile yeniden çalışır (devam / ödüllü reklam). */
+  setEngineOff(off: boolean): void {
+    this.engineOff = off;
+  }
+
   update(rpm: number, speedN: number, risk: number, rain: number, wave: number, t: number): void {
     if (!this.ctx || !this.engineGain || !this.engineFilter) return;
     const now = this.ctx.currentTime;
@@ -265,7 +273,7 @@ export class GameAudio {
       this.engineSrc[0]!.playbackRate.setTargetAtTime(k * (0.9 + 0.45 * r), now, 0.4);
       this.engineSrc[1]!.playbackRate.setTargetAtTime(k * (0.74 + 0.42 * r), now, 0.4);
     }
-    this.engineGain.gain.setTargetAtTime(0.16 + 0.5 * r, now, 0.25);
+    this.engineGain.gain.setTargetAtTime(this.engineOff ? 0 : 0.16 + 0.5 * r, now, this.engineOff ? 0.6 : 0.25);
     this.engineFilter.frequency.setTargetAtTime(1100 + 3200 * r + 400 * speedN, now, 0.25);
     this.waves?.gain.setTargetAtTime(0.25 + 0.25 * wave * 0.5 + 0.2 * speedN, now, 0.5);
     this.rain?.gain.setTargetAtTime(rain * 0.5, now, 0.8);

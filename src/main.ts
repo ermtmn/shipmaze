@@ -457,7 +457,7 @@ function careerMapSVG(cur: number): string {
   </svg>`;
 }
 
-type Page = 'home' | 'fleet' | 'settings';
+type Page = 'home' | 'fleet' | 'settings' | 'board' | 'rank';
 
 /**
  * Alt gezinme çubuğu (D-38): solda Filo, sağda Ayarlar; ortada ana sayfada OYNA, diğer sayfalarda HARİTA
@@ -469,7 +469,8 @@ function tabbar(active: Page): string {
     : `<button class="tab tab-play tab-map" data-nav="home" aria-label="${t('menu.map')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20z M9 4v13.5 M15 6.5V20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span class="tab-play-lbl">${t('menu.map')}</span></button>`;
   const side = (p: Page, ic: string, label: string) =>
     `<button class="tab ${active === p ? 'on' : ''}" data-nav="${p}" aria-label="${label}" aria-current="${active === p ? 'page' : 'false'}"><span class="tab-ic">${ic}</span><span class="tab-lbl">${label}</span></button>`;
-  return `<nav class="tabbar">${side('fleet', '🚤', t('menu.hangar'))}${center}${side('settings', '⚙️', t('menu.settings'))}</nav>`;
+  // D-89: solda Filo + Sıralama, sağda Rütbe + Ayarlar
+  return `<nav class="tabbar tabbar5"><div class="tab-side">${side('fleet', '🚤', t('menu.hangar'))}${side('board', '🏆', t('board.title'))}</div>${center}<div class="tab-side">${side('rank', '⚓', t('menu.rank'))}${side('settings', '⚙️', t('menu.settings'))}</div></nav>`;
 }
 
 function bindTabbar(active: Page) {
@@ -480,6 +481,8 @@ function bindTabbar(active: Page) {
       if (p === active) return;
       if (p === 'home') homeScreen();
       else if (p === 'fleet') hangarScreen();
+      else if (p === 'board') boardPage();
+      else if (p === 'rank') rankScreen(homeScreen);
       else settingsScreen(homeScreen);
     }),
   );
@@ -1010,7 +1013,7 @@ function rankScreen(back: () => void) {
     return `<li class="${ok ? 'got' : 'locked'}"><span class="bd-ic" aria-hidden="true">${ok ? b.icon : '🔒'}</span><b>${t(`badge.${b.id}`)}</b><small>${t(`badge.${b.id}.how`)}</small>${ok ? `<em class="sr">${t('badge.earned')}</em>` : ''}</li>`;
   }).join('');
   pageShell(
-    'home',
+    'rank',
     `<div class="page-body rank-body">
       <h2 class="page-h">${esc(t('menu.captain', { name: save.playerName }))}</h2>
       <div class="rank-card"><span class="rank-ic">⚓</span><div><b>${t(`rank.${r.rank.key}`)}</b><small>★ ${stars} / 297</small>
@@ -1063,10 +1066,33 @@ function setBlocked(list: string[]) {
   try { localStorage.setItem(BLOCK_KEY, JSON.stringify(list.slice(-500))); } catch { /* yok say */ }
 }
 
+/** D-89: alt çubuktan Sıralama sayfası — günlük görev ya da açılmış bir kariyer bölümü seçilir. */
+let boardSel: { kind: 'daily' | 'career'; order: number } | null = null;
+function boardPage() {
+  const maxOrder = Math.max(1, Math.min(CAREER_COUNT, currentOrder()));
+  boardSel ??= { kind: 'daily', order: Math.max(1, maxOrder - 1) };
+  boardSel.order = Math.min(maxOrder, Math.max(1, boardSel.order));
+  const sel = boardSel;
+  const board = sel.kind === 'daily' ? `daily_${todayStr()}` : `career_${sel.order}`;
+  const pick = sel.kind === 'career'
+    ? `<div class="board-pick"><button class="icon-btn" data-step="-1" ${sel.order <= 1 ? 'disabled' : ''} aria-label="◀">◀</button><span>${esc(boardTitle(board))}</span><button class="icon-btn" data-step="1" ${sel.order >= maxOrder ? 'disabled' : ''} aria-label="▶">▶</button></div>`
+    : `<p class="muted small board-sub">${esc(boardTitle(board))}</p>`;
+  pageShell('board', `<div class="board-page"><h2>🏆 ${t('board.title')}</h2>
+    <div class="seg seg2"><button data-bsel="daily" class="${sel.kind === 'daily' ? 'on' : ''}">📅 ${t('menu.daily')}</button><button data-bsel="career" class="${sel.kind === 'career' ? 'on' : ''}">🧭 ${t('board.career_tab')}</button></div>
+    ${pick}<div class="board-list"><p class="muted">${t('board.loading')}</p></div></div>`, boardPage);
+  overlay.querySelectorAll<HTMLElement>('[data-bsel]').forEach((b) => b.addEventListener('click', () => { sel.kind = b.dataset.bsel as 'daily' | 'career'; boardPage(); }));
+  overlay.querySelectorAll<HTMLElement>('[data-step]').forEach((b) => b.addEventListener('click', () => { sel.order += Number(b.dataset.step); boardPage(); }));
+  fillBoard(board, boardPage);
+}
+
 /** İlk 50; engellenen oyuncular gizli. Her satırda bildir / engelle (App Store 1.2). */
 function leaderboardScreen(board: string, back: () => void) {
   show(`<h2>🏆 ${t('board.title')}</h2><p class="muted small">${esc(boardTitle(board))}</p><div class="board-list"><p class="muted">${t('board.loading')}</p></div><button class="btn ghost" data-act="bback">${t('app.back')}</button>`, 'dim');
   on('bback', back);
+  fillBoard(board, () => leaderboardScreen(board, back));
+}
+
+function fillBoard(board: string, reopen: () => void) {
   if (!isNative()) {
     overlay.querySelector('.board-list')!.innerHTML = `<p class="muted">${t('board.phone_only')}</p>`;
     return;
@@ -1079,7 +1105,7 @@ function leaderboardScreen(board: string, back: () => void) {
     const vis = rows.filter((r) => !hide.has(r.uid));
     if (!vis.length) { list.innerHTML = `<p class="muted">${t('board.empty')}</p>`; return; }
     list.innerHTML = `<ol class="board">${vis.map((r: BoardEntry, i) => `<li class="${r.uid === me ? 'me' : ''}"><span class="b-rank">${i + 1}</span><span class="b-name">${esc(r.name)}</span><span class="b-score">${r.score}</span><span class="b-time">${r.timeSec.toFixed(1)} sn</span>${r.uid === me ? '<span></span>' : `<button class="b-more" data-uid="${esc(r.uid)}" aria-label="${t('board.more')}">⋯</button>`}</li>`).join('')}</ol>`;
-    list.querySelectorAll<HTMLElement>('.b-more').forEach((b) => b.addEventListener('click', () => boardActions(b.dataset.uid!, board, () => leaderboardScreen(board, back))));
+    list.querySelectorAll<HTMLElement>('.b-more').forEach((b) => b.addEventListener('click', () => boardActions(b.dataset.uid!, board, reopen)));
   });
 }
 
