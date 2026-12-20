@@ -1,7 +1,7 @@
 {
   "$id": "save.schema.json",
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "SaveGame (schemaVersion 8)",
+  "title": "SaveGame (schemaVersion 9)",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -54,7 +54,7 @@
   },
   "properties": {
     "schemaVersion": {
-      "const": 8
+      "const": 9
     },
     "playerId": {
       "type": "string",
@@ -316,12 +316,16 @@
       "additionalProperties": false,
       "required": [
         "removeAds",
+        "unlockAll",
         "levelsSinceAd",
         "sessions",
         "firstSessionAt"
       ],
       "properties": {
         "removeAds": {
+          "type": "boolean"
+        },
+        "unlockAll": {
           "type": "boolean"
         },
         "levelsSinceAd": {

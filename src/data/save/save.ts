@@ -9,7 +9,7 @@ import { validateSave } from '../validate';
  *   2) MIGRATIONS'a (eski → yeni) bir adım eklenir,
  *   3) tests/save.test.ts'ye eski sürüm örneği (fixture) eklenir.
  */
-export const SAVE_SCHEMA_VERSION = 8;
+export const SAVE_SCHEMA_VERSION = 9;
 
 export const DEFAULT_SETTINGS: PlayerSettings = {
   language: 'tr',
@@ -28,7 +28,7 @@ export function createNewSave(playerId: string): SaveGame {
     endless: { bestStreak: 0, bestScore: 0, runs: 0 },
     daily: { date: '', best: 0, stars: 0 },
     prompts: { rateShown: false, privacySeen: false },
-    ads: { removeAds: false, levelsSinceAd: 0, sessions: 0, firstSessionAt: 0 },
+    ads: { removeAds: false, unlockAll: false, levelsSinceAd: 0, sessions: 0, firstSessionAt: 0 },
     localRevision: 0,
     completedLevels: [],
     stars: {},
@@ -84,6 +84,8 @@ const MIGRATIONS: Record<number, (s: AnySave) => AnySave> = {
     if (v && (Object.keys(old) as (keyof typeof old)[]).every((k) => v[k] === old[k])) settings.volumes = { ...DEFAULT_SETTINGS.volumes };
     return { ...s, schemaVersion: 8, settings };
   },
+  /** v8 → v9 (D-90): Kaptan Paketi hakkı; kimsede yok, App Store'dan geri yüklenir. */
+  8: (s) => ({ ...s, schemaVersion: 9, ads: { ...(s.ads as Record<string, unknown>), unlockAll: false } }),
 };
 
 export class SaveMigrationError extends Error {}

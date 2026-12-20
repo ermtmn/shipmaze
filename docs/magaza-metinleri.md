@@ -45,6 +45,7 @@ CHALLENGE YOURSELF
 
 FAIR AND FREE
 • Free to play with ads; a one-time "Remove Ads" purchase removes level-break ads
+• Captain's Pack: unlock all 99 levels at once and remove ads (stars and ranks are still earned by playing)
 • No account needed; move to a new phone with a transfer code
 • Turkish and English
 
@@ -91,7 +92,7 @@ Gizlilik: https://azaleasan.com/shipmaze/privacy/
 ```
 No account is needed. On first launch the app shows a short privacy notice with links to our Terms and Privacy Policy, then Google's consent form (EEA/UK only) and Apple's App Tracking Transparency prompt.
 Ads: rewarded ad to continue after a crash (once per level) and interstitial ads between levels (not in the first 5 levels or the first session).
-In-app purchase "Remove Ads" (non-consumable) is in Settings (bottom-right tab) → Ads, with Restore purchases.
+In-app purchases (both non-consumable) are in Settings (bottom-right tab) → Store, with Restore purchases: "Remove Ads" removes level-break ads; "Captain's Pack" unlocks all 99 career levels and also removes ads. Captain's Pack is also offered when the player taps a locked level on the map.
 Leaderboards: player names are filtered; every leaderboard row has a menu (⋯) to report a name or block a player. Reports are reviewed within 24 hours.
 Account/data deletion: Settings → Privacy → Delete my data.
 The game uses simplified, fictional charts and rules and states that it must not be used for real navigation.
@@ -123,3 +124,16 @@ Not: Google'ın güncel "AdMob için App Store veri beyanı" sayfasıyla gönder
 
 ## Ekran görüntüleri
 iPhone 6.9" (1320×2868) ve iPad 13" (2064×2752), TR + EN, en az 3, en çok 10. iPad düzeni bittikten sonra üretilecek.
+
+## Uygulama içi satın alma: Kaptan Paketi (D-90)
+App Store Connect → uygulama → **Monetization → In-App Purchases → (+)**
+- Type: **Non-Consumable**
+- Reference Name: `Captain's Pack`
+- Product ID: `com.azaleasan.shipmaze.captainpack` (tam olarak böyle; kodda bu kimlik var)
+- Availability: tüm ülkeler · Price: **USD 2.99**
+- Localization
+  - English (U.S.): Display Name `Captain's Pack` · Description `Unlock all 99 levels and remove ads.`
+  - Turkish: Display Name `Kaptan Paketi` · Description `99 bölümün hepsini aç, reklamları kaldır.`
+- Review Information → Screenshot: `kaptan-paketi-inceleme-gorseli.png` (1320×2868) · Review Notes: `Unlocks all career levels on the map and removes ads. Offered in Settings → Store and when tapping a locked level.`
+- Sürüm sayfasında "In-App Purchases and Subscriptions" bölümüne **Remove Ads** ile birlikte **Captain's Pack** da eklenir.
+

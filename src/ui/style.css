@@ -586,3 +586,9 @@ button.mbox { font: inherit; color: inherit; text-align: left; cursor: pointer; 
 .board-pick .icon-btn:disabled { opacity: .35; }
 .board-page .board-list { overflow-y: auto; min-height: 0; flex: 1; }
 .board-sub { margin: 0; text-align: center; }
+
+/* D-90: Kaptan Paketi ile açılan (henüz geçilmemiş) duraklar */
+.career-map .node.open .node-c { fill: #f4e6c2; stroke: #5e1a10; stroke-width: 1.6; }
+.career-map .node.open .node-n { fill: #5e1a10; }
+.career-map .node.open { cursor: pointer; }
+.shop-pack { font-size: 16px; }
