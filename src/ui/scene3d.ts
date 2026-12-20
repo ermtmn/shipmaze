@@ -12,6 +12,7 @@ import { buildHeightField, heightAt, sampleHeight, type HeightField } from '../w
 import { CameraRig, COCKPIT_FOV, FOV_DEG } from './camera3d';
 import { setBoatEnvironment, skyEnvironment } from './pbr';
 import { MarineLife } from './marine3d';
+import { SkyDome } from './sky3d';
 import { buildShipModel, glowSprite } from './ships3d';
 
 /**
@@ -179,6 +180,7 @@ export class Scene3D {
   private skyColor = new THREE.Color(SKY.clear);
   /** 0 gündüz, 0.45 alacakaranlık, 1 gece. */
   private night = 0;
+  private skyDome: SkyDome;
   /** D-41: gerçek doğa modelleri gelene kadar görünen basit ağaç/kaya ve modellerin yerleşimi. */
   private procTrees: THREE.Object3D[] = [];
   private procRocks: THREE.Object3D[] = [];
@@ -245,6 +247,10 @@ export class Scene3D {
     });
     this.skyColor.set(SKY[o.level.weatherTimeline[0]?.type ?? 'clear'] ?? SKY.clear!).lerp(NIGHT_SKY, this.night * 0.92);
     (this.scene.background as THREE.Color).copy(this.skyColor);
+    // gökyüzü kubbesi: bulutlar, güneş, ay, yıldızlar (D-86, Catch & Capital'dan)
+    this.skyDome = new SkyDome(o.level.timeOfDay ?? 'day', new THREE.Vector3(0.35, 0.42, -0.84));
+    this.skyDome.setWeather(o.level.weatherTimeline[0]?.type ?? 'clear', this.skyColor, 1);
+    this.scene.add(this.skyDome.group);
     const r = this.buildRain();
     this.rain = r.lines;
     this.rainPos = r.pos;
@@ -908,6 +914,8 @@ export class Scene3D {
     u.uGridSize!.value = gsize;
     u.uWave!.value += (wave - u.uWave!.value) * Math.min(1, dt * 0.5);
     (u.uSky!.value as THREE.Color).copy(this.skyColor);
+    this.skyDome.setWeather(w.keyframe.type, this.skyColor, Math.min(1, dt * 0.4));
+    this.skyDome.update(m.time, this.camera.position);
     (u.uFogColor!.value as THREE.Color).copy(this.skyColor);
     u.uFogNear!.value = fog.near;
     u.uFogFar!.value = fog.far;
@@ -1061,6 +1069,8 @@ export class Scene3D {
    */
   dispose(): void {
     this.boatEnv?.dispose();
+    const sky = this.skyDome;
+    setTimeout(() => sky.dispose(), 4000);
     const scene = this.scene;
     setTimeout(() => {
       scene.traverse((o) => {
