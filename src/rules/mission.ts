@@ -147,6 +147,25 @@ export class Mission {
 
   private judgeLog = (type: 'colreg_warning' | 'colreg_violation', details: Record<string, unknown>) => this.log(type, details);
 
+  /** Oyuncunun bulunduğu yerden verilen yönde kıyı/sığlık/engel var mı (kaptan önerisi ve hakem için, D-93). */
+  readonly courseBlocked = (headingDeg: number, range: number): boolean => {
+    const f = headingVec(headingDeg), p = this.state.pos;
+    const need = this.ship.draft + SAFETY_MARGIN;
+    const step = Math.max(6, this.ship.dimensions.length * 0.5);
+    for (let d = this.ship.dimensions.length * 0.7; d <= range; d += step) {
+      const x = p.x + f.x * d, y = p.y + f.y * d;
+      const hit = this.world.hardHit(x, y);
+      if ((hit && hit.kind !== 'edge') || this.world.depthAt(x, y) < need) return true;
+    }
+    return false;
+  };
+
+  /** Süre sınırına kalan saniye; sınır yoksa null. */
+  get timeLeft(): number | null {
+    const limit = this.level.timeTarget.failAfterSec;
+    return limit === null ? null : Math.max(0, limit - this.time);
+  }
+
   get distanceToGoal(): number {
     return Math.max(0, dist(this.state.pos, this.level.goal.zone) - this.level.goal.zone.radius);
   }
@@ -379,7 +398,7 @@ export class Mission {
         this.log('collision', { with: 'ship', npcId: n.def.id, zone: hitZone, speed: +rel.toFixed(2), damage: +amount.toFixed(1) });
       }
     }
-    this.colreg.update(this.time, this.playerKin, this.npcs.filter((n) => n.mode !== 'waiting').map((n) => ({ id: n.def.id, kin: n.kin })), this.judgeLog, this.weather.visibilityMeters);
+    this.colreg.update(this.time, this.playerKin, this.npcs.filter((n) => n.mode !== 'waiting').map((n) => ({ id: n.def.id, kin: n.kin })), this.judgeLog, this.weather.visibilityMeters, this.courseBlocked);
 
     this.distanceTravelled += dist(before.pos, s.pos);
 

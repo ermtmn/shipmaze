@@ -56,8 +56,20 @@ export interface HullInfo {
 
 const KC = 0.45; // kesit parametresinde kırık (chine) noktası
 
+/** Oyuncunun seçtiği boya (D-95): yalnız kendi teknesi kurulurken dolu; trafik tekneleri etkilenmez. */
+let LIVERY: { top: RGB; stripe?: RGB } | null = null;
+export function withLivery<T>(l: { top?: string; stripe?: string } | null | undefined, build: () => T): T {
+  LIVERY = l?.top ? { top: hex3(l.top), stripe: l.stripe ? hex3(l.stripe) : undefined } : null;
+  try {
+    return build();
+  } finally {
+    LIVERY = null;
+  }
+}
+
 /** Ortak kayıcı gövde: Geo'ya yazar, gövde bilgisini döndürür. */
 function hull(g: Geo, o: HullOpts): HullInfo {
+  if (LIVERY) o = { ...o, paint: { ...o.paint, top: LIVERY.top, stripe: LIVERY.stripe ?? o.paint.stripe }, stripeAt: o.stripeAt ?? [0.32, 0.2] };
   const { L, B } = o;
   const tr = o.transom ?? 0.92, full = o.full ?? 0;
   const z = (u: number) => (0.5 - u) * L;
@@ -225,7 +237,7 @@ function hull(g: Geo, o: HullOpts): HullInfo {
 }
 
 /** Kokpit konsolu (dümen yeri): gövde, eğimli pano, saatler, harita ekranı, pusula, gaz kolu ve ayrı dönen dümen. */
-function console3d(root: THREE.Group, g: Geo, x: number, y: number, z: number, o: { w?: number; body?: RGB; standing?: boolean; eyeH?: number; screen?: boolean; wind?: boolean; cabin?: number; back?: number } = {}): void {
+function console3d(root: THREE.Group, g: Geo, x: number, y: number, z: number, o: { w?: number; body?: RGB; standing?: boolean; eyeH?: number; wind?: boolean; cabin?: number; back?: number } = {}): void {
   const w = o.w ?? 0.9, body = o.body ?? C.white;
   g.mat = 'super';
   g.cush(x, y + 0.42, z, w, 0.84, 0.6, body, 0.06);
@@ -235,15 +247,22 @@ function console3d(root: THREE.Group, g: Geo, x: number, y: number, z: number, o
   g.mat = 'rubber';
   g.box(0, 0, 0, w * 0.94, 0.05, 0.52, C.dark);
   g.mat = 'emit';
-  if (o.screen !== false) g.box(0, 0.03, -0.06, w * 0.42, 0.012, 0.26, GLOW('#1f6f9c')); // harita ekranı
-  g.box(0, 0.032, -0.06, w * 0.36, 0.013, 0.2, GLOW('#3fa6d6'));
+  g.box(0, 0.03, -0.06, w * 0.5, 0.012, 0.3, GLOW('#0a0d10')); // harita ekranının çerçevesi
   for (const sx of [-1, 1]) {
     g.mat = 'steel';
     g.torus([sx * w * 0.36, 0.03, 0.08], 0.06, 0.009, C.steel, 16, 4);
     g.mat = 'emit';
-    g.cyl([sx * w * 0.36, 0.026, 0.08], [sx * w * 0.36, 0.034, 0.08], 0.055, 0.055, 14, GLOW('#f3f6ee'), true);
+    g.cyl([sx * w * 0.36, 0.026, 0.08], [sx * w * 0.36, 0.034, 0.08], 0.055, 0.055, 18, GLOW('#1b2a33'), true);
+    for (let k = 0; k <= 6; k++) { const an = Math.PI * (0.8 - k * 0.27) + Math.PI * 0.01; g.box(sx * w * 0.36 + Math.cos(an) * 0.043, 0.036, 0.08 - Math.sin(an) * 0.043, 0.008, 0.002, 0.008, GLOW('#dfe9e6')); }
+    g.box(sx * w * 0.36 - 0.012, 0.037, 0.068, 0.006, 0.002, 0.045, GLOW('#ff8a4a'));
   }
   g.pop();
+  // canlı harita ekranı (D-97): oyuncunun teknesinde sahne üzerine çizer, trafikte düz mavi kalır
+  const mfd = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.47, 0.275).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#1f6f9c', toneMapped: false }));
+  mfd.applyMatrix4(new THREE.Matrix4().makeTranslation(x, y + 0.86, z - 0.02).multiply(new THREE.Matrix4().makeRotationX(tilt)).multiply(new THREE.Matrix4().makeTranslation(0, 0.038, -0.06)));
+  mfd.userData.noShadow = true;
+  root.add(mfd);
+  root.userData.mfd = mfd;
   // pusula
   g.mat = 'rubber';
   g.cyl([x, y + 0.88, z - 0.24], [x, y + 0.98, z - 0.24], 0.07, 0.06, 12, C.black, true);
@@ -411,7 +430,7 @@ export function rib(L: number, B: number): THREE.Group {
   const h = hull(g, { L, B: B * 0.84, free: 0.5, bowRise: 0.18, draft: 0.34, dead: 22, paint: { bottom: hex3('#2A3036'), boot: hex3('#2A3036'), top: hex3('#3A4249') }, cockpits: [{ u0: 0.03, u1: 0.86, depth: 0.22, sole: 'nonskid', soleCol: hex3('#5B646B') }] });
   // şişme borular (kumaş, gri) + turuncu şerit
   g.mat = 'fabric';
-  const tube = hex3('#4A5057'), R = B * 0.12;
+  const tube = LIVERY?.top ?? hex3('#4A5057'), R = B * 0.12;
   const at = (u: number, sd: number): [number, number, number] => [sd * (h.hb(u) * 0.84 / 0.84 * 1.0 + R * 0.15), h.top(u) + R * 0.35, h.z(u) + (u < 0.02 ? 0.25 : 0)];
   for (const sd of [1, -1]) for (let i = 0; i < 24; i++) {
     const u0 = i / 24 * 0.98, u1 = (i + 1) / 24 * 0.98;
@@ -422,7 +441,7 @@ export function rib(L: number, B: number): THREE.Group {
   g.mat = 'rubber';
   for (const sd of [1, -1]) for (let i = 2; i < 20; i++) {
     const u0 = i / 24, u1 = (i + 1) / 24, p0 = at(u0, sd), p1 = at(u1, sd);
-    g.cyl([p0[0] + sd * R * 0.98, p0[1], p0[2]], [p1[0] + sd * R * 0.98, p1[1], p1[2]], 0.025, 0.025, 5, hex3('#E8702A'));
+    g.cyl([p0[0] + sd * R * 0.98, p0[1], p0[2]], [p1[0] + sd * R * 0.98, p1[1], p1[2]], 0.025, 0.025, 5, LIVERY?.stripe ?? hex3('#E8702A'));
   }
   const sy = h.soleY[0]!;
   console3d(root, g, 0, sy, h.z(0.5), { w: 0.62, body: hex3('#2F363C'), wind: true });

@@ -6,7 +6,8 @@ import { loc, t } from './i18n';
 import { MessageQueue } from './msgQueue';
 import { HornControl } from './horn';
 import { Telegraph } from './telegraph';
-import { cpa, RESTRICTED_VIS_M } from '../rules/colreg';
+import type { HeightField } from '../world/terrain';
+import { cpa, RESTRICTED_VIS_M, type EncounterRecord } from '../rules/colreg';
 import { propAreas } from '../world/map';
 import { Helm } from './helm';
 
@@ -54,6 +55,32 @@ function rudderSVG(): string {
 /** Yakınlaştırma ipucu oturumda bir kez gösterilir. */
 let zoomTipShown = false;
 
+interface Focus { id: string; since: number }
+const FOCUS_SEC = 7;
+
+/**
+ * Kaptan hangi gemiden söz etsin? En acil olandan; ama seçtiği gemiyi en az FOCUS_SEC izler. Yoksa benzer yakınlıktaki
+ * iki gemi arasında saniyede bir gidip gelip okunmaz oluyordu (D-100). Çok daha acil bir tehlike beklemez.
+ * @param c aciliyete göre sıralı (u = çatışmaya kalan süre, s)
+ */
+export function pickAdvice(c: { id: string; u: number }[], cur: Focus | null, now: number): Focus | null {
+  const top = c[0];
+  if (!top) return null;
+  const held = cur && c.find((x) => x.id === cur.id);
+  if (held && (held.id === top.id || (now - cur.since < FOCUS_SEC && !(top.u < 12 && top.u < held.u * 0.5)))) return cur;
+  return { id: top.id, since: now };
+}
+
+/** Kaptanın önerisi: sancakta kıyı varsa "sancağa dön" demez; yol verilmiyorsa kaçınmayı söyler (D-93). */
+export function adviceKey(r: Pick<EncounterRecord, 'type' | 'tight' | 'forced' | 'mayAct'>): string {
+  if ((r.type === 'head_on' || r.type === 'crossing_give_way') && r.tight) return `asst.${r.type}_tight`;
+  if (r.type === 'crossing_stand_on' || r.type === 'sail_stand_on') {
+    if (r.mayAct) return r.tight ? 'asst.stand_on_act_tight' : 'asst.stand_on_act';
+    if (r.forced) return 'asst.stand_on_bend';
+  }
+  return `asst.${r.type}`;
+}
+
 export class Hud {
   private off = new AbortController();
   readonly root: HTMLDivElement;
@@ -97,7 +124,7 @@ export class Hud {
         <div class="warn" role="alert"></div>
         <div class="assist" role="status" aria-live="polite" data-label="⚓ ${t('hud.captain')}"></div>
       </div>
-      <div class="panel instr"><div class="rudder">${rudderSVG()}</div><div class="speed">0.0<small>kn</small></div><div class="order">STOP</div></div>
+      <div class="panel instr"><div class="rudder">${rudderSVG()}</div><div class="speed">0.0<small>kn</small></div><div class="order">STOP</div><div class="tleft" title="${t('hud.time_left')}"></div></div>
       <div class="bottom"></div>`;
     this.helm = new Helm(() => undefined);
     this.horn = new HornControl((on) => cb.onHorn?.(on), (txt) => this.say(txt));
@@ -178,6 +205,33 @@ export class Hud {
     g.setLineDash([10 / k, 8 / k]);
     g.strokeRect(0, 0, cfg.size.w, cfg.size.h);
     this.miniMap = off;
+  }
+
+  /**
+   * Güvenlik derinliği (D-100): bu teknenin oturacağı sığ şerit mini haritada açık turkuaz boyanır — gerçek seyir
+   * cihazlarındaki gibi. Yoksa büyük tekne, haritada "su" görünen yerde karaya oturuyordu.
+   * @param need gereken en az derinlik (su çekimi + emniyet payı)
+   */
+  paintShallows(f: HeightField, need: number): void {
+    if (!this.miniMap) return;
+    const c = document.createElement('canvas');
+    c.width = f.cols;
+    c.height = f.rows;
+    const g = c.getContext('2d')!, img = g.createImageData(f.cols, f.rows);
+    for (let i = 0; i < f.heights.length; i++) {
+      const depth = -f.heights[i]!;
+      if (depth <= 0 || depth >= need) continue;
+      img.data.set([86, 179, 173, 255], i * 4);
+    }
+    g.putImageData(img, 0, 0);
+    const m = this.miniMap.getContext('2d')!;
+    m.save();
+    m.imageSmoothingEnabled = false;
+    m.beginPath();
+    m.rect(0, 0, this.miniMap.width / this.miniScale, this.miniMap.height / this.miniScale);
+    m.clip();
+    m.drawImage(c, f.originX - f.cell / 2, f.originZ - f.cell / 2, f.cols * f.cell, f.rows * f.cell);
+    m.restore();
   }
 
   private miniMap: HTMLCanvasElement | null = null;
@@ -265,15 +319,63 @@ export class Hud {
     g.fillText('N', n / 2 + Math.cos(na) * (n / 2 - 12), n / 2 + Math.sin(na) * (n / 2 - 12));
   }
 
+  /** Kokpit konsolundaki harita ekranı (D-97): 480×280; solda harita, sağda hız, rota, derinlik ve hedef. */
+  readonly mfd = Object.assign(document.createElement('canvas'), { width: 480, height: 280 });
+
+  drawMfd(m: Mission): void {
+    const g = this.mfd.getContext('2d')!;
+    g.fillStyle = '#06141d';
+    g.fillRect(0, 0, 480, 280);
+    g.drawImage(this.minimap, 0, 0, 280, 280);
+    // radar halkaları ve baş çizgisi
+    g.strokeStyle = 'rgba(140,230,255,.45)';
+    g.lineWidth = 1.5;
+    for (const r of [60, 115]) { g.beginPath(); g.arc(140, 140, r, 0, Math.PI * 2); g.stroke(); }
+    const s = m.state, a = ((s.headingDeg - this.miniYaw - 90) * Math.PI) / 180;
+    g.beginPath(); g.moveTo(140, 140); g.lineTo(140 + Math.cos(a) * 130, 140 + Math.sin(a) * 130); g.stroke();
+    const depth = m.world.depthAt(s.pos.x, s.pos.y), shallow = depth < m.ship.draft + 2;
+    const rows: [string, string, string][] = [
+      ['SOG kn', (Math.abs(s.u) / KNOT).toFixed(1), '#ffcf6b'],
+      ['HDG', `${String(Math.round(s.headingDeg) % 360).padStart(3, '0')}°`, '#e8f6ff'],
+      ['DEPTH m', Number.isFinite(depth) ? depth.toFixed(1) : '--', shallow ? '#ff7a66' : '#7fe3c4'],
+      ['DIST m', String(Math.round(m.distanceToGoal)), '#ffd166'],
+    ];
+    g.textAlign = 'left';
+    g.textBaseline = 'alphabetic';
+    rows.forEach(([k, v, c], i) => {
+      const y = i * 70;
+      g.fillStyle = 'rgba(255,255,255,.12)';
+      g.fillRect(284, y + 68, 192, 1.5);
+      g.fillStyle = '#8fb3c4';
+      g.font = '600 18px system-ui, sans-serif';
+      g.fillText(k, 294, y + 22);
+      g.fillStyle = c;
+      g.font = '800 42px system-ui, sans-serif';
+      g.fillText(v, 294, y + 61);
+    });
+  }
+
   /** Asistan kipi (ayarlardan): off | basic | full. */
   assistantMode: 'off' | 'basic' | 'full' = 'basic';
 
+  /** Kaptanın şu an izlediği gemi. */
+  private focus: Focus | null = null;
+
   private assistantMessage(m: Mission): string | null {
     if (this.assistantMode === 'off') return null;
-    const enc = m.colreg.current.slice().sort((a, b) => a.minDist - b.minDist)[0];
+    // en acil tehlike: çatışmaya en az süre kalan; tehlike geçince eski uyarı ekranda oyalanmaz (D-93)
+    const urgency = (id: string) => {
+      const n = m.npcs.find((x) => x.def.id === id);
+      const r = n ? cpa(m.playerKin, n.kin) : null;
+      return r && r.tcpa > 0 ? r.tcpa : Infinity;
+    };
+    const cands = m.colreg.current.filter((r) => m.time - r.lastRiskT < 3).map((r) => ({ r, u: urgency(r.npcId) })).sort((a, b) => a.u - b.u);
+    const pick = pickAdvice(cands.map((c) => ({ id: c.r.npcId, u: c.u })), this.focus, m.time);
+    this.focus = pick;
+    const enc = cands.find((c) => c.r.npcId === pick?.id)?.r;
     const parts: string[] = [];
     if (enc) {
-      parts.push(esc(t(`asst.${enc.type}`)));
+      parts.push(esc(t(adviceKey(enc))));
       if (this.assistantMode === 'full') {
         const n = m.npcs.find((x) => x.def.id === enc.npcId);
         if (n) {
@@ -369,6 +471,16 @@ export class Hud {
     this.q<HTMLElement>('.order').textContent = order === 'stop' ? t('tele.neutral') : order.startsWith('astern') ? t('tele.astern') : t('tele.ahead');
     // cevap ibresi: işaretli hız oranı (geri yolda sola)
     const rpm = s.engineHP > 0 ? s.u / m.ship.movement.maxSpeed : 0;
+    // süre sınırı (D-93): kalan süre hep görünür, son dakikada uyarır
+    const left = m.timeLeft;
+    const tl = this.q<HTMLElement>('.tleft');
+    if (left !== null) {
+      const sec = Math.ceil(left);
+      const txt = `⏱ ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+      if (tl.textContent !== txt) tl.textContent = txt;
+      tl.classList.toggle('low', left < 60);
+      if (left <= 60 && left > 20) this.msgs.push('hud.time_60');
+    }
     this.telegraph.update(dt, rpm, m.ship.movement.engineOrderRatios);
     this.q<HTMLElement>('.speed').classList.toggle('astern', s.u < -0.05);
     this.helm.update(dt);
@@ -383,7 +495,8 @@ export class Hud {
       (s.engineHP <= 0 ? t('hud.engine_failed') : null) ??
       (gh === 'too_fast' ? t('hud.too_fast') : gh === 'wrong_heading' ? t('hud.wrong_heading') : null) ??
       (m.risk > 0.6 ? t('hud.shallow_warning') : null) ??
-      (m.nearEdge ? t('hud.edge') : null);
+      (m.nearEdge ? t('hud.edge') : null) ??
+      (left !== null && left <= 20 && m.status === 'running' ? t('hud.time_low', { n: Math.ceil(left) }) : null);
     // Kaptan asistanı (§11): Kapalı / Temel (COLREG önerisi) / Tam (+ CPA/TCPA ve önündeki engel analizi). Dümene karışmaz.
     // Kaptan mesajı ve ipuçları tek kutuda, sırayla (D-29)
     const slot = this.msgs.tick(m.time, this.assistantMessage(m));

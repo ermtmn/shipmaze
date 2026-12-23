@@ -22,7 +22,8 @@
     "endless",
     "daily",
     "prompts",
-    "ads"
+    "ads",
+    "cosmetics"
   ],
   "definitions": {
     "shipId": {
@@ -54,7 +55,7 @@
   },
   "properties": {
     "schemaVersion": {
-      "const": 9
+      "const": 10
     },
     "playerId": {
       "type": "string",
@@ -152,7 +153,9 @@
         "vibration",
         "largeText",
         "colorBlindShapes",
-        "assistantMode"
+        "assistantMode",
+        "graphics",
+        "reminders"
       ],
       "properties": {
         "language": {
@@ -200,6 +203,16 @@
             "basic",
             "full"
           ]
+        },
+        "graphics": {
+          "enum": [
+            "auto",
+            "high",
+            "saver"
+          ]
+        },
+        "reminders": {
+          "type": "boolean"
         }
       }
     },
@@ -274,7 +287,10 @@
       "required": [
         "date",
         "best",
-        "stars"
+        "stars",
+        "streak",
+        "bestStreak",
+        "lastDone"
       ],
       "properties": {
         "date": {
@@ -292,6 +308,18 @@
             2,
             3
           ]
+        },
+        "streak": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bestStreak": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "lastDone": {
+          "type": "string",
+          "maxLength": 10
         }
       }
     },
@@ -300,13 +328,17 @@
       "additionalProperties": false,
       "required": [
         "rateShown",
-        "privacySeen"
+        "privacySeen",
+        "reminderAsked"
       ],
       "properties": {
         "rateShown": {
           "type": "boolean"
         },
         "privacySeen": {
+          "type": "boolean"
+        },
+        "reminderAsked": {
           "type": "boolean"
         }
       }
@@ -339,6 +371,19 @@
         "firstSessionAt": {
           "type": "number",
           "minimum": 0
+        }
+      }
+    },
+    "cosmetics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "paint"
+      ],
+      "properties": {
+        "paint": {
+          "type": "string",
+          "maxLength": 24
         }
       }
     }

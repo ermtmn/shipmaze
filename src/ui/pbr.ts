@@ -208,7 +208,8 @@ function texturize<M extends THREE.MeshStandardMaterial>(m: M, kind: TexKind, am
 const MATS: Record<string, THREE.Material> = {};
 let ENV: { tex: THREE.Texture; k: number } | null = null;
 const envOf = (m: THREE.Material, base: number) => {
-  if (!ENV || !('envMap' in m)) return;
+  // MeshBasicMaterial'de de envMap alanı var ama yansıma rengi çarpar: ışıklı ekran ve göstergeler simsiyah kalıyordu (D-97)
+  if (!ENV || !(m instanceof THREE.MeshStandardMaterial)) return;
   const sm = m as THREE.MeshStandardMaterial;
   sm.envMap = ENV.tex;
   sm.envMapIntensity = base * ENV.k;

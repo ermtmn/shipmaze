@@ -9,8 +9,10 @@ import { Hud } from './ui/hud';
 import { ORDER_POS } from './ui/telegraph';
 import { Scene3D } from './ui/scene3d';
 import { haptic, keepScreenOn } from './services/native';
+import { SAFETY_MARGIN } from './world/reachability';
 import { WorldMap } from './world/map';
 import { quantizeRudder, type ReplayRecorder } from './replay/replay';
+import { QualityController, rememberedLevel, rememberLevel, type GraphicsMode } from './ui/quality';
 import { sharedRenderer } from './ui/sharedRenderer';
 import { autoDockStart, autoDockStep, type DockPose } from './rules/autodock';
 
@@ -30,6 +32,8 @@ export interface GameOptions {
   onToast: (msg: string) => void;
   /** Sıralama için oyun kaydı (D-64); verilmezse kayıt tutulmaz. */
   recorder?: ReplayRecorder;
+  /** Oyuncunun tekne boyası (D-95). */
+  livery?: { top?: string; stripe?: string } | null;
 }
 
 /** Bir bölüm oturumu: sabit adımlı fizik + giriş + 3D sahne + HUD + ses. */
@@ -52,6 +56,7 @@ export class GameSession {
   private endTimer = 0;
   /** D-88: başarıdan sonra hedefe kendiliğinden süzülme (yalnız görüntü). */
   private dock: DockPose | null = null;
+  private mfdT = 0;
   private releaseScreen: (() => void) | null = null;
   private rescuesHandled = 0;
   private lastImpactHandled = -Infinity;
@@ -79,7 +84,9 @@ export class GameSession {
     });
     this.hud.assistantMode = o.settings.assistantMode;
     o.root.replaceChildren(this.canvas, this.hud.root);
-    this.scene = new Scene3D({ canvas: this.canvas, map: o.map, world: this.mission.world, level: o.level, ship: o.ship, npcs: this.mission.npcs, colorBlind: o.settings.colorBlindShapes });
+    this.scene = new Scene3D({ canvas: this.canvas, map: o.map, world: this.mission.world, level: o.level, ship: o.ship, npcs: this.mission.npcs, colorBlind: o.settings.colorBlindShapes, livery: o.livery });
+    this.setGraphics(o.settings.graphics);
+    this.scene.attachMfd(this.hud.mfd);
     this.scene.rig.faceHeading(this.mission.state.headingDeg);
     if (o.dev) {
       o.dev.onOrder = (d) => {
@@ -99,6 +106,7 @@ export class GameSession {
     document.addEventListener('visibilitychange', this.onVisibility);
     this.scene.configureFor(this.mission, window.innerWidth, window.innerHeight);
     this.hud.setup(this.mission, this.scene.rig);
+    this.hud.paintShallows(this.scene.field, o.ship.draft + SAFETY_MARGIN + 0.4);
     o.audio.startLevel(o.ship.dimensions.length);
     void this.requestWakeLock();
   }
@@ -192,6 +200,7 @@ export class GameSession {
     this.paused = false;
     this.last = performance.now();
     this.stepper.reset();
+    this.quality.rest();
   }
 
   private step = (dt: number) => {
@@ -222,14 +231,30 @@ export class GameSession {
       this.step(1 / 60);
       this.scene.update(1 / 60, this.mission, 1);
     }
-    this.scene.render();
     this.hud.update(1 / 60, this.mission, this.rudderTarget, this.order, null, this.scene.rig.yaw);
+    this.hud.drawMfd(this.mission);
+    this.scene.refreshMfd();
+    this.scene.render();
   }
 
   /** Test/önizleme için: hemen yunus ya da balina gözlemi başlat. */
   forceMarine(kind: 'dolphins' | 'whale'): void {
     const st = this.mission.state;
     this.scene.marine.forceSighting(this.mission.time, st.pos.x, st.pos.y, st.headingDeg, kind, Math.abs(st.u));
+  }
+
+  private quality = new QualityController('auto', rememberedLevel());
+
+  /** Ayarlardan görüntü kalitesi (D-94); otomatikte oturumda ulaşılan seviyeden başlar. */
+  setGraphics(mode: GraphicsMode): void {
+    this.quality = new QualityController(mode, rememberedLevel());
+    this.applyQuality();
+  }
+
+  private applyQuality(): void {
+    if (this.quality.mode === 'auto') rememberLevel(this.quality.level);
+    this.scene.setQuality(this.quality.level);
+    this.dirty = true;
   }
 
   /** Erişilebilirlik: renk körü işaretleri (D-70). */
@@ -256,7 +281,8 @@ export class GameSession {
 
   private frame = (now: number) => {
     this.raf = requestAnimationFrame(this.frame);
-    const dt = Math.max(0, Math.min(0.25, (now - this.last) / 1000));
+    const rawDt = Math.max(0, (now - this.last) / 1000);
+    const dt = Math.min(0.25, rawDt);
     this.last = now;
     const m = this.mission;
     let alpha = 1;
@@ -287,8 +313,15 @@ export class GameSession {
       this.scene.throttlePos = ORDER_POS[this.order];
       this.scene.update(dt, this.dock ? this.dockView(m, this.dock) : m, m.status === 'running' ? alpha : 1);
     }
+    // kokpitte konsol ekranı saniyede 6 kez yenilenir
+    if (this.scene.rig.view === 'cockpit' && (this.mfdT -= dt) <= 0) {
+      this.mfdT = 1 / 6;
+      this.hud.drawMfd(m);
+      this.scene.refreshMfd();
+    }
     // Duraklatmada ve sonuç ekranında görüntü değişmez: ekran kartını boşuna çalıştırma, saniyede bir tazele (ısınma/pil, D-92)
     const idle = this.paused || this.ended;
+    if (!idle && this.quality.frame(rawDt)) this.applyQuality();
     this.idleT = idle ? this.idleT + dt : 0;
     if (!idle || this.idleT > 1 || this.dirty) {
       this.scene.render();

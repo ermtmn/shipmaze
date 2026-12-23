@@ -327,6 +327,9 @@ function attempt(n: number, sub: number, ship: ShipConfig, catalog: Record<strin
 
   // süre: kanal boyunca rota uzunluğu
   let route = 0;
+  // başlangıç yönü kanal boyunca (D-101): kuzeye dönük başlayan büyük tekne ilk dönemeçte 10 sn'de karaya oturuyordu
+  const lead = Math.min(90, 40 + L * 1.5);
+  const startHeading = Math.round((Math.atan2(cx(spawnY - lead) - cx(spawnY), lead) * 180) / Math.PI + 360) % 360;
   for (let y = goalY; y < spawnY; y += 10) route += Math.hypot(cx(y + 10) - cx(y), 10);
   const accel = cruise / ship.movement.acceleration;
   const harbor = n % 5 === 0 && n > 10;
@@ -338,7 +341,7 @@ function attempt(n: number, sub: number, ship: ShipConfig, catalog: Record<strin
     title: titleFor(n, fog),
     mapId: `map_career_${String(n).padStart(3, '0')}`,
     shipIds: [ship.id],
-    spawn: { x: Math.round(cx(spawnY)), y: Math.round(spawnY), headingDeg: 0, engineOrder: 'stop' },
+    spawn: { x: Math.round(cx(spawnY)), y: Math.round(spawnY), headingDeg: startHeading, engineOrder: 'stop' },
     goal: { type: 'reach_zone', zone: { x: Math.round(cx(goalY)), y: Math.round(goalY), radius: Math.round(Math.max(24, B * 2.2, L * 0.6)) } },
     weatherTimeline: weather,
     currents,

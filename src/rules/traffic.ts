@@ -16,6 +16,9 @@ export interface Seabed {
   isHard(x: number, y: number): boolean;
 }
 
+/** Çarpışan geminin beklediği süre (s). */
+const HOLD_AFTER_HIT = 10;
+
 export class NpcShip {
   readonly def: TrafficShip;
   readonly cfg: ShipConfig;
@@ -57,9 +60,12 @@ export class NpcShip {
     return { x: p[0], y: p[1] };
   }
 
+  /** Çarpışmada durur; HOLD_AFTER_HIT sonra oyuncu uzaklaşmışsa yoluna devam eder (dar kanal kapalı kalmasın, D-102). */
   stop(): void {
     this.mode = 'stopped';
+    this.stoppedAt = null;
   }
+  private stoppedAt: number | null = null;
 
   /** Bir rota yönünde ileriyi yokla: güvenli mi? */
   private clearAhead(heading: number, sea: Seabed | undefined): boolean {
@@ -80,6 +86,15 @@ export class NpcShip {
     if (this.mode === 'waiting') {
       if (t < this.def.startDelaySec) return;
       this.mode = 'route';
+    }
+    if (this.mode === 'stopped') {
+      this.stoppedAt ??= t;
+      const clear = (this.cfg.dimensions.length + player.length) / 2 + 12;
+      if (t - this.stoppedAt > HOLD_AFTER_HIT && dist(this.state.pos, player.pos) > clear) {
+        this.mode = 'route';
+        this.role = null;
+        this.lastRiskT = -Infinity;
+      }
     }
     if (this.mode === 'done' || this.mode === 'stopped') {
       // Varışta demirli: akıntı/rüzgâr sürüklemez (tutunmuş kabul edilir)

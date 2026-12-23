@@ -536,7 +536,7 @@ function sailboat(L: number, B: number): THREE.Group {
   return g;
 }
 
-export function buildShipModel(cfg: ShipConfig): THREE.Group {
+export function buildShipModel(cfg: ShipConfig, livery?: { top?: string; stripe?: string } | null): THREE.Group {
   const L = cfg.dimensions.length;
   const B = cfg.dimensions.beam;
   const build = {
@@ -544,7 +544,7 @@ export function buildShipModel(cfg: ShipConfig): THREE.Group {
     bowrider: Y.bowrider, rib: Y.rib, center_console: Y.centerConsole, cabin_cruiser: Y.cabinCruiser, pilot_boat: Y.pilotBoat,
     sport_cruiser: Y.sportCruiser, patrol_boat: Y.patrolBoat, flybridge: Y.flybridge, trawler_yacht: Y.trawlerYacht, superyacht: Y.superyacht,
   }[cfg.id] ?? ferry;
-  const g = build(L, B);
+  const g = Y.withLivery(livery, () => build(L, B));
   g.traverse((o) => {
     if ((o as THREE.Mesh).isMesh && !(o.userData.glow)) {
       o.castShadow = true;

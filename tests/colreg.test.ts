@@ -49,6 +49,18 @@ describe('Karşılaşma sınıflandırma', () => {
 
 describe('NPC davranışı', () => {
   const route = (pts: [number, number][]): TrafficShip => ({ id: 'npc1', shipId: 'fishing', route: pts, speed: 4, loop: false, startDelaySec: 0 });
+  it('çarpışan gemi oyuncu uzaklaşınca yoluna devam eder, dibindeyken bekler (D-102)', () => {
+    const npc = new NpcShip(route([[350, 300], [350, 900]]), fishing as ShipConfig);
+    const y0 = npc.state.pos.y;
+    npc.stop();
+    const near = { pos: { x: 350, y: y0 + 12 }, headingDeg: 0, speed: 0, length: 8 };
+    for (let i = 0; i < 60 * 20; i++) npc.step(FIXED_DT, i * FIXED_DT, CALM, near);
+    expect(npc.mode).toBe('stopped');
+    const far = { ...near, pos: { x: 500, y: y0 + 12 } };
+    for (let i = 60 * 20; i < 60 * 50; i++) npc.step(FIXED_DT, i * FIXED_DT, CALM, far);
+    expect(npc.mode).not.toBe('stopped');
+    expect(npc.state.pos.y).toBeGreaterThan(y0 + 40);
+  });
   it('baş başa karşılaşmada NPC sancağa döner (Kural 14)', () => {
     const npc = new NpcShip(route([[350, 300], [350, 900]]), fishing as ShipConfig); // güneye
     const player = createShipState(motorboat as ShipConfig, { x: 352, y: 800 }, 0); // kuzeye

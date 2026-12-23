@@ -63,9 +63,9 @@ export class HangarPreview {
     this.raf = requestAnimationFrame(this.loop);
   }
 
-  show(ship: ShipConfig, locked: boolean): void {
+  show(ship: ShipConfig, locked: boolean, livery?: { top?: string; stripe?: string } | null): void {
     if (this.model) this.scene.remove(this.model);
-    this.model = buildShipModel(ship);
+    this.model = buildShipModel(ship, livery);
     this.locked = locked;
     // gündüz önizlemesi: seyir fenerleri sönük (D-36)
     this.model.traverse((o) => {

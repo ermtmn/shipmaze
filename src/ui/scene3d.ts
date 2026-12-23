@@ -9,6 +9,8 @@ import type { Mission } from '../rules/mission';
 import type { NpcShip } from '../rules/traffic';
 import type { WorldMap } from '../world/map';
 import { buildHeightField, heightAt, sampleHeight, type HeightField } from '../world/terrain';
+import { buildShore, planShore, type ShorePlan } from './shore3d';
+import { QUALITY } from './quality';
 import { CameraRig, COCKPIT_FOV, FOV_DEG } from './camera3d';
 import { setBoatEnvironment, skyEnvironment } from './pbr';
 import { MarineLife } from './marine3d';
@@ -93,7 +95,10 @@ void main(){
   float crest = smoothstep(0.55, 1.0, vWave.x / max(0.05, uWA[0] * 2.2));
   vec3 L = normalize(uSun);
   // açık deniz rengi: dalga tepeleri ışığı içinden geçirir (C&C), sığda ShipMaze kıyı rengi ve kum
+  // D-98: tepeden bakışta dalga tepe/çukur renk farkı ve bulut gölgesi leke gibi durmasın
+  float top = smoothstep(0.55, 0.92, V.y);
   float hN = clamp(vWave.x/(uWA[0]*1.6+0.01)*0.5+0.5, 0., 1.);
+  hN = mix(hN, 0.5 + (hN - 0.5)*0.4, top);
   const vec3 OD = vec3(0.0015, 0.0319, 0.0685), OS = vec3(0.0103, 0.2623, 0.3231); // C&C #05324A / #1A8C9A (doğrusal)
   vec3 ocean = mix(OD, OS, pow(hN,1.7)*0.7);
   float sss = pow(max(dot(V, -L)*0.5+0.5, 0.), 4.) * hN * (0.4+0.6*uDay);
@@ -119,7 +124,7 @@ void main(){
   col += uSunCol * gl * 2.2 * exp(-dist/220.) * (1. - uStorm*0.8);
   // bulut gölgeleri denizde akar
   float cs = smoothstep(0.58-uCov*0.35, 0.9-uCov*0.2, fbm2(w*0.006 + vec2(t*0.012, t*0.005)));
-  col *= 1. - 0.28*cs*uDay*(1. - uStorm*0.5);
+  col *= 1. - mix(0.28, 0.13, top)*cs*uDay*(1. - uStorm*0.5);
   float foam = smoothstep(0.6, 0.0, depth) * (0.5 + 0.5*fbm2(w*0.35 + vec2(t*.4)));
   float band = sin(depth*5.5 - t*2.1 + fbm2(w*0.08)*5.);
   foam += smoothstep(0.86, 1.0, band) * smoothstep(1.3, 0.2, depth) * (0.3 + 0.7*fbm2(w*0.2 - t*.2));
@@ -146,6 +151,8 @@ export interface Scene3DOptions {
   npcs?: readonly NpcShip[];
   /** Erişilebilirlik (D-70): şamandıralarda ■ iskele / ▲ sancak işareti. */
   colorBlind?: boolean;
+  /** Oyuncunun tekne boyası (D-95). */
+  livery?: { top?: string; stripe?: string } | null;
 }
 
 /** Renk körü işareti: koyu daire üzerinde beyaz şekil (her zaman kameraya bakar). */
@@ -177,7 +184,7 @@ export class Scene3D {
   readonly camera: THREE.PerspectiveCamera;
   readonly rig = new CameraRig();
   private o: Scene3DOptions;
-  private field: HeightField;
+  readonly field: HeightField;
   private sun: THREE.DirectionalLight;
   private hemi: THREE.HemisphereLight;
   private waterMat: THREE.ShaderMaterial;
@@ -251,12 +258,13 @@ export class Scene3D {
     this.buildPiers();
     this.buildRocks();
     this.buildProps();
+    this.buildShoreDetails();
     this.buildTrees();
     this.mountNature();
     for (const b of o.map.buoys) this.buildBuoy(b);
     this.buildEdgeBuoys();
     this.goal = this.buildGoal();
-    this.shipModel = buildShipModel(o.ship);
+    this.shipModel = buildShipModel(o.ship, o.livery);
     this.scene.add(this.shipModel);
     this.wake = this.buildWake();
     for (const npc of o.npcs ?? []) {
@@ -283,6 +291,39 @@ export class Scene3D {
     // tekne malzemelerine gökyüzü yansıması (D-26)
     this.boatEnv = skyEnvironment(this.renderer, this.skyColor, new THREE.Vector3(0.35, 0.42, -0.84), this.night);
     setBoatEnvironment(this.boatEnv, 1 - this.night * 0.75);
+  }
+
+  private mfdTex: THREE.CanvasTexture | null = null;
+
+  /** Kokpit harita ekranı (D-97): HUD'un çizdiği tuval konsoldaki ekrana yansır. */
+  attachMfd(canvas: HTMLCanvasElement): void {
+    const mesh = this.shipModel.userData.mfd as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> | undefined;
+    if (!mesh) return;
+    this.mfdTex = new THREE.CanvasTexture(canvas);
+    this.mfdTex.colorSpace = THREE.SRGBColorSpace;
+    this.mfdTex.anisotropy = 4;
+    mesh.material.map = this.mfdTex;
+    mesh.material.color.set('#ffffff').multiplyScalar(1 - this.night * 0.45); // gece göz almasın
+    mesh.material.needsUpdate = true;
+  }
+  refreshMfd(): void {
+    if (this.mfdTex) this.mfdTex.needsUpdate = true;
+  }
+
+  private shadowEvery = 1;
+  private shadowN = 0;
+
+  /** Görüntü kalitesi seviyesi (D-94): çözünürlük, gölge haritası boyu ve yenilenme aralığı. */
+  setQuality(level: number): void {
+    const q = QUALITY[level] ?? QUALITY[0]!;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.pixelRatio));
+    this.shadowEvery = q.shadowEvery;
+    if (this.sun.shadow.mapSize.x !== q.shadowSize) {
+      this.sun.shadow.mapSize.set(q.shadowSize, q.shadowSize);
+      this.sun.shadow.map?.dispose();
+      this.sun.shadow.map = null;
+    }
+    this.shadowN = 0;
   }
 
   // ---------------- Kurulum ----------------
@@ -563,6 +604,24 @@ export class Scene3D {
     }
   }
 
+  private shore: ShorePlan | null = null;
+  private shoreWindows: THREE.MeshStandardMaterial | null = null;
+
+  /** Sahil evleri, küçük iskeleler, kayıklar ve kıyı kayaları (D-98); yalnız görüntü. */
+  private buildShoreDetails(): void {
+    const seed = [...this.o.level.id].reduce((a, ch) => (a * 33 + ch.charCodeAt(0)) % 2147483647, 5381);
+    this.shore = planShore(this.field, seed);
+    const v = buildShore(this.shore);
+    this.shoreWindows = v.windows;
+    for (const o of v.objects) this.scene.add(o);
+    for (const r of this.shore.rocks) this.natureItems.push({ kind: 'rock', x: r.x, y: r.y - r.size * 0.3, z: r.z, height: r.size * 1.1, widen: 1.2, rot: r.rot, pick: r.pick, tint: 0.85 + r.pick * 0.3 });
+  }
+
+  /** Evin üstünde ağaç bitmesin. */
+  private nearHouse(x: number, z: number, d: number): boolean {
+    return !!this.shore?.houses.some((h) => Math.hypot(h.x - x, h.z - z) < d);
+  }
+
   private buildTrees(): void {
     const f = this.field;
     const pts: [number, number, number, number][] = [];
@@ -575,7 +634,7 @@ export class Scene3D {
       const h = heightAt(f, x, z);
       if (h < 2.2 || h > 18) continue;
       const gx = heightAt(f, x + 2, z) - heightAt(f, x - 2, z), gz = heightAt(f, x, z + 2) - heightAt(f, x, z - 2);
-      if (Math.hypot(gx, gz) / 4 > 0.7 || fbm(x * 0.03, z * 0.03, 3) < 0.48) continue;
+      if (Math.hypot(gx, gz) / 4 > 0.7 || fbm(x * 0.03, z * 0.03, 3) < 0.48 || this.nearHouse(x, z, 9)) continue;
       pts.push([x, h, z, 0.75 + rnd() * 0.6]);
     }
     const crowns = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2.7, 1).scale(1, 1.25, 1), new THREE.MeshStandardMaterial({ color: '#2f5a2a', roughness: 1 }), pts.length);
@@ -607,7 +666,7 @@ export class Scene3D {
       const h = heightAt(f, x, z);
       if (h < 1.3 || h > 12) continue;
       const gx = heightAt(f, x + 2, z) - heightAt(f, x - 2, z), gz = heightAt(f, x, z + 2) - heightAt(f, x, z - 2);
-      if (Math.hypot(gx, gz) / 4 > 0.8) continue;
+      if (Math.hypot(gx, gz) / 4 > 0.8 || this.nearHouse(x, z, 6)) continue;
       const r = rnd2();
       const kind: 'grass' | 'bush' | 'fern' = h < 4 ? (r < 0.75 ? 'grass' : 'bush') : r < 0.45 ? 'bush' : r < 0.75 ? 'fern' : 'grass';
       const height = kind === 'grass' ? 1.1 + rnd2() * 0.8 : kind === 'bush' ? 1.4 + rnd2() * 1.2 : 0.7 + rnd2() * 0.4;
@@ -915,6 +974,7 @@ export class Scene3D {
       // gece kendinden aydınlık (fosforlu sarı) görünsün — her şamandıraya ayrı ışık koymadan
       this.edgeBuoys.mat.emissiveIntensity = 0.5 + this.night * 2.2;
     }
+    if (this.shoreWindows) this.shoreWindows.emissiveIntensity = this.night > 0.2 ? 1.1 * this.night + 0.3 : 0;
     const pulse = 0.5 + 0.5 * Math.sin(this.time * 3);
     (this.goal.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>).material.opacity = 0.55 + 0.4 * pulse;
 
@@ -958,10 +1018,7 @@ export class Scene3D {
       this.skyCubeT = m.time;
       this.skyCubeCam.position.set(this.camera.position.x, 2, this.camera.position.z);
       this.skyCubeCam.updateMatrixWorld();
-      // gök küpünün 6 yüzünde gölge haritasını yeniden temizleyip kurma
-      this.renderer.shadowMap.autoUpdate = false;
       this.skyCubeCam.update(this.renderer, this.scene);
-      this.renderer.shadowMap.autoUpdate = true;
     }
     (u.uFogColor!.value as THREE.Color).copy(this.skyColor);
     u.uFogNear!.value = fog.near;
@@ -1107,6 +1164,7 @@ export class Scene3D {
   }
 
   render(): void {
+    this.renderer.shadowMap.needsUpdate = this.shadowN++ % this.shadowEvery === 0;
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -1115,6 +1173,7 @@ export class Scene3D {
    * gölgelendiricileri kullanacağı için programlar o arada önbellekten düşmez, yeniden derlenmez.
    */
   dispose(): void {
+    this.mfdTex?.dispose();
     const { boatEnv, sun, scene, skyDome: sky, skyCube: cube } = this;
     const heights = this.waterMat.uniforms.uH!.value as THREE.Texture;
     setTimeout(() => {

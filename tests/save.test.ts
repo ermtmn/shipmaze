@@ -13,6 +13,7 @@ import saveV5 from './fixtures/save_v5.json';
 import saveV6 from './fixtures/save_v6.json';
 import saveV7 from './fixtures/save_v7.json';
 import saveV8 from './fixtures/save_v8.json';
+import saveV9 from './fixtures/save_v9.json';
 
 class MemoryStore implements KeyValueStore {
   data = new Map<string, string>();
@@ -85,7 +86,7 @@ describe('Kayıt göçü (migration)', () => {
     delete v4.prompts;
     const s = migrateSave(v4);
     expect(s.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
-    expect(s.prompts).toEqual({ rateShown: false, privacySeen: false });
+    expect(s.prompts).toEqual({ rateShown: false, privacySeen: false, reminderAsked: false });
     expect(s.completedLevels).toEqual(['proto_001']);
   });
 
@@ -103,12 +104,12 @@ describe('Kayıt göçü (migration)', () => {
     const kv: KeyValueStore = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => void mem.set(k, v) };
     const { save, recovered } = loadSave(kv, () => 'yeni');
     expect(recovered).toBe(false);
-    expect(save.schemaVersion).toBe(9);
+    expect(save.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
     expect(save.playerName).toBe('Erman');
     expect(save.stars.proto_001).toBe(3);
     expect(save.ads.removeAds).toBe(false);
     writeSave(kv, save);
-    expect(JSON.parse(mem.get(SAVE_KEY)!).schemaVersion).toBe(9);
+    expect(JSON.parse(mem.get(SAVE_KEY)!).schemaVersion).toBe(SAVE_SCHEMA_VERSION);
   });
 
   it('gerçek v6 kayıt dosyası v7\'ye yükselir: satın alma korunur, gizlilik bilgisi bir kez gösterilir', () => {
@@ -116,16 +117,16 @@ describe('Kayıt göçü (migration)', () => {
     const kv: KeyValueStore = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => void mem.set(k, v) };
     const { save, recovered } = loadSave(kv, () => 'yeni');
     expect(recovered).toBe(false);
-    expect(save.schemaVersion).toBe(9);
+    expect(save.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
     expect(save.ads.removeAds).toBe(true);
-    expect(save.prompts).toEqual({ rateShown: true, privacySeen: false });
+    expect(save.prompts).toEqual({ rateShown: true, privacySeen: false, reminderAsked: false });
     writeSave(kv, save);
-    expect(JSON.parse(mem.get(SAVE_KEY)!).schemaVersion).toBe(9);
+    expect(JSON.parse(mem.get(SAVE_KEY)!).schemaVersion).toBe(SAVE_SCHEMA_VERSION);
   });
 
   it('gerçek v7 kayıt v8\'e yükselir: dokunulmamış ses düzeyleri yeni varsayılana geçer (D-79)', () => {
     const s = migrateSave(saveV7);
-    expect(s.schemaVersion).toBe(9);
+    expect(s.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
     expect(s.settings.volumes).toEqual({ music: 0.4, sfx: 0.6, ambient: 0.45, assistant: 0.3 });
     expect(s.ads.removeAds).toBe(true);
   });
@@ -137,9 +138,19 @@ describe('Kayıt göçü (migration)', () => {
 
   it('gerçek v8 kayıt v9\'a yükselir: Kaptan Paketi hakkı kapalı başlar, reklamsız hak korunur (D-90)', () => {
     const s = migrateSave(saveV8);
-    expect(s.schemaVersion).toBe(9);
+    expect(s.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
     expect(s.ads.unlockAll).toBe(false);
     expect(s.ads.removeAds).toBe(saveV8.ads.removeAds);
+  });
+
+  it('gerçek v9 kayıt v10\'a yükselir: seri 1\'den başlar, boya klasik, hatırlatma kapalı (D-94..D-96)', () => {
+    const s = migrateSave(structuredClone(saveV9));
+    expect(s.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
+    expect(s.daily).toEqual({ date: '2026-12-22', best: 88, stars: 2, streak: 1, bestStreak: 1, lastDone: '2026-12-22' });
+    expect(s.cosmetics.paint).toBe('classic');
+    expect(s.settings.graphics).toBe('auto');
+    expect(s.settings.reminders).toBe(false);
+    expect(s.completedLevels).toEqual(saveV9.completedLevels);
   });
 
   it('gelecek sürüm kaydını reddeder (veri kaybı yerine hata)', () => {

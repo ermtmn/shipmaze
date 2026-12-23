@@ -225,6 +225,10 @@ export interface PlayerSettings {
   largeText: boolean;
   colorBlindShapes: boolean;
   assistantMode: AssistantMode;
+  /** Görüntü kalitesi (D-94): telefon yetişmezse kendisi kısar / hep yüksek / pil tasarrufu. */
+  graphics: 'auto' | 'high' | 'saver';
+  /** Günlük görev hatırlatma bildirimi (D-96); oyuncu açmadan kapalıdır. */
+  reminders: boolean;
 }
 
 export interface SyncEvent {
@@ -244,9 +248,11 @@ export interface SaveGame {
   /** Sonsuz Deniz rekorları (kayıt v4). */
   endless: { bestStreak: number; bestScore: number; runs: number };
   /** Günlük görev: son oynanan gün (YYYY-AA-GG) ve o günün en iyisi. */
-  daily: { date: string; best: number; stars: 0 | 1 | 2 | 3 };
+  daily: { date: string; best: number; stars: 0 | 1 | 2 | 3; streak: number; bestStreak: number; lastDone: string };
+  /** Seçili tekne boyası (D-95). */
+  cosmetics: { paint: string };
   /** Tek seferlik istemler: puanlama isteği gösterildi mi (v5), ilk açılış gizlilik bilgisi okundu mu (v7). */
-  prompts: { rateShown: boolean; privacySeen: boolean };
+  prompts: { rateShown: boolean; privacySeen: boolean; reminderAsked: boolean };
   /**
    * Reklam durumu (kayıt v6, D-31/D-33): reklam kaldırma satın alındı mı, son geçiş reklamından beri tamamlanan
    * bölüm, uygulama açılış sayısı ve ilk açılış zamanı (ms).

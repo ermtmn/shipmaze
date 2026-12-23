@@ -20,6 +20,9 @@ import { createTransfer, redeemTransfer, deleteRemoteData, getBoard, reportName,
 import { dailyMission as buildDaily, hash32 } from './data/daily';
 import { ReplayRecorder, type LevelRef } from './replay/replay';
 import { checkName } from './core/nameFilter';
+import { activeLivery, LIVERIES, liveryOpen, nextStreakReward, openLiveries, rankKeyOf, rankLivery, type Livery } from './rules/livery';
+import { completeDaily, currentStreak } from './rules/streak';
+import { askReminderPermission, syncReminders } from './services/reminders';
 import { awardBadges, BADGES, missionBadges, rankFor, RANKS, saveBadges, totalStars } from './rules/progress';
 import { getLanguage, loc, setLanguage, t, type Lang } from './ui/i18n';
 import { careerChartTile, TILE_H, type ChartTextures, type ChartTex } from './ui/careerChart';
@@ -470,7 +473,7 @@ function tabbar(active: Page): string {
   const side = (p: Page, ic: string, label: string) =>
     `<button class="tab ${active === p ? 'on' : ''}" data-nav="${p}" aria-label="${label}" aria-current="${active === p ? 'page' : 'false'}"><span class="tab-ic">${ic}</span><span class="tab-lbl">${label}</span></button>`;
   // D-89: solda Filo + Sıralama, sağda Rütbe + Ayarlar
-  return `<nav class="tabbar tabbar5"><div class="tab-side">${side('fleet', '🚤', t('menu.hangar'))}${side('board', '🏆', t('board.title'))}</div>${center}<div class="tab-side">${side('rank', '⚓', t('menu.rank'))}${side('settings', '⚙️', t('menu.settings'))}</div></nav>`;
+  return `<nav class="tabbar tabbar5"><div class="tab-side">${side('fleet', '🚤', t('menu.hangar'))}${side('board', '🏆', t('menu.board'))}</div>${center}<div class="tab-side">${side('rank', '⚓', t('menu.rank'))}${side('settings', '⚙️', t('menu.settings'))}</div></nav>`;
 }
 
 function bindTabbar(active: Page) {
@@ -534,6 +537,38 @@ function pageShell(active: Page, body: string, rerender: () => void): void {
 }
 let currentRerender: () => void = () => homeScreen();
 
+/** Süren seri rozeti (D-95): 2 günden itibaren görünür. */
+function streakTag(): string {
+  const n = currentStreak(save.daily, todayStr());
+  return n >= 2 ? `<span class="streak-tag">🔥${n}</span> ` : '';
+}
+
+const swatch = (l: Livery, cls = '') => `<i class="sw ${cls}" style="--c1:${l.top ?? '#f4f1ea'};--c2:${l.stripe ?? '#1d4f91'}"></i>`;
+const liveryHow = (l: Livery): string => (!l.need ? '' : 'rank' in l.need ? t('paint.need_rank', { rank: t(`rank.${rankKeyOf(l)}`) }) : t('paint.need_streak', { n: l.need.streak }));
+
+/** Hatırlatmaları kayıttaki tercihe ve bugünün durumuna göre kurar (D-96). */
+const refreshReminders = () => void syncReminders(save.settings.reminders, save.daily.lastDone === todayStr(), { title: t('remind.title'), body: t('remind.body') });
+
+/** Hatırlatmayı aç/kapa; telefon izin vermezse kapalı kalır. Sonuçta açık mı? */
+async function setReminders(on: boolean): Promise<boolean> {
+  const ok = on && (await askReminderPermission());
+  save.settings = { ...save.settings, reminders: ok };
+  save.prompts = { ...save.prompts, reminderAsked: true };
+  persist();
+  refreshReminders();
+  if (on && !ok) showToast(t(isNative() ? 'remind.denied' : 'remind.phone_only'));
+  return ok;
+}
+
+/** İlk günlük görev bitince bir kez sorulur; hayır denirse bir daha sorulmaz (ayarlardan açılabilir). */
+function maybeAskReminder() {
+  if (!isNative() || save.prompts.reminderAsked || save.settings.reminders || overlay.hidden) return;
+  const modal = modalCard(`<h3>🔔 ${t('remind.ask_title')}</h3><p>${t('remind.ask')}</p>
+    <button class="btn primary" data-r="yes">${t('remind.yes')}</button><button class="btn ghost" data-r="no">${t('remind.no')}</button>`);
+  modal.querySelector('[data-r="yes"]')!.addEventListener('click', () => { modal.remove(); void setReminders(true).then((ok) => { if (ok) showToast(t('remind.on')); }); });
+  modal.querySelector('[data-r="no"]')!.addEventListener('click', () => { modal.remove(); save.prompts = { ...save.prompts, reminderAsked: true }; persist(); });
+}
+
 /** Sonsuz Deniz ve Günlük Görev ne işe yarar (D-24). */
 function modesInfo() {
   const modal = document.createElement('div');
@@ -575,7 +610,7 @@ function homeScreen() {
         <button class="mbox" data-act="play"><span class="mbox-ic">🧭</span><b>${t('menu.progress', { n: cur, total: CAREER_COUNT })}</b><small>${esc(nextTxt)}</small></button>
         <button class="mbox" data-act="rank"><span class="mbox-ic">⚓</span><b>${esc(t('menu.captain', { name: save.playerName }))}</b><small>${t(`rank.${rankFor(starsTotal).rank.key}`)} · ★ ${starsTotal}</small></button>
         <button class="mbox" data-act="endless"><span class="mbox-ic">🌊</span><b>${t('menu.endless')}</b><small>${t('menu.endless_best', { n: save.endless.bestStreak })}</small></button>
-        <button class="mbox" data-act="daily"><span class="mbox-ic">📅</span><b>${t('menu.daily')}</b><small>${save.daily.date === todayStr() ? `${'★'.repeat(save.daily.stars)}${'☆'.repeat(3 - save.daily.stars)} ${save.daily.best}` : t('menu.daily_new')}</small></button>
+        <button class="mbox" data-act="daily"><span class="mbox-ic">📅</span><b>${t('menu.daily')}</b><small>${streakTag()}${save.daily.date === todayStr() ? `${'★'.repeat(save.daily.stars)}${'☆'.repeat(3 - save.daily.stars)} ${save.daily.best}` : t('menu.daily_new')}</small></button>
         <button class="mbox-info" data-act="modes-info" aria-label="${t('modes.title')}">ⓘ</button>
       </div>
       ${errors}${recovered}
@@ -717,6 +752,8 @@ function hangarScreen(selectedId?: string) {
         <ul class="fleet-list">${list}</ul>
         <div class="fleet-main">
           <canvas class="hg-view" aria-label="${esc(loc(sel.displayName))}"></canvas>
+          <div class="paints" role="group" aria-label="${t('paint.title')}">${LIVERIES.map((l) => `<button class="paint ${liveryOpen(l, save) ? '' : 'locked'} ${activeLivery(save).id === l.id ? 'on' : ''}" data-paint="${l.id}" aria-label="${t(`paint.${l.id}`)}${liveryOpen(l, save) ? '' : ` · ${liveryHow(l)}`}">${swatch(l)}</button>`).join('')}</div>
+          <p class="paint-note">${t('paint.current', { name: t(`paint.${activeLivery(save).id}`) })}</p>
           <div class="fleet-detail">${detail(sel)}</div>
           <p class="hg-note">${t('hangar.note')}</p>
         </div>
@@ -724,7 +761,21 @@ function hangarScreen(selectedId?: string) {
     () => hangarScreen(sel.id),
   );
   hangarPreview = new HangarPreview(overlay.querySelector<HTMLCanvasElement>('.hg-view')!);
-  hangarPreview.show(sel, !shipUnlocked(sel));
+  hangarPreview.show(sel, !shipUnlocked(sel), activeLivery(save));
+  const note = overlay.querySelector<HTMLElement>('.paint-note')!;
+  overlay.querySelectorAll<HTMLElement>('[data-paint]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const l = LIVERIES.find((x) => x.id === b.dataset.paint)!;
+      const open = liveryOpen(l, save);
+      // kilitli boya da teknede denenir; yalnız açık olan seçilip kaydedilir
+      hangarPreview?.show(sel, !shipUnlocked(sel), l);
+      note.textContent = open ? t('paint.current', { name: t(`paint.${l.id}`) }) : `🔒 ${t(`paint.${l.id}`)} · ${liveryHow(l)}`;
+      if (!open) return;
+      save.cosmetics = { paint: l.id };
+      persist();
+      overlay.querySelectorAll('.paint').forEach((x) => x.classList.toggle('on', x === b));
+    }),
+  );
   const box = overlay.querySelector<HTMLElement>('.fleet-detail')!;
   overlay.querySelectorAll<HTMLElement>('[data-ship]').forEach((b) =>
     b.addEventListener('click', () => {
@@ -733,7 +784,8 @@ function hangarScreen(selectedId?: string) {
       sel = s2;
       overlay.querySelectorAll('.fl-item').forEach((x) => x.classList.toggle('on', x === b));
       box.innerHTML = detail(sel);
-      hangarPreview?.show(sel, !shipUnlocked(sel));
+      hangarPreview?.show(sel, !shipUnlocked(sel), activeLivery(save));
+      note.textContent = t('paint.current', { name: t(`paint.${activeLivery(save).id}`) });
     }),
   );
 }
@@ -752,6 +804,8 @@ function settingsScreen(back: () => void) {
   const body = `${inGame ? `<div class="set-row"><span>${t('settings.language')}</span>${langToggle()}</div>` : ''}
      <label class="set-name">${t('settings.name')} <input id="set-name" maxlength="16" value="${esc(save.playerName)}" ${inGame ? 'disabled' : ''}>${inGame ? `<small class="muted">${t('settings.name_locked')}</small>` : ''}</label>
      <div class="set-row col"><span>${t('settings.assistant_mode')}</span><div class="seg">${modes}</div><small class="muted">${t('settings.assist_help')}</small></div>
+     <div class="set-row col"><span>${t('settings.graphics')}</span><div class="seg">${(['auto', 'high', 'saver'] as const).map((g) => `<button data-gfx="${g}" class="${save.settings.graphics === g ? 'on' : ''}">${t(`settings.gfx.${g}`)}</button>`).join('')}</div><small class="muted">${t('settings.gfx_help')}</small></div>
+     ${inGame ? '' : `<label class="toggle"><input type="checkbox" data-remind ${save.settings.reminders ? 'checked' : ''}><span>🔔 ${t('remind.setting')}</span></label>`}
      ${row('music')}${row('sfx')}${row('ambient')}${row('assistant')}
      <section class="set-sec"><h3>${t('settings.access')}</h3>
        <label class="toggle"><input type="checkbox" data-a11y="largeText" ${save.settings.largeText ? 'checked' : ''}><span>${t('settings.large_text')}</span></label>
@@ -795,6 +849,18 @@ function settingsScreen(back: () => void) {
       persist();
     }),
   );
+  overlay.querySelectorAll<HTMLElement>('[data-gfx]').forEach((b) =>
+    b.addEventListener('click', () => {
+      save.settings = { ...save.settings, graphics: b.dataset.gfx as typeof save.settings.graphics };
+      overlay.querySelectorAll('[data-gfx]').forEach((x) => x.classList.toggle('on', x === b));
+      session?.setGraphics(save.settings.graphics);
+      persist();
+    }),
+  );
+  overlay.querySelector<HTMLInputElement>('[data-remind]')?.addEventListener('change', (e) => {
+    const inp = e.currentTarget as HTMLInputElement;
+    void setReminders(inp.checked).then((ok) => { inp.checked = ok; });
+  });
   overlay.querySelectorAll<HTMLInputElement>('[data-a11y]').forEach((inp) =>
     inp.addEventListener('change', () => {
       const k = inp.dataset.a11y as 'largeText' | 'colorBlindShapes';
@@ -1061,18 +1127,20 @@ function progressAfter(m: Mission) {
   persist();
   const notes = [
     ...(after.index > before ? [t('rank.up', { rank: t(`rank.${after.rank.key}`) })] : []),
+    ...openLiveries(save).filter((id) => !liveriesBefore.includes(id)).map((id) => t('paint.new', { name: t(`paint.${id}`) })),
     ...fresh.map((id) => t('badge.new', { name: t(`badge.${id}`) })),
   ];
   notes.forEach((msg, i) => setTimeout(() => showToast(msg), 900 + i * 2600));
 }
 /** Bölüm başlarken yıldız toplamı (rütbe atlamayı anlamak için). */
 let starsBefore: number | null = null;
+let liveriesBefore: string[] = [];
 
 function rankScreen(back: () => void) {
   const stars = totalStars(save);
   const r = rankFor(stars);
   const have = new Set(save.achievements);
-  const ladder = RANKS.map((k, i) => `<li class="${i < r.index ? 'past' : i === r.index ? 'now' : ''}"><span>${t(`rank.${k.key}`)}</span><small>★ ${k.minStars}</small></li>`).join('');
+  const ladder = RANKS.map((k, i) => `<li class="${i < r.index ? 'past' : i === r.index ? 'now' : ''}"><span>${t(`rank.${k.key}`)}</span>${rankLivery(i) ? `<span class="rk-paint">${swatch(rankLivery(i)!)}${t(`paint.${rankLivery(i)!.id}`)}</span>` : ''}<small>★ ${k.minStars}</small></li>`).join('');
   const badges = BADGES.map((b) => {
     const ok = have.has(b.id);
     return `<li class="${ok ? 'got' : 'locked'}"><span class="bd-ic" aria-hidden="true">${ok ? b.icon : '🔒'}</span><b>${t(`badge.${b.id}`)}</b><small>${t(`badge.${b.id}.how`)}</small>${ok ? `<em class="sr">${t('badge.earned')}</em>` : ''}</li>`;
@@ -1084,6 +1152,10 @@ function rankScreen(back: () => void) {
       <div class="rank-card"><span class="rank-ic">⚓</span><div><b>${t(`rank.${r.rank.key}`)}</b><small>★ ${stars} / 297</small>
         <div class="rank-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(r.progress * 100)}"><i style="width:${Math.round(r.progress * 100)}%"></i></div>
         <small>${r.next ? t('rank.next', { rank: t(`rank.${r.next.key}`), n: r.next.minStars - stars }) : t('rank.max')}</small></div></div>
+      <h3 class="rank-h">🔥 ${t('streak.title')}</h3>
+      <div class="streak-card"><p><b>${t('streak.now', { n: currentStreak(save.daily, todayStr()) })}</b> · ${t('streak.best', { n: save.daily.bestStreak })}</p>
+        <ul>${LIVERIES.filter((l) => l.need && 'streak' in l.need).map((l) => `<li class="${liveryOpen(l, save) ? 'got' : ''}">${swatch(l)}<b>${t('streak.days', { n: (l.need as { streak: number }).streak })}</b><small>${t(`paint.${l.id}`)}</small></li>`).join('')}</ul>
+        <small class="muted">${t('streak.help')}</small></div>
       <h3 class="rank-h">${t('rank.ladder')}</h3><ol class="rank-ladder">${ladder}</ol>
       <h3 class="rank-h">${t('badge.title')} · ${have.size}/${BADGES.length}</h3><ul class="badges">${badges}</ul>
       <button class="btn back-btn" data-act="rback"><span>←</span>${t('app.back')}</button>
@@ -1282,6 +1354,7 @@ function buildMission(lm: { level: LevelConfig; map: MapConfig }, ref?: LevelRef
   const ship = shipById(level.shipIds[0]!);
   recorderRef = ref ?? null;
   starsBefore = totalStars(save);
+  liveriesBefore = openLiveries(save);
   recorder = ref ? new ReplayRecorder(ref, ship.id, GAME_VERSION) : null;
   try {
     session = new GameSession({
@@ -1292,6 +1365,7 @@ function buildMission(lm: { level: LevelConfig; map: MapConfig }, ref?: LevelRef
       map,
       catalog: catalog(),
       settings: save.settings,
+      livery: activeLivery(save),
       audio,
       dev,
       onEnd: (m) => resultScreen(m),
@@ -1431,6 +1505,14 @@ function resultScreen(m: Mission) {
   if (ok) setTimeout(maybeAskRating, 900);
 }
 
+/** Günlük görev sonucu: seri ve sıradaki ödül. */
+function streakLine(): string {
+  const n = currentStreak(save.daily, todayStr());
+  const next = nextStreakReward(save);
+  const goal = next && n < next.days ? `<small>${t('streak.next', { n: next.days - n, name: t(`paint.${next.livery.id}`) })}</small>` : '';
+  return `<p class="unlock streak-line">🔥 ${t('streak.now', { n })}${goal}</p>`;
+}
+
 /** Sonsuz Deniz / Günlük Görev sonuç ekranı. */
 function modeResultScreen(m: Mission) {
   const ok = m.status === 'success';
@@ -1462,10 +1544,11 @@ function modeResultScreen(m: Mission) {
       const same = save.daily.date === md.date;
       const best = Math.max(same ? save.daily.best : 0, score.total);
       const stars = Math.max(same ? save.daily.stars : 0, score.stars) as 0 | 1 | 2 | 3;
-      save.daily = { date: md.date, best, stars };
+      save.daily = completeDaily({ ...save.daily, date: md.date, best, stars }, md.date);
       persist();
+      refreshReminders();
     }
-    head = `<p class="muted">${t('result.daily_best', { n: save.daily.date === md.date ? save.daily.best : 0 })}</p><p class="muted small">${t('daily.same_for_all')}</p>${boardSlot(ok)}`;
+    head = `<p class="muted">${t('result.daily_best', { n: save.daily.date === md.date ? save.daily.best : 0 })}</p><p class="muted small">${t('daily.same_for_all')}</p>${ok ? streakLine() : ''}${boardSlot(ok)}`;
     buttons = `<button class="btn primary" data-act="retry">${t('result.retry')}</button><button class="btn ghost" data-act="home">${t('result.menu')}</button>`;
   }
   progressAfter(m);
@@ -1485,6 +1568,7 @@ function modeResultScreen(m: Mission) {
     'dim',
   );
   if (md.kind === 'daily') bindBoard(ok, score.total, () => modeResultScreen(m));
+  if (md.kind === 'daily' && ok) setTimeout(maybeAskReminder, 1600);
   if (nextLeg) { const go = nextLeg; on('cont', () => leaveResult(null, go)); }
   on('again', () => leaveResult(null, () => startEndless(1, 0)));
   on('retry', () => leaveResult(null, () => current && startMission(current, recorderRef ?? undefined)));
@@ -1526,6 +1610,7 @@ function applyA11y() {
   applyUiScale();
 }
 applyA11y();
+refreshReminders();
 // açılışta App Store'dan reklamsız hakkı (yeniden kurulum / başka cihaz) sessizce kontrol edilir (D-71)
 void nativeShop?.check().then((owned) => {
   const next = applyOwned(save.ads, owned);

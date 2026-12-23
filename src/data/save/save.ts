@@ -9,7 +9,7 @@ import { validateSave } from '../validate';
  *   2) MIGRATIONS'a (eski → yeni) bir adım eklenir,
  *   3) tests/save.test.ts'ye eski sürüm örneği (fixture) eklenir.
  */
-export const SAVE_SCHEMA_VERSION = 9;
+export const SAVE_SCHEMA_VERSION = 10;
 
 export const DEFAULT_SETTINGS: PlayerSettings = {
   language: 'tr',
@@ -18,6 +18,8 @@ export const DEFAULT_SETTINGS: PlayerSettings = {
   largeText: false,
   colorBlindShapes: false,
   assistantMode: 'basic',
+  graphics: 'auto',
+  reminders: false,
 };
 
 export function createNewSave(playerId: string): SaveGame {
@@ -26,8 +28,9 @@ export function createNewSave(playerId: string): SaveGame {
     playerId,
     playerName: '',
     endless: { bestStreak: 0, bestScore: 0, runs: 0 },
-    daily: { date: '', best: 0, stars: 0 },
-    prompts: { rateShown: false, privacySeen: false },
+    daily: { date: '', best: 0, stars: 0, streak: 0, bestStreak: 0, lastDone: '' },
+    cosmetics: { paint: 'classic' },
+    prompts: { rateShown: false, privacySeen: false, reminderAsked: false },
     ads: { removeAds: false, unlockAll: false, levelsSinceAd: 0, sessions: 0, firstSessionAt: 0 },
     localRevision: 0,
     completedLevels: [],
@@ -86,6 +89,18 @@ const MIGRATIONS: Record<number, (s: AnySave) => AnySave> = {
   },
   /** v8 → v9 (D-90): Kaptan Paketi hakkı; kimsede yok, App Store'dan geri yüklenir. */
   8: (s) => ({ ...s, schemaVersion: 9, ads: { ...(s.ads as Record<string, unknown>), unlockAll: false } }),
+  /** v9 → v10 (D-94..D-96): görüntü kalitesi, hatırlatma, günlük seri ve tekne boyası. Son günü bitirmiş oyuncunun serisi 1'den başlar. */
+  9: (s) => {
+    const d = s.daily as { date: string; best: number; stars: number };
+    const done = d.stars > 0 || d.best > 0 ? 1 : 0;
+    return {
+      ...s, schemaVersion: 10,
+      daily: { ...d, streak: done, bestStreak: done, lastDone: done ? d.date : '' },
+      cosmetics: { paint: 'classic' },
+      prompts: { ...(s.prompts as Record<string, unknown>), reminderAsked: false },
+      settings: { ...(s.settings as Record<string, unknown>), graphics: 'auto', reminders: false },
+    };
+  },
 };
 
 export class SaveMigrationError extends Error {}
