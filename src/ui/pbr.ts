@@ -274,5 +274,7 @@ export function skyEnvironment(renderer: THREE.WebGLRenderer, sky: THREE.Color, 
   const rt = pm.fromScene(scene, 0.02);
   pm.dispose();
   mat.dispose();
+  // doku bırakılınca hedefin kendisi de bırakılsın: yalnız texture.dispose() ekran kartı belleğini geri vermez
+  rt.texture.addEventListener('dispose', () => rt.dispose());
   return rt.texture;
 }

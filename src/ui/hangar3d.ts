@@ -7,6 +7,7 @@ import { buildShipModel } from './ships3d';
 let hangarShared: { canvas: HTMLCanvasElement; renderer: THREE.WebGLRenderer } | null = null;
 
 export class HangarPreview {
+  private env: THREE.Texture;
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(32, 1, 0.5, 2000);
@@ -52,7 +53,8 @@ export class HangarPreview {
     water.name = 'water';
     this.scene.add(water);
     // tekne malzemelerine gökyüzü yansıması (D-26)
-    setBoatEnvironment(skyEnvironment(this.renderer, new THREE.Color('#9fc8e6'), new THREE.Vector3(0.5, 0.7, 0.4)), 1);
+    this.env = skyEnvironment(this.renderer, new THREE.Color('#9fc8e6'), new THREE.Vector3(0.5, 0.7, 0.4));
+    setBoatEnvironment(this.env, 1);
     // parmakla döndür
     canvas.addEventListener('pointerdown', this.onDown);
     canvas.addEventListener('pointermove', this.onMove);
@@ -121,7 +123,10 @@ export class HangarPreview {
     this.canvas.removeEventListener('pointermove', this.onMove);
     this.canvas.removeEventListener('pointerup', this.onUp);
     this.canvas.removeEventListener('pointercancel', this.onUp);
-    const scene = this.scene;
-    setTimeout(() => scene.traverse((o) => { (o as THREE.Mesh).geometry?.dispose?.(); }), 4000);
+    const { scene, env } = this;
+    setTimeout(() => {
+      env.dispose();
+      scene.traverse((o) => { (o as THREE.Mesh).geometry?.dispose?.(); });
+    }, 4000);
   }
 }

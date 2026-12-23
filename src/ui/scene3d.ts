@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { sharedRenderer } from './sharedRenderer';
-import { buildNature, loadNature, type NatureItem } from './nature3d';
+import { buildNature, loadNature, setLeafGlow, type NatureItem } from './nature3d';
 import { fbm, hash2, vnoise } from '../core/noise';
 import { headingVec } from '../core/math';
 import { shipWaveMotion, shoalFactor, waveField, waveHeight, WAVE_COMPONENTS, type WaveField } from '../core/waves';
@@ -627,6 +627,7 @@ export class Scene3D {
       }
       this.procTrees = [];
       this.procRocks = [];
+      setLeafGlow(lib, this.night);
       for (const o of buildNature(lib, this.natureItems)) this.scene.add(o);
     });
   }
@@ -957,7 +958,10 @@ export class Scene3D {
       this.skyCubeT = m.time;
       this.skyCubeCam.position.set(this.camera.position.x, 2, this.camera.position.z);
       this.skyCubeCam.updateMatrixWorld();
+      // gök küpünün 6 yüzünde gölge haritasını yeniden temizleyip kurma
+      this.renderer.shadowMap.autoUpdate = false;
       this.skyCubeCam.update(this.renderer, this.scene);
+      this.renderer.shadowMap.autoUpdate = true;
     }
     (u.uFogColor!.value as THREE.Color).copy(this.skyColor);
     u.uFogNear!.value = fog.near;
@@ -1111,14 +1115,21 @@ export class Scene3D {
    * gölgelendiricileri kullanacağı için programlar o arada önbellekten düşmez, yeniden derlenmez.
    */
   dispose(): void {
-    this.boatEnv?.dispose();
-    const sky = this.skyDome, cube = this.skyCube;
-    setTimeout(() => { sky.dispose(); cube.dispose(); }, 4000);
-    const scene = this.scene;
+    const { boatEnv, sun, scene, skyDome: sky, skyCube: cube } = this;
+    const heights = this.waterMat.uniforms.uH!.value as THREE.Texture;
     setTimeout(() => {
+      // Bölüme özel dokular ve gölge haritası çizici paylaşıldığı için kendiliğinden bırakılmaz (D-92)
+      boatEnv?.dispose();
+      heights.dispose();
+      sun.dispose();
+      sky.dispose();
+      cube.dispose();
       scene.traverse((o) => {
         const mesh = o as THREE.Mesh;
         mesh.geometry?.dispose?.();
+        if (o.userData.cbMark) (o as THREE.Sprite).material.map?.dispose();
+        if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose();
+        if ((o as THREE.SkinnedMesh).isSkinnedMesh) (o as THREE.SkinnedMesh).skeleton.dispose();
         const mt = mesh.material as THREE.Material | THREE.Material[] | undefined;
         if (Array.isArray(mt)) mt.forEach((x) => x.dispose());
         else mt?.dispose?.();

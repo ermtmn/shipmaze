@@ -55,6 +55,7 @@ function rudderSVG(): string {
 let zoomTipShown = false;
 
 export class Hud {
+  private off = new AbortController();
   readonly root: HTMLDivElement;
   readonly telegraph: Telegraph;
   readonly helm: Helm;
@@ -107,7 +108,7 @@ export class Hud {
     // kokpitte yarı saydam kontroller dokunulurken tam görünür (D-22)
     for (const el of [this.helm.el, this.telegraph.el]) {
       el.addEventListener('pointerdown', () => el.classList.add('touching'));
-      for (const ev of ['pointerup', 'pointercancel'] as const) window.addEventListener(ev, () => el.classList.remove('touching'));
+      for (const ev of ['pointerup', 'pointercancel'] as const) window.addEventListener(ev, () => el.classList.remove('touching'), { signal: this.off.signal });
     }
     this.q<HTMLElement>('.hud-pause').addEventListener('pointerdown', (e) => {
       e.preventDefault();
@@ -317,6 +318,11 @@ export class Hud {
   /** Kaptan kutusuna anlık metin (düdük çözümü vb.); ipuçlarıyla aynı sırada gösterilir. */
   say(text: string): void {
     this.msgs.push(`raw:${++this.sayN}:${text}`);
+  }
+
+  /** Pencere dinleyicilerini bırak: kalırsa biten her bölüm sahnesiyle birlikte bellekte tutulur (D-92). */
+  destroy(): void {
+    this.off.abort();
   }
 
   update(dt: number, m: Mission, rudderTargetDeg: number, order: EngineOrder, extraWarning: string | null, cameraYaw = 0): void {

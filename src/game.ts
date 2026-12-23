@@ -45,6 +45,9 @@ export class GameSession {
   private raf = 0;
   private last = 0;
   private paused = false;
+  /** Duraklamada geçen süre ve 'yeniden çiz' bayrağı (boyut/ayar değişince). */
+  private idleT = 0;
+  private dirty = true;
   private ended = false;
   private endTimer = 0;
   /** D-88: başarıdan sonra hedefe kendiliğinden süzülme (yalnız görüntü). */
@@ -137,6 +140,7 @@ export class GameSession {
     const zoom = this.scene.rig.zoom;
     this.scene.configureFor(this.mission, window.innerWidth, window.innerHeight);
     this.scene.rig.setZoom(zoom);
+    this.dirty = true;
   };
 
   private onVisibility = () => {
@@ -231,6 +235,7 @@ export class GameSession {
   /** Erişilebilirlik: renk körü işaretleri (D-70). */
   setColorBlind(on: boolean): void {
     this.scene.setColorBlind(on);
+    this.dirty = true;
   }
 
   /** Ayarlardan asistan kipi değişince (oyun duraklatılmışken). */
@@ -282,7 +287,14 @@ export class GameSession {
       this.scene.throttlePos = ORDER_POS[this.order];
       this.scene.update(dt, this.dock ? this.dockView(m, this.dock) : m, m.status === 'running' ? alpha : 1);
     }
-    this.scene.render();
+    // Duraklatmada ve sonuç ekranında görüntü değişmez: ekran kartını boşuna çalıştırma, saniyede bir tazele (ısınma/pil, D-92)
+    const idle = this.paused || this.ended;
+    this.idleT = idle ? this.idleT + dt : 0;
+    if (!idle || this.idleT > 1 || this.dirty) {
+      this.scene.render();
+      if (this.idleT > 1) this.idleT = 0;
+      this.dirty = false;
+    }
     this.hud.update(dt, m, this.rudderTarget, this.order, null, this.scene.rig.yaw);
     // ses
     if (m.state.flood > 0 && !this.floodAlarmOn) this.floodAlarmOn = true;
@@ -306,6 +318,7 @@ export class GameSession {
   destroy(): void {
     cancelAnimationFrame(this.raf);
     this.hud.horn.release();
+    this.hud.destroy();
     window.removeEventListener('resize', this.onResize);
     document.removeEventListener('visibilitychange', this.onVisibility);
     if (this.o.dev) this.o.dev.onOrder = null;

@@ -4,7 +4,7 @@ import { defineConfig } from 'vite';
 // base './' → derlenen dosyalar GitHub Pages alt yolunda (/shipmaze/) da çalışır.
 export default defineConfig({
   base: './',
-  build: { target: 'es2022', sourcemap: true },
+  build: { target: 'es2022', sourcemap: false },
   test: {
     include: ['tests/**/*.test.ts'],
     // fizik tabanlı bitirme testleri CI'da yavaş makinede uzun sürebilir

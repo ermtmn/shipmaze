@@ -63,7 +63,7 @@ export function loadNature(): Promise<NatureLib | null> {
             // uzakta küçülen dokuda yapraklar kaybolmasın: mip düzeyleri alfayı inceltir
             if (mat.map) { mat.map.generateMipmaps = false; mat.map.minFilter = THREE.LinearFilter; mat.map.needsUpdate = true; }
             // yaprak kartlarının arka yüzü ışık almaz ve kararır: dokunun kendisinden hafif öz ışık
-            if (/Lea|Flower/.test(src.name) && mat.map) { mat.emissive = new THREE.Color('#ffffff'); mat.emissiveMap = mat.map; mat.emissiveIntensity = 0.38; }
+            if (/Lea|Flower/.test(src.name) && mat.map) { mat.emissive = new THREE.Color('#ffffff'); mat.emissiveMap = mat.map; mat.emissiveIntensity = LEAF_GLOW; }
           }
           parts.push({ geo, mat });
         });
@@ -93,6 +93,17 @@ export interface NatureItem {
   pick: number;
   /** Renk tonu çarpanı (yeşillik/kaya tonu çeşitlemesi). */
   tint?: number;
+}
+
+/** Yaprak kartlarının gündüz öz ışığı. */
+const LEAF_GLOW = 0.38;
+
+/** Öz ışık gün ışığını taklit eder; gece kısılmazsa ağaçlar karanlıkta parlar (D-92). @param night 0 gündüz … 1 gece */
+export function setLeafGlow(lib: NatureLib, night: number): void {
+  for (const m of Object.values(lib)) for (const p of m.parts) {
+    const mat = p.mat as THREE.MeshStandardMaterial;
+    if (mat.emissiveMap) mat.emissiveIntensity = LEAF_GLOW * (1 - night * 0.9);
+  }
 }
 
 const CHUNK = 160;
