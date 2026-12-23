@@ -147,8 +147,19 @@ interface Built {
   map: MapConfig;
 }
 
+const careerSeed = (n: number): number => n * 1_000_003;
+
+/**
+ * Büyük tekne payı (D-103): 31. bölümden sonra 12 m'den uzun teknelerde kanal genişler; kıvrım ve kıyı sığlığı
+ * aynı kalır, eklenen yer yüzülebilir sudur. Yalnız kariyer; günlük görev ve sonsuz deniz değişmez.
+ */
+export function bigShipRoom(n: number, length: number): number {
+  if (n < 31 || length <= 12) return 1;
+  return 1.3 + 0.15 * Math.min(1, (length - 12) / 16);
+}
+
 /** Tek deneme: kanal haritası + görev. */
-function attempt(n: number, sub: number, ship: ShipConfig, catalog: Record<string, ShipConfig>, seed = n * 1_000_003, slalom = false): Built {
+function attempt(n: number, sub: number, ship: ShipConfig, catalog: Record<string, ShipConfig>, seed = careerSeed(n), slalom = false): Built {
   const r = rng(seed + sub * 7_777);
   const L = ship.dimensions.length, B = ship.dimensions.beam;
   const cruise = ship.movement.maxSpeed * ship.movement.engineOrderRatios.half;
@@ -156,14 +167,15 @@ function attempt(n: number, sub: number, ship: ShipConfig, catalog: Record<strin
   const R = turnRadius(ship);
   // kanal yarı genişliği: küçükte rahat, zorlaştıkça daralır; büyük gemide dönüş için pay
   // D-78: kanal daha dar başlar ve zorlukla daha çok daralır (eski: 1,55 → 1,05)
-  const hw0 = Math.max(24, B * 3.6 + L * 0.42, R * 0.2) * (slalom ? 1.55 - 0.5 * diff : 1.32 - 0.5 * diff) * (sub > 3 ? 1.15 : 1);
+  const base = Math.max(24, B * 3.6 + L * 0.42, R * 0.2) * (slalom ? 1.55 - 0.5 * diff : 1.32 - 0.5 * diff) * (sub > 3 ? 1.15 : 1);
+  const hw0 = base * (seed === careerSeed(n) ? bigShipRoom(n, L) : 1);
   const dur = targetDuration(n);
   const H = Math.round(Math.max(dur * cruise + 2 * L + 160, 10 * L + 260, 420));
   // kıvrım: dalga boyu ve genlik, eğrilik yarıçapı ≥ 2,2 × dönüş yarıçapı olacak şekilde
   const lambda = Math.max(H / (1.4 + r() * 1.6 + diff * 1.5), 260);
   const maxA = (lambda * lambda) / (4 * Math.PI * Math.PI * Math.max(2.2 * R, 40));
   // D-78: kıvrımlar daha belirgin (dönüş yarıçapı sınırı korunur)
-  const A = slalom ? Math.min(maxA, hw0 * (0.8 + diff * 1.4), lambda * 0.18) * (0.5 + r() * 0.5) : Math.min(maxA, hw0 * (1.1 + diff * 1.6), lambda * 0.2) * (0.72 + r() * 0.28);
+  const A = slalom ? Math.min(maxA, hw0 * (0.8 + diff * 1.4), lambda * 0.18) * (0.5 + r() * 0.5) : Math.min(maxA, base * (1.1 + diff * 1.6), lambda * 0.2) * (0.72 + r() * 0.28);
   const ph = r() * Math.PI * 2;
   const W = Math.round(2 * (A + hw0 * 1.35) + 200);
   const cx = (y: number) => W / 2 + A * Math.sin((2 * Math.PI * y) / lambda + ph);
@@ -176,7 +188,7 @@ function attempt(n: number, sub: number, ship: ShipConfig, catalog: Record<strin
   const crossPool = (['tanker', 'cargo', 'container', 'ferry', 'sailboat', 'fishing'] as const).map((id) => catalog[id]!).filter(Boolean);
   const crossShip = crossPool[Math.floor(r() * crossPool.length)];
   const waterDepth = Math.round(Math.max(6, ship.draft * 1.6 + 3, (crossShip?.draft ?? 0) + 2, ...npcPool.filter((s) => s.dimensions.length < hw0 * 1.4).map((s) => s.draft + 2)) * 10) / 10;
-  const shoreSlope = Math.round((waterDepth / (hw0 * 0.38)) * 1000) / 1000;
+  const shoreSlope = Math.round((waterDepth / (base * 0.38)) * 1000) / 1000;
   const spawnY = H - 40 - L * 0.8;
   // hedefin ötesinde büyük gemiye de durma/dönme payı kalsın
   const goalY = 60 + L * 1.2;
@@ -367,6 +379,8 @@ function hintsFor(n: number, fog: boolean, tod: TimeOfDay, harbor: boolean): { a
   return h;
 }
 
+const MIN_ROOM = 4;
+
 /** Bölümü kurar ve doğrular; geçmezse sıradaki alt tohum denenir (en çok 12 deneme). */
 export function buildGenerated(n: number, catalog: Record<string, ShipConfig>): Built & { attempts: number; errors: string[] } {
   const ship = catalog[shipForOrder(n)]!;
@@ -375,6 +389,8 @@ export function buildGenerated(n: number, catalog: Record<string, ShipConfig>): 
   for (let sub = 0; sub < 12; sub++) {
     const b = attempt(n, sub, ship, catalog);
     const errs = validateBuilt(b, catalog);
+    // yalnız teorik olarak geçilen iğne deliği kalmasın: rotanın iki yanında en az MIN_ROOM m pay (D-103)
+    if (!errs.length && !checkReachability(b.level, new WorldMap(b.map), ship, MIN_ROOM).reachable) errs.push('dar boğaz');
     if (!errs.length) return { ...b, attempts: sub + 1, errors: [] };
     last = b;
     lastErr = errs;

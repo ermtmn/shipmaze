@@ -9,3 +9,4 @@ coverage/
 functions/lib/
 functions/node_modules/
 ios/App/CapApp-SPM/vendor/
+__pycache__/

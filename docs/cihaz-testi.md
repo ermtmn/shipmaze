@@ -29,7 +29,7 @@ Sonuçları her madde için ✅ / ❌ ve kısa not olarak buraya işle.
 | D20 | Sonsuz Deniz | Menüde 🌊 Sonsuz Deniz → bitir → Devam et | Her etap farklı harita, giderek zorlaşır; en iyi seri menüde görünür | | |
 | D21 | Günlük Görev | Menüde 📅 Günlük Görev; ertesi gün tekrar | Aynı gün hep aynı görev; ertesi gün yenisi | | |
 | D22 | Geri bildirim | Menüde ✉️ → Hata bildir | E-posta uygulaması support@azaleasan.com, konu ve teknik bilgiyle açılır | | |
-| D23 | Puanlama isteği | Yeni kurulumda Bölüm 1'i bitir | Bir kez "beğendin mi?" penceresi; Evet → App Store / Play puanlama penceresi; tekrar çıkmaz | | |
+| D23 | Puanlama isteği | Yeni kurulumda Bölüm 3'ü bitir | Kendi penceremiz çıkmaz; mağaza sürümünde Apple/Play puanlama penceresi bir kez çıkabilir (TestFlight'ta görünmeyebilir) | | |
 | D28 | Ana menü | Açılış | Logo ve "Bölüm n/99" solda; Sonsuz Deniz ve Günlük Görev sağda, kısa açıklamalarıyla; "Bu modlar ne?" açıklama penceresini açar; harita uzun ve yeşil alanlar dahil keskin; altta Filo ve Ayarlar ikonları, ortada parlayan OYNA; sağ altta "@azaleasan · v…" | | |
 | D34 | Dümen ve gaz kolu | Herhangi bir bölüm | Sol altta maun yat dümeni çevrilir, çift dokununca ortalanır; sağ altta gaz kolu (kademe yazısı yok, yalnızca çentikler): yukarı itince ileri, yeşil orta çentikte durur, aşağı çekince geri; LED çubuk motorun gerçek cevabını gösterir; kokpitte 3D gaz kolu öne/arkaya yatar | | |
 | D35 | Mesajlar sırayla | Trafikli bir bölüm (ör. 15) | Üstte aynı anda tek "Kaptan" kutusu; ipucu (altın kenar) ile kaptan uyarısı (mavi kenar) üst üste çıkmaz, sırayla gelir | | |

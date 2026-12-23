@@ -144,7 +144,7 @@ def sail(r, name):
 
 def play(r):
     if ST["queue"] is None:
-        q = os.environ.get("SEVIYE"); ST["queue"] = list(range(int(q.split("-")[0]), int(q.split("-")[1]) + 1)) if q else []
+        q = os.environ.get("SEVIYE"); ST["queue"] = [n for p in q.split(",") for n in range(int(p.split("-")[0]), int(p.split("-")[-1]) + 1)] if q else []
         ST["mode"] = "liste" if q else "kariyer"
     has = lambda sel: r.js("()=>{const e=document.querySelector('%s'); return !!e&&e.getBoundingClientRect().height>0}" % sel)
     if r.js("()=>!!window.__game&&document.querySelector('#overlay').hidden&&!!document.querySelector('.hud')"):
@@ -154,8 +154,6 @@ def play(r):
         m = sail(r, "bölüm"); ST["tries"][m["order"]] = ST["tries"].get(m["order"], 0) + 1; ST["last"] = m
         d = r.page.evaluate(__import__("sys").modules["__main__"].COLLECT); r.audit(d); return True
     if has(".score-head"):
-        if has(".rate-modal"):
-            r.audit(r.page.evaluate(__import__("sys").modules["__main__"].COLLECT)); r.tap_text("Şimdi değil") if r.see("Şimdi değil") else r.js("()=>document.querySelector('.rate-modal').remove()"); r.wait(.4); return True
         if ST["mode"] == "liste": r.js("()=>document.querySelector('[data-act=levels]').click()"); r.wait(1); return True
         ok = ST["last"]["st"] == "success"
         b = '[data-act=next]' if ok else '[data-act=retry]'

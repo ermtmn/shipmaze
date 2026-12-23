@@ -671,36 +671,16 @@ function feedbackScreen(back: () => void, preset?: 'bug' | 'idea' | 'other') {
 }
 
 /**
- * Tek seferlik puanlama isteği (ilk bölüm bitince). Ödül verilmez — App Store ve Google Play,
- * puan karşılığı ödülü yasaklar. "Beğendim" mağazanın kendi penceresini açar; "Pek değil" geri bildirime gider.
+ * Tek seferlik puanlama isteği (RATE_AFTER_LEVEL. bölüm ya da sonrası bitince, D-104). Ödül verilmez — App Store ve
+ * Google Play, puan karşılığı ödülü yasaklar.
  */
+const RATE_AFTER_LEVEL = 3;
 function maybeAskRating() {
-  if (save.prompts.rateShown || !save.completedLevels.length) return;
+  if (save.prompts.rateShown) return;
   save.prompts = { ...save.prompts, rateShown: true };
   persist();
-  const modal = document.createElement('div');
-  modal.className = 'rate-modal';
-  modal.innerHTML = `<div class="rate-card">
-      <div class="rate-badge">${logoSVG('logo')}</div>
-      <h3>${t('rate.title', { name: esc(save.playerName) })}</h3>
-      <p>${t('rate.text')}</p>
-      <button class="btn primary" data-rate="yes">${t('rate.yes')}</button>
-      <button class="btn" data-rate="no">${t('rate.no')}</button>
-      <button class="btn ghost" data-rate="later">${t('rate.later')}</button>
-    </div>`;
-  overlay.appendChild(modal);
-  const close = () => modal.remove();
-  modal.querySelector('[data-rate="yes"]')!.addEventListener('click', async () => {
-    close();
-    // Apple penceresi TestFlight'ta hiç, yayında da yılda en çok 3 kez açılır ve sonucu bildirmez
-    const shown = await requestStoreReview();
-    showToast(shown ? t('rate.thanks') : t('rate.thanks_web'));
-  });
-  modal.querySelector('[data-rate="no"]')!.addEventListener('click', () => {
-    close();
-    feedbackScreen(homeScreen, 'idea');
-  });
-  modal.querySelector('[data-rate="later"]')!.addEventListener('click', close);
+  // Apple yalnız kendi penceresine izin verir (5.6.1): önünde kendi sorumuz ya da eleme yok. TestFlight'ta görünmeyebilir.
+  void requestStoreReview();
 }
 
 /** Gemi açılma koşulu, oyuncunun anlayacağı dille. */
@@ -1502,7 +1482,7 @@ function resultScreen(m: Mission) {
   on('retry', () => leaveResult(lv.order, () => startLevel(lv.order)));
   on('levels', () => leaveResult(lv.order, homeScreen));
   bindRevive();
-  if (ok) setTimeout(maybeAskRating, 900);
+  if (ok && lv.order >= RATE_AFTER_LEVEL) setTimeout(maybeAskRating, 900);
 }
 
 /** Günlük görev sonucu: seri ve sıradaki ödül. */

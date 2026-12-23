@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadContent } from '../src/data/content';
 import { CAREER_COUNT, careerLevel, careerList, catalogOf } from '../src/data/career';
 import { validateLevel, validateMap } from '../src/data/validate';
-import { buildCustom, buildGenerated, HANDMADE_COUNT, shipForOrder } from '../src/world/levelgen';
+import { bigShipRoom, buildCustom, buildGenerated, HANDMADE_COUNT, shipForOrder } from '../src/world/levelgen';
 import { autopilotRun } from './helpers/autopilot';
 
 const content = loadContent();
@@ -37,6 +37,13 @@ describe('Kariyer — 99 bölüm (D-07)', () => {
     }
     expect(bad).toEqual([]);
   }, 180_000);
+
+  it('31. bölümden sonra yalnız 12 m üstü teknelerde kanal genişler (D-103)', () => {
+    expect(bigShipRoom(30, 28)).toBe(1);
+    expect(bigShipRoom(60, 12)).toBe(1);
+    expect(bigShipRoom(31, 12.5)).toBeGreaterThanOrEqual(1.3);
+    expect(bigShipRoom(97, 28)).toBeGreaterThan(bigShipRoom(97, 16));
+  });
 
   it('üretim deterministik', () => {
     const a = buildGenerated(42, catalog), b = buildGenerated(42, catalog);
