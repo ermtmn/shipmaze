@@ -58,6 +58,34 @@ void main(){
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 
+const WAKE_VERT = /* glsl */ `
+uniform sampler2D uH; uniform vec2 uOrigin; uniform vec2 uSize; uniform float uTime;
+${WAVE_GLSL}
+varying float vA; varying vec2 vUv; varying vec2 vW;
+void main(){
+  vA = instanceColor.r; vUv = uv;
+  vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.);
+  vW = w.xz;
+  float depth = max(0., -texture(uH, (w.xz - uOrigin) / uSize).r);
+  w.y += waveHG(w.xz, uTime).x * smoothstep(0., 5., depth);
+  vec4 v = viewMatrix * w;
+  // su ızgarasının iri üçgenleri araya girmesin: kameraya doğru küçük pay
+  float lift = 0.3 + 0.5 * (uWA[0] + uWA[1] + uWA[2] + uWA[3]);
+  v.xyz *= 1. - min(0.2, lift / max(1., length(v.xyz)));
+  gl_Position = projectionMatrix * v;
+}`;
+
+const WAKE_FRAG = /* glsl */ `
+varying float vA; varying vec2 vUv; varying vec2 vW;
+float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f);
+  return mix(mix(h(i), h(i + vec2(1., 0.)), f.x), mix(h(i + vec2(0., 1.)), h(i + vec2(1., 1.)), f.x), f.y); }
+void main(){
+  float r = length(vUv - .5) * 2.;
+  float n = n2(vW * 1.9) * .6 + n2(vW * 4.7 + 13.) * .4;
+  gl_FragColor = vec4(vec3(.97, .99, 1.), vA * (1. - smoothstep(.25, 1., r)) * smoothstep(.12, .85, n) * 1.15);
+}`;
+
 const WATER_FRAG = /* glsl */ `
 uniform sampler2D uH; uniform vec2 uOrigin; uniform vec2 uSize; uniform float uTime; uniform vec3 uSun;
 uniform vec2 uGridCenter; uniform float uGridSize; uniform float uIsFar;
@@ -177,6 +205,20 @@ function shapeSprite(shape: 'square' | 'triangle'): THREE.Sprite {
 
 /** Harita başına arazi hesapları (D-75): yeniden denemede yeniden hesaplanmaz. */
 const terrainCache = new WeakMap<object, { pos: Float32Array; col: Float32Array; idx: Uint32Array; normal: Float32Array; trees: [number, number, number, number][] }>();
+
+const SUN_DIR = { x: 0.35, y: 0.42, z: -0.84 };
+
+/**
+ * Gölge alanının merkezi (D-105): bakış noktasına en yakın yer, ama tekneden uzaklığı ışık düzleminde tam gölge
+ * pikseli katıdır; böylece tekne ilerlerken kendi gölgesi piksel ızgarasında kaymaz.
+ */
+export function shadowCenter(bx: number, bz: number, tx: number, tz: number, texel: number): { x: number; z: number } {
+  const h = Math.hypot(SUN_DIR.x, SUN_DIR.z), fx = SUN_DIR.x / h, fz = SUN_DIR.z / h; // güneşe doğru yatay yön
+  const rise = SUN_DIR.y / Math.hypot(h, SUN_DIR.y); // yatay yolun ışık düzlemindeki izdüşümü
+  const dx = tx - bx, dz = tz - bz, step = texel / rise;
+  const along = Math.round((dx * fx + dz * fz) / step) * step, side = Math.round((-dx * fz + dz * fx) / texel) * texel;
+  return { x: bx + along * fx - side * fz, z: bz + along * fz + side * fx };
+}
 
 export class Scene3D {
   readonly renderer: THREE.WebGLRenderer;
@@ -310,20 +352,20 @@ export class Scene3D {
     if (this.mfdTex) this.mfdTex.needsUpdate = true;
   }
 
-  private shadowEvery = 1;
-  private shadowN = 0;
+  private foliage: THREE.Object3D[] = [];
+  private foliageShadow = true;
 
-  /** Görüntü kalitesi seviyesi (D-94): çözünürlük, gölge haritası boyu ve yenilenme aralığı. */
+  /** Görüntü kalitesi seviyesi (D-94): çözünürlük, gölge haritası boyu ve ağaç gölgeleri. */
   setQuality(level: number): void {
     const q = QUALITY[level] ?? QUALITY[0]!;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.pixelRatio));
-    this.shadowEvery = q.shadowEvery;
+    this.foliageShadow = q.foliageShadow;
+    for (const o of this.foliage) o.castShadow = o.userData.casts && q.foliageShadow;
     if (this.sun.shadow.mapSize.x !== q.shadowSize) {
       this.sun.shadow.mapSize.set(q.shadowSize, q.shadowSize);
       this.sun.shadow.map?.dispose();
       this.sun.shadow.map = null;
     }
-    this.shadowN = 0;
   }
 
   // ---------------- Kurulum ----------------
@@ -687,7 +729,12 @@ export class Scene3D {
       this.procTrees = [];
       this.procRocks = [];
       setLeafGlow(lib, this.night);
-      for (const o of buildNature(lib, this.natureItems)) this.scene.add(o);
+      for (const o of buildNature(lib, this.natureItems)) {
+        o.userData.casts = o.castShadow;
+        o.castShadow = o.castShadow && this.foliageShadow;
+        this.foliage.push(o);
+        this.scene.add(o);
+      }
     });
   }
 
@@ -828,8 +875,10 @@ export class Scene3D {
     const mat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      vertexShader: 'varying float vA; varying vec2 vUv; varying vec2 vW; void main(){ vA = instanceColor.r; vUv = uv; vec4 w = modelMatrix * instanceMatrix * vec4(position,1.); vW = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }',
-      fragmentShader: 'varying float vA; varying vec2 vUv; varying vec2 vW; float h(vec2 p){ return fract(sin(dot(floor(p),vec2(127.1,311.7)))*43758.5453); } void main(){ float r = length(vUv-.5)*2.; float n = h(vW*2.3)*.5 + h(vW*5.1)*.5; gl_FragColor = vec4(vec3(.97,.99,1.), vA * (1.-smoothstep(.35, 1., r)) * (.55 + .45*n)); }',
+      // D-105: iz, su yüzeyiyle aynı dalgaya biner; yoksa yükselen dalganın altında kalıp yanıp sönüyordu
+      uniforms: Object.fromEntries(['uH', 'uOrigin', 'uSize', 'uTime', 'uWDX', 'uWDZ', 'uWK', 'uWW', 'uWA', 'uWP'].map((k) => [k, this.waterMat.uniforms[k]!])),
+      vertexShader: WAKE_VERT,
+      fragmentShader: WAKE_FRAG,
     });
     const mesh = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 16).rotateX(-Math.PI / 2), mat, N);
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -1080,7 +1129,7 @@ export class Scene3D {
     if (cockpit !== this.cockpitOn) {
       this.cockpitOn = cockpit;
       // kokpitte yakın kırpma düzlemi küçülür, görüş açısı genişler; kendi fenerlerimizin halesi gizlenir
-      this.camera.near = cockpit ? 0.05 : 1;
+      this.camera.near = cockpit ? 0.12 : 1;
       this.camera.fov = cockpit ? COCKPIT_FOV : FOV_DEG;
       this.camera.updateProjectionMatrix();
       sm.traverse((o) => { if (o.userData.glow || o.userData.navLamp !== undefined) o.visible = !cockpit; });
@@ -1128,8 +1177,10 @@ export class Scene3D {
     const sc = this.sun.shadow.camera;
     sc.left = -span; sc.right = span; sc.top = span; sc.bottom = -span; sc.near = 1; sc.far = D * 4;
     sc.updateProjectionMatrix();
-    this.sun.position.set(this.rig.target.x + 0.35 * D * 1.5, 0.42 * D * 1.5, this.rig.target.y - 0.84 * D * 1.5);
-    this.sun.target.position.set(this.rig.target.x, 0, this.rig.target.y);
+    // gölge ızgarası tekneye kilitli: kamera yumuşak izlerken ızgara tekneye göre kayarsa güvertede gölge titrer (D-105)
+    const c = shadowCenter(x, z, this.rig.target.x, this.rig.target.y, (2 * span) / this.sun.shadow.mapSize.x);
+    this.sun.position.set(c.x + SUN_DIR.x * D * 1.5, SUN_DIR.y * D * 1.5, c.z + SUN_DIR.z * D * 1.5);
+    this.sun.target.position.set(c.x, 0, c.z);
     this.sun.target.updateMatrixWorld();
 
     const raining = (w.keyframe.type === 'rain' || w.keyframe.type === 'storm') && w.keyframe.intensity > 0;
@@ -1164,7 +1215,7 @@ export class Scene3D {
   }
 
   render(): void {
-    this.renderer.shadowMap.needsUpdate = this.shadowN++ % this.shadowEvery === 0;
+    this.renderer.shadowMap.needsUpdate = true; // her karede: eski gölge ilerleyen teknede yanıp söner (D-105)
     this.renderer.render(this.scene, this.camera);
   }
 

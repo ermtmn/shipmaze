@@ -1,5 +1,6 @@
 /**
  * Otomatik görüntü kalitesi (D-94). Telefon kare hızını tutturamıyorsa önce gölgeler, sonra çözünürlük kısılır.
+ * Gölge haritası her karede yenilenir (D-105): seyrek yenilenince ilerleyen teknenin güvertesi yanıp sönüyordu.
  * Kısmak işe yaramıyorsa (ör. iOS Düşük Güç Modu kare hızını 30'da tutar) önceki kaliteye dönülür ve orada kalınır.
  * Oyun sonuçlarını etkilemez: fizik sabit adımla çalışır.
  */
@@ -9,15 +10,15 @@ export interface QualityLevel {
   /** Ekran piksel oranı üst sınırı. */
   pixelRatio: number;
   shadowSize: number;
-  /** Gölgeler kaç karede bir yenilenir. */
-  shadowEvery: number;
+  /** Ağaç ve kayalar gölge düşürür mü (gölge geçişindeki üçgenlerin çoğu onlardır). */
+  foliageShadow: boolean;
 }
 
 export const QUALITY: readonly QualityLevel[] = [
-  { pixelRatio: 2, shadowSize: 2048, shadowEvery: 1 },
-  { pixelRatio: 2, shadowSize: 1024, shadowEvery: 2 },
-  { pixelRatio: 1.5, shadowSize: 1024, shadowEvery: 3 },
-  { pixelRatio: 1.15, shadowSize: 512, shadowEvery: 4 },
+  { pixelRatio: 2, shadowSize: 2048, foliageShadow: true },
+  { pixelRatio: 2, shadowSize: 1024, foliageShadow: false },
+  { pixelRatio: 1.6, shadowSize: 1024, foliageShadow: false },
+  { pixelRatio: 1.35, shadowSize: 1024, foliageShadow: false },
 ];
 export const SAVER_LEVEL = 2;
 
