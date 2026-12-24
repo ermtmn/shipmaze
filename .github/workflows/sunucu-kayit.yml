@@ -1,0 +1,38 @@
+name: Sunucu kayitlari
+
+# Elle: işlev kayıtlarının özeti. Depo herkese açık: oyuncu kimliği, IP ve istek içeriği YAZILMAZ (yalnız saat, işlev, durum kodu, uygulama koruması sonucu).
+on:
+  workflow_dispatch:
+    inputs:
+      saat:
+        description: 'Son kaç saat'
+        default: '6'
+
+jobs:
+  log:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Özet
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          H: ${{ inputs.saat }}
+        run: |
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          gcloud auth activate-service-account --key-file="$RUNNER_TEMP/sa.json" --quiet >/dev/null 2>&1
+          if ! gcloud logging read 'resource.type="cloud_run_revision"' --project shipmaze-61889 --freshness "${H//[^0-9]/}h" --limit 1000 --format json > "$RUNNER_TEMP/l.json" 2> "$RUNNER_TEMP/err"; then
+            grep -oE 'PERMISSION_DENIED|logging\.[a-zA-Z.]+|NOT_FOUND|SERVICE_DISABLED' "$RUNNER_TEMP/err" | sort -u; exit 1
+          fi
+          python3 - <<'P'
+          import json, os, re
+          rows = json.load(open(os.environ['RUNNER_TEMP'] + '/l.json'))
+          print('kayit', len(rows))
+          for r in sorted(rows, key=lambda r: r['timestamp']):
+              q = r.get('httpRequest') or {}
+              j = r.get('jsonPayload') or {}
+              v = j.get('verifications') or {}
+              ua = 'iPhone' if re.search('iPhone|iOS|Darwin', q.get('userAgent', '')) else ('curl' if 'curl' in q.get('userAgent', '') else ('tarayici' if q else ''))
+              msg = str(j.get('message') or r.get('textPayload') or '')
+              msg = re.sub(r'[A-Za-z0-9_\-\.]{20,}|\d+\.\d+\.\d+\.\d+', '*', msg)[:140].replace('\n', ' ')
+              print(r['timestamp'][:19], r['resource']['labels'].get('service_name'), r.get('severity', ''), q.get('status', ''), q.get('latency', ''), ua, json.dumps(v) if v else '', msg)
+          P
