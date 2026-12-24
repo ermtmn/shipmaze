@@ -38,3 +38,27 @@ jobs:
           echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/sa.json" >> "$GITHUB_ENV"
       - name: Dağıt
         run: npx --yes firebase-tools@15 deploy --only "${{ inputs.only }}" --project shipmaze-61889 --non-interactive --force
+      # Çağrı izni (D-106): firebase-tools izni yalnız işlev ilk kurulurken verir; ilk kurulumda hata olunca üç işlev
+      # kapalı kalmıştı. Uygulama işlevleri dışarıdan çağırır; koruma App Check + anonim giriş ile kodun içindedir.
+      - name: Çağrı izni
+        if: contains(inputs.only, 'functions')
+        run: |
+          gcloud auth activate-service-account --key-file="$GOOGLE_APPLICATION_CREDENTIALS" --quiet >/dev/null 2>&1
+          for s in submitrun reportname deletemydata createtransfercode redeemtransfercode; do
+            gcloud run services add-iam-policy-binding "$s" --project shipmaze-61889 --region europe-west1 --member allUsers --role roles/run.invoker --quiet >/dev/null
+            echo "izin tamam: $s"
+          done
+      - name: İşlevler dışarıdan açık mı
+        if: contains(inputs.only, 'functions')
+        run: |
+          bad=1
+          for i in 1 2 3 4 5 6; do
+            sleep 10; bad=0
+            for f in submitRun reportName deleteMyData createTransferCode redeemTransferCode; do
+              # korumasız istek: 401 beklenir (App Check/giriş yok); 403 = işlev kapalı
+              c=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{"data":{}}' "https://europe-west1-shipmaze-61889.cloudfunctions.net/$f")
+              echo "$f $c"; [ "$c" = 401 ] || bad=1
+            done
+            [ $bad = 0 ] && break
+          done
+          exit $bad
