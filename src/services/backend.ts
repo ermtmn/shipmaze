@@ -80,6 +80,60 @@ export async function deleteRemoteData(): Promise<void> {
   }
 }
 
+// ---------- Bağlantı testi (D-109) ----------
+
+export type DiagStep = 'attest' | 'auth' | 'read' | 'submit';
+export interface DiagResult { step: DiagStep; ok: boolean; detail: string }
+
+/** Hata metnini ekranda gösterilebilir kısaltır: adres, anahtar ve uzun kimlikler çıkarılır. */
+export function cleanError(e: unknown): string {
+  const x = e as { code?: string; message?: string };
+  const s = `${x?.code ? `[${x.code}] ` : ''}${x?.message ?? String(e)}`;
+  return s.replace(/https?:\/\/\S+/g, '').replace(/[A-Za-z0-9_-]{25,}/g, '…').replace(/\s+/g, ' ').trim().slice(0, 220);
+}
+
+const limitTime = <T>(p: Promise<T>): Promise<T> =>
+  Promise.race([p, new Promise<T>((_, no) => setTimeout(() => no(new Error('timeout 20s')), 20_000))]);
+
+/** Sıralama zincirini adım adım dener ve her adımın gerçek hatasını verir. Skor yazmaz. */
+export async function diagnose(onStep: (r: DiagResult) => void): Promise<void> {
+  const run = async (step: DiagStep, f: () => Promise<string>) => {
+    try {
+      onStep({ step, ok: true, detail: await limitTime(f()) });
+    } catch (e) {
+      onStep({ step, ok: false, detail: cleanError(e) });
+    }
+  };
+  await run('attest', async () => {
+    const { FirebaseAppCheck } = await import('@capacitor-firebase/app-check');
+    await FirebaseAppCheck.initialize({ isTokenAutoRefreshEnabled: true });
+    await FirebaseAppCheck.getToken({ forceRefresh: true });
+    return '';
+  });
+  await run('auth', async () => {
+    const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
+    const cur = await FirebaseAuthentication.getCurrentUser();
+    if (!cur.user) await FirebaseAuthentication.signInAnonymously();
+    await FirebaseAuthentication.getIdToken({ forceRefresh: true });
+    return '';
+  });
+  await run('read', async () => {
+    const { FirebaseFirestore } = await import('@capacitor-firebase/firestore');
+    const r = await FirebaseFirestore.getCollection({ reference: 'leaderboards/career_1/entries', queryConstraints: [{ type: 'limit', limit: 1 }] });
+    return String(r.snapshots.length);
+  });
+  await run('submit', async () => {
+    const { FirebaseFunctions } = await import('@capacitor-firebase/functions');
+    try {
+      await FirebaseFunctions.callByName({ name: 'submitRun', region: 'europe-west1', data: { log: null }, timeout: 20000 });
+    } catch (e) {
+      // boş kayıt bilerek gönderilir: "replay:" yanıtı isteğin bütün korumalardan geçip oyunun koduna ulaştığını gösterir
+      if (!/replay:/.test(String((e as { message?: string }).message))) throw e;
+    }
+    return '';
+  });
+}
+
 // ---------- Sıralama (D-64) ----------
 
 export interface BoardEntry {

@@ -16,7 +16,7 @@ import { HangarPreview } from './ui/hangar3d';
 import { afterInterstitial, continueNeedsAd, countCompletedLevel, rewardGranted, shouldShowInterstitial } from './services/adPolicy';
 import { FakeAdService, InstantAdService, type AdService } from './services/ads';
 import { ADS_LIVE, AdMobService } from './services/admob';
-import { createTransfer, redeemTransfer, deleteRemoteData, getBoard, reportName, submitRun, syncProfile, type BoardEntry } from './services/backend';
+import { createTransfer, diagnose, redeemTransfer, deleteRemoteData, getBoard, reportName, submitRun, syncProfile, type BoardEntry } from './services/backend';
 import { dailyMission as buildDaily, hash32 } from './data/daily';
 import { ReplayRecorder, type LevelRef } from './replay/replay';
 import { checkName } from './core/nameFilter';
@@ -934,6 +934,7 @@ function extraSettings(): string {
   const shopHtml = pack + ads;
   return `<section class="set-sec"><h3>${t('shop.section')}</h3>${shopHtml}<button class="btn ghost" data-act="restore">${t('shop.restore')}</button></section>
     <section class="set-sec"><h3>${t('transfer.section')}</h3>
+      <button class="btn" data-act="diag">📡 ${t('diag.title')}</button>
       <button class="btn" data-act="tx-make">📤 ${t('transfer.make')}</button>
       <button class="btn" data-act="tx-use">📥 ${t('transfer.use')}</button>
       <small class="muted">${t('transfer.help')}</small></section>
@@ -975,6 +976,7 @@ function bindExtraSettings(rerender: () => void) {
   });
   on('delete', () => confirmDelete(rerender));
   on('tx-make', () => makeTransferCode());
+  on('diag', connectionTest);
   on('tx-use', () => useTransferCode(rerender));
 }
 
@@ -988,6 +990,19 @@ function modalCard(html: string): HTMLElement {
 
 const transferError = (reason: string) =>
   reason === 'offline' ? t('board.offline') : /no_code|not.found/i.test(reason) ? t('transfer.no_code') : /expired|deadline/i.test(reason) ? t('transfer.expired') : /too_fast|exhausted/i.test(reason) ? t('transfer.too_fast') : !isNative() ? t('board.phone_only') : t('transfer.failed');
+
+/** Sıralama bağlantı testi (D-109): takılan adımı ve gerçek hatayı gösterir; ekran görüntüsüyle destek alınır. */
+function connectionTest() {
+  if (!isNative()) return showToast(t('board.phone_only'));
+  const modal = modalCard(`<h3>📡 ${t('diag.title')}</h3><div class="diag"></div><p class="muted small" data-x="note">${t('board.loading')}</p><button class="btn" data-x="ok">${t('settings.done')}</button>`);
+  modal.querySelector('[data-x="ok"]')!.addEventListener('click', () => modal.remove());
+  const list = modal.querySelector('.diag')!;
+  let bad = 0;
+  void diagnose((r) => {
+    if (!r.ok) bad++;
+    list.insertAdjacentHTML('beforeend', `<p style="text-align:left;margin:6px 0">${r.ok ? '✅' : '❌'} <b>${t(`diag.${r.step}`)}</b>${r.ok ? '' : `<br><span class="small" style="word-break:break-word">${esc(r.detail)}</span>`}</p>`);
+  }).then(() => { modal.querySelector('[data-x="note"]')!.textContent = `${bad ? t('diag.bad') : t('diag.ok')} · v${GAME_VERSION}`; });
+}
 
 /** Aktarma kodu oluştur (D-66): bu cihazın ilerlemesi 24 saatliğine sunucuda bekler. */
 function makeTransferCode() {
@@ -1218,7 +1233,11 @@ function fillBoard(board: string, reopen: () => void) {
   void Promise.all([getBoard(board), import('./services/backend').then((b) => b.signIn())]).then(([rows, me]) => {
     const list = overlay.querySelector('.board-list');
     if (!list) return;
-    if (!rows) { list.innerHTML = `<p class="muted">${t('board.offline')}</p>`; return; }
+    if (!rows) {
+      list.innerHTML = `<p class="muted">${t('board.offline')}</p><button class="btn" data-x="diag">📡 ${t('diag.title')}</button>`;
+      list.querySelector('[data-x="diag"]')!.addEventListener('click', connectionTest);
+      return;
+    }
     const hide = new Set(blocked());
     const vis = rows.filter((r) => !hide.has(r.uid));
     if (!vis.length) { list.innerHTML = `<p class="muted">${t('board.empty')}</p>`; return; }

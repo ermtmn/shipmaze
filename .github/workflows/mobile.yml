@@ -164,3 +164,11 @@ jobs:
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/ShipMaze.xcarchive" \
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" $AUTH | tail -n 30
           test "${PIPESTATUS[0]}" -eq 0
+          # Mağazaya giden imzada App Attest yetkisi gerçekten var mı (D-109); yalnız var/yok ve ortam yazılır
+          sed 's#<string>upload</string>#<string>export</string>#' "$RUNNER_TEMP/ExportOptions.plist" > "$RUNNER_TEMP/Check.plist"
+          if xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/ShipMaze.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/Check.plist" -exportPath "$RUNNER_TEMP/check" $AUTH >/dev/null 2>&1; then
+            unzip -q "$RUNNER_TEMP"/check/*.ipa -d "$RUNNER_TEMP/ipa"
+            codesign -d --entitlements :- "$RUNNER_TEMP"/ipa/Payload/App.app > "$RUNNER_TEMP/ent.plist" 2>/dev/null || true
+            echo "IPA App Attest: $(/usr/libexec/PlistBuddy -c 'Print :com.apple.developer.devicecheck.appattest-environment' "$RUNNER_TEMP/ent.plist" 2>/dev/null || echo YOK)"
+            /usr/libexec/PlistBuddy -c 'Print :application-identifier' "$RUNNER_TEMP/ent.plist" >/dev/null 2>&1 && echo "IPA kimlik: var" || echo "IPA kimlik: YOK"
+          else echo "IPA App Attest: denetlenemedi"; fi
