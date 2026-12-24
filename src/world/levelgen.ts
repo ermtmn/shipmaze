@@ -134,6 +134,30 @@ function targetDuration(n: number): number {
   return 290 + (n - 91) * 9;
 }
 
+/**
+ * Kariyer bölümünün hedef süresi: kazasız, tam yolda (s) — D-107, ürün sahibi onaylı.
+ * 7–20: 2–2,5 dk · 21–30: 2,5–3 · 31–50: 3–4 · 51–90: 4–5 · 91–99: 5–6. Günlük görev ve sonsuz deniz `targetDuration` ile kalır.
+ */
+export function careerFullSec(n: number): number {
+  const lin = (a: number, b: number, ta: number, tb: number) => ta + ((tb - ta) * (n - a)) / (b - a);
+  if (n <= 20) return lin(7, 20, 120, 150);
+  if (n <= 30) return lin(21, 30, 152, 180);
+  if (n <= 50) return lin(31, 50, 182, 240);
+  if (n <= 90) return lin(51, 90, 242, 300);
+  return lin(91, 99, 304, 360);
+}
+
+/** Uzayan kariyer bölümünde karşılaşma sırası: başlangıçtan hedefe eşit aralıklarla, senaryonun gemileri dönüşümlü. */
+type Meet = 'head' | 'cross' | 'slow';
+function meetsFor(n: number, scen: Scenario): Meet[] {
+  if (scen === 'basic') return ['cross'];
+  if (scen === 'head_on') return ['head', 'cross'];
+  if (scen === 'overtaking') return n > 34 || n <= 10 ? ['slow', 'cross', 'head'] : ['slow', 'cross'];
+  if (scen === 'crossing') return n > 25 ? ['cross', 'head'] : ['cross'];
+  if (scen === 'multi') return ['head', ...(n > 45 ? ['slow' as const] : []), 'cross', ...(n > 75 ? ['head' as const] : [])];
+  return ['head', 'slow', 'cross', 'head', 'cross'];
+}
+
 function octagon(cx: number, cy: number, r: number, rnd: () => number): [number, number][] {
   return Array.from({ length: 8 }, (_, i) => {
     const a = (i / 8) * Math.PI * 2;
@@ -168,11 +192,16 @@ function attempt(n: number, sub: number, ship: ShipConfig, catalog: Record<strin
   // kanal yarı genişliği: küçükte rahat, zorlaştıkça daralır; büyük gemide dönüş için pay
   // D-78: kanal daha dar başlar ve zorlukla daha çok daralır (eski: 1,55 → 1,05)
   const base = Math.max(24, B * 3.6 + L * 0.42, R * 0.2) * (slalom ? 1.55 - 0.5 * diff : 1.32 - 0.5 * diff) * (sub > 3 ? 1.15 : 1);
-  const hw0 = base * (seed === careerSeed(n) ? bigShipRoom(n, L) : 1);
+  const career = seed === careerSeed(n);
+  const hw0 = base * (career ? bigShipRoom(n, L) : 1);
   const dur = targetDuration(n);
-  const H = Math.round(Math.max(dur * cruise + 2 * L + 160, 10 * L + 260, 420));
+  const H0 = Math.round(Math.max(dur * cruise + 2 * L + 160, 10 * L + 260, 420));
+  // D-107: kariyerde boy, tam yoldaki hedef süreden gelir; yolun kıvrım payı ROUTE_K. `stretch` engel ve trafiği aynı oranda artırır.
+  const vFull = ship.movement.maxSpeed * ship.movement.engineOrderRatios.full;
+  const H = career ? Math.max(H0, Math.round(careerFullSec(n) * vFull * ROUTE_K + 2 * L + 100)) : H0;
+  const stretch = H / H0;
   // kıvrım: dalga boyu ve genlik, eğrilik yarıçapı ≥ 2,2 × dönüş yarıçapı olacak şekilde
-  const lambda = Math.max(H / (1.4 + r() * 1.6 + diff * 1.5), 260);
+  const lambda = Math.max(H0 / (1.4 + r() * 1.6 + diff * 1.5), 260);
   const maxA = (lambda * lambda) / (4 * Math.PI * Math.PI * Math.max(2.2 * R, 40));
   // D-78: kıvrımlar daha belirgin (dönüş yarıçapı sınırı korunur)
   const A = slalom ? Math.min(maxA, hw0 * (0.8 + diff * 1.4), lambda * 0.18) * (0.5 + r() * 0.5) : Math.min(maxA, base * (1.1 + diff * 1.6), lambda * 0.2) * (0.72 + r() * 0.28);
@@ -199,7 +228,14 @@ function attempt(n: number, sub: number, ship: ShipConfig, catalog: Record<strin
   const gaps: { y: number; g: number }[] = [];
   // Her üretilen bölümde en az bir geçit: büyük gemiler önümüzden geçsin (D-17)
   const crossings = scen === 'expert' ? 2 : 1;
-  for (let i = 0; i < crossings; i++) {
+  const meets: { kind: Meet; y: number }[] = [];
+  if (career) {
+    const cyc = meetsFor(n, scen);
+    const count = Math.min(Math.max(cyc.length, Math.round(cyc.length * stretch)), n <= 30 ? 3 : n <= 50 ? 4 : n <= 70 ? 5 : n <= 90 ? 6 : MAX_MEETS);
+    for (let i = 0; i < count; i++) meets.push({ kind: cyc[i % cyc.length] === 'slow' && !cyc.some((_, j) => i + 1 + j < count && cyc[(i + 1 + j) % cyc.length] === 'cross') ? 'head' : cyc[i % cyc.length]!, y: spawnY - (spawnY - goalY) * (0.13 + (0.78 * (i + 0.35 + r() * 0.3)) / count) });
+    for (const q of meets) if (q.kind === 'cross') gaps.push({ y: q.y, g: Math.max(hw0 * 1.7, 90, (crossShip?.dimensions.beam ?? 0) * 3.5) });
+  }
+  for (let i = 0; i < (career ? 0 : crossings); i++) {
     const y = goalY + (spawnY - goalY) * (crossings === 1 ? 0.45 + r() * 0.1 : 0.3 + i * 0.4);
     gaps.push({ y, g: Math.max(hw0 * 1.7, 90, (crossShip?.dimensions.beam ?? 0) * 3.5) });
   }
@@ -228,12 +264,14 @@ function attempt(n: number, sub: number, ship: ShipConfig, catalog: Record<strin
   // engeller: kayalar ve sığlıklar kanal kenarına yakın, karşı tarafta geniş yol bırakır
   // slalom (günlük görev, D-42): daha çok engel, kanalın ortasına yakın, iki yana sırayla → zikzak gerekir
   // D-78: kariyerde de engeller kanalın içine uzanır (kenarda değil): baştan 0,62, sonda 0,44 → zikzak gerekir
-  const nObs = slalom ? Math.min(16, 9 + Math.floor(diff * 6 + r() * 2)) : Math.min(12, 5 + Math.floor(diff * 7 + r() * 2));
+  const nObs = Math.round(stretch * (slalom ? Math.min(16, 9 + Math.floor(diff * 6 + r() * 2)) : Math.min(12, 5 + Math.floor(diff * 7 + r() * 2))));
   const reach = slalom ? 0.42 - (sub > 3 ? 0.08 : 0) - (sub > 7 ? 0.08 : 0) : 0.62 - 0.12 * diff + (sub > 3 ? 0.08 : 0) + (sub > 7 ? 0.08 : 0);
   const span = spawnY - goalY - 2 * L - 80;
   for (let i = 0; i < nObs; i++) {
     const y = goalY + L + 40 + (span * (i + 0.5)) / nObs + (r() - 0.5) * 30;
     if (inGap(y) || gaps.some((q) => Math.abs(y - q.y) < q.g)) continue;
+    // gemiyle burun buruna gelinen yerde bir de kaya olmasın (D-107)
+    if (meets.some((q) => q.kind !== 'cross' && Math.abs(y - q.y) < 45)) continue;
     const side = i % 2 ? 1 : -1;
     const k = hw(y);
     const ox = cx(y) + side * k * reach;
@@ -249,10 +287,11 @@ function attempt(n: number, sub: number, ship: ShipConfig, catalog: Record<strin
   // yolda kalmış tekneler ve deniz feneri (D-12): ilk üretilen bölümden itibaren, zorlukla artar.
   // Engeller arasındaki boşluklara yerleşir; tekne kanal boyunca yatar (şeritleri kesmez).
   const props: MapProp[] = [];
-  const nWreck = Math.min(5, 1 + Math.floor(diff * 3.5 + r() * 1.2));
+  const nWreck = Math.round(stretch * Math.min(5, 1 + Math.floor(diff * 3.5 + r() * 1.2)));
   for (let i = 0; i < nWreck; i++) {
     const y = goalY + L + 60 + (span * (i + 1)) / (nWreck + 1) + (r() - 0.5) * 24;
     if (inGap(y) || gaps.some((q) => Math.abs(y - q.y) < q.g)) continue;
+    if (meets.some((q) => q.kind !== 'cross' && Math.abs(y - q.y) < 45)) continue;
     const side = (i + n) % 2 ? 1 : -1;
     const k = hw(y);
     const big = k > 44;
@@ -268,7 +307,8 @@ function attempt(n: number, sub: number, ship: ShipConfig, catalog: Record<strin
   }
 
   // kanal ağzı şamandıraları (kuzeye seyirde iskele kırmızı solda, sancak yeşil sağda)
-  for (const y of [goalY + L + 30, (goalY + spawnY) / 2 + (r() - 0.5) * 60]) {
+  const nPairs = Math.max(1, Math.round(stretch));
+  for (const y of [goalY + L + 30, ...Array.from({ length: nPairs }, (_, i) => spawnY - ((spawnY - goalY) * (i + 1)) / (nPairs + 1) + (r() - 0.5) * 60)]) {
     if (inGap(y)) continue;
     const k = hw(y);
     buoys.push({ x: Math.round(cx(y) - k * 0.72), y: Math.round(y), type: 'port' });
@@ -315,13 +355,41 @@ function attempt(n: number, sub: number, ship: ShipConfig, catalog: Record<strin
     const fromEast = (n + i) % 2 === 0;
     const xs = fromEast ? [W - 20, cx(q.y), 20] : [20, cx(q.y), W - 20];
     const delay = Math.max(0, playerEta(q.y) - Math.abs(xs[0]! - xs[1]!) / v);
-    traffic.push({ id: `cross_${i}`, shipId: s.id, route: xs.map((x) => [Math.round(x), Math.round(q.y)] as [number, number]), speed: Math.round(v * 10) / 10, loop: false, startDelaySec: Math.round(delay) });
+    traffic.push({ id: `cross_${i}`, shipId: s.id, route: xs.map((x) => [Math.round(x), Math.round(q.y)] as [number, number]), speed: Math.round(v * 10) / 10, loop: false, startDelaySec: Math.round(delay), through: true });
   };
-  if (scen === 'head_on' || scen === 'basic') { if (scen === 'head_on') addHeadOn(0); addCrossing(0); }
-  if (scen === 'overtaking') { addOvertake(0); addCrossing(0); if (n > 34 || n <= 10) addHeadOn(1); }
-  if (scen === 'crossing') { addCrossing(0); if (n > 25) addHeadOn(1); }
-  if (scen === 'multi') { addHeadOn(0); addCrossing(0); if (n > 45) addOvertake(1); if (n > 75) addHeadOn(2); }
-  if (scen === 'expert') { addHeadOn(0); addCrossing(0); addCrossing(1); addOvertake(1); addHeadOn(2); }
+  // D-107: kariyerde gemi, oyuncu belli bir yere gelince yola çıkar (saate göre değil); yavaş giden de tam yol giden de
+  // aynı yerde karşılaşır. Oyuncu hızı yarım yol ile tam yolun ortası alınır.
+  const vp = (cruise + vFull) / 2;
+  meets.forEach((q, i) => {
+    const near = (sec: number) => Math.round(q.y + vp * Math.min(sec, (spawnY - q.y) / vp));
+    if (q.kind === 'cross') {
+      const s = i < 4 && crossShip ? crossShip : npcShip(0.15 + i * 0.31);
+      const v = Math.min(s.movement.maxSpeed * 0.55, 6);
+      const xs = (n + i) % 2 === 0 ? [W - 20, cx(q.y), 20] : [20, cx(q.y), W - 20];
+      traffic.push({ id: `cross_${i}`, shipId: s.id, route: xs.map((x) => [Math.round(x), Math.round(q.y)] as [number, number]), speed: Math.round(v * 10) / 10, loop: false, startDelaySec: 0, triggerY: near(Math.abs(xs[0]! - xs[1]!) / v), through: true });
+    } else if (q.kind === 'head') {
+      const s = npcShip(i * 0.37);
+      const v = Math.min(s.movement.maxSpeed * 0.55, 6);
+      const sec = Math.min(45, (spawnY - q.y) / vp);
+      const from = Math.max(30, goalY - 10 + s.dimensions.length * 0.3, q.y - v * sec);
+      traffic.push({ id: `head_on_${i}`, shipId: s.id, route: routeAlong(from, H - 30, -1), speed: Math.round(v * 10) / 10, loop: false, startDelaySec: 0, triggerY: near((q.y - from) / v) });
+    } else {
+      const s = npcShip(0.6 + i * 0.21);
+      const v = Math.max(1, Math.round(Math.min(s.movement.maxSpeed * 0.3, cruise * 0.45) * 10) / 10);
+      const from = Math.min(spawnY - 40 - L, q.y + v * 20);
+      // sıradaki geçitten yana çıkar: ne bütün kanal boyunca önde kalır ne de hedefin önünde park eder
+      const exit = meets.slice(i + 1).find((m) => m.kind === 'cross')?.y;
+      const route = routeAlong(from, exit ?? goalY + 20, 1);
+      if (exit !== undefined) route.push([W - 20, Math.round(exit)]);
+      traffic.push({ id: `slow_${i}`, shipId: s.id, route, speed: v, loop: false, startDelaySec: 0, triggerY: near(20), ...(exit !== undefined ? { through: true } : {}) });
+    }
+  });
+  if (career) { /* trafik yukarıda kuruldu */ }
+  else if (scen === 'head_on' || scen === 'basic') { if (scen === 'head_on') addHeadOn(0); addCrossing(0); }
+  else if (scen === 'overtaking') { addOvertake(0); addCrossing(0); if (n > 34 || n <= 10) addHeadOn(1); }
+  else if (scen === 'crossing') { addCrossing(0); if (n > 25) addHeadOn(1); }
+  else if (scen === 'multi') { addHeadOn(0); addCrossing(0); if (n > 45) addOvertake(1); if (n > 75) addHeadOn(2); }
+  else if (scen === 'expert') { addHeadOn(0); addCrossing(0); addCrossing(1); addOvertake(1); addHeadOn(2); }
 
   // hava ve akıntı
   const fog = fogFor(n);
@@ -360,7 +428,7 @@ function attempt(n: number, sub: number, ship: ShipConfig, catalog: Record<strin
     trafficScenario: traffic.length ? scen : null,
     ...(traffic.length ? { traffic } : {}),
     ...(tod !== 'day' ? { timeOfDay: tod } : {}),
-    timeTarget: { parSec: par, goldSec: Math.round(par * 0.78), failAfterSec: Math.round(par * 3.2 + 60) },
+    timeTarget: { parSec: par, goldSec: Math.round(par * 0.78), failAfterSec: Math.min(MAX_LEVEL_SEC, Math.round(par * 3.2 + 60)) },
     scoringProfile: { includesColreg: traffic.length > 0 },
     tutorialHints: hintsFor(n, fog, tod, harbor),
   };
@@ -380,6 +448,25 @@ function hintsFor(n: number, fog: boolean, tod: TimeOfDay, harbor: boolean): { a
 }
 
 const MIN_ROOM = 4;
+/** Kıvrımlı yolun, harita boyuna oranı için düzeltme (tam yol süresi ölçülerek ayarlandı). */
+const ROUTE_K = 0.95;
+/** Bir bölümde en çok karşılaşma (çizim yükü ve okunurluk). */
+const MAX_MEETS = 7;
+/** Süre sınırı kayıt sınırının (20 dk) altında kalır; biten her seyir sıralamaya gönderilebilir. */
+const MAX_LEVEL_SEC = 1190;
+
+/**
+ * Doğrulamadan geçen alt tohumlar (D-107), yalnız 0'dan farklı olanlar. Telefonda ve sunucuda arama yapılmasın diye
+ * hazır yazılır (uzun haritada arama 5-9 sn sürüyordu). Üretici değişince `tests/career.test.ts` doğru tabloyu söyler.
+ */
+const SUB_SEED: Readonly<Record<number, number>> = { 17: 1, 40: 1, 42: 1, 43: 1, 68: 2, 73: 2, 74: 4, 75: 1, 77: 4, 87: 5, 88: 3, 89: 6, 90: 5, 92: 1, 93: 2, 95: 4, 99: 9 };
+
+/** Kariyer bölümü: hazır alt tohumla, aramasız. */
+export function buildCareer(n: number, catalog: Record<string, ShipConfig>): Built {
+  return attempt(n, SUB_SEED[n] ?? 0, catalog[shipForOrder(n)]!, catalog);
+}
+
+export const careerSubSeed = (n: number): number => SUB_SEED[n] ?? 0;
 
 /** Bölümü kurar ve doğrular; geçmezse sıradaki alt tohum denenir (en çok 12 deneme). */
 export function buildGenerated(n: number, catalog: Record<string, ShipConfig>): Built & { attempts: number; errors: string[] } {

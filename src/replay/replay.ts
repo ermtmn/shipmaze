@@ -11,7 +11,7 @@ import { WorldMap } from '../world/map';
 export const REPLAY_VERSION = 1;
 /** Kayıt boyutu ve süre sınırı: 20 dk'lık seyir, 6000 değişiklik. */
 export const MAX_REPLAY_STEPS = 20 * 60 * 60;
-export const MAX_REPLAY_SEGMENTS = 6000;
+export const MAX_REPLAY_SEGMENTS = 20000; // D-107: uzayan bölümlerde sürekli dümen hareketi sığsın
 
 export type LevelRef = { kind: 'career'; order: number } | { kind: 'daily'; date: string };
 

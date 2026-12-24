@@ -670,7 +670,7 @@ export class Scene3D {
     let seed = 11;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const W = this.o.map.size.w, H = this.o.map.size.h;
-    const limit = Math.min(1600, Math.round((W * H) / 300));
+    const limit = Math.min(2400, Math.round((W * H) / 300));
     for (let k = 0; k < limit * 12 && pts.length < limit; k++) {
       const x = f.originX + rnd() * (f.cols - 1) * f.cell, z = f.originZ + rnd() * (f.rows - 1) * f.cell;
       const h = heightAt(f, x, z);
@@ -701,7 +701,7 @@ export class Scene3D {
     // çalı, çim ve eğrelti: kıyıya yakın alçak arazide
     let seed2 = 71;
     const rnd2 = () => (seed2 = (seed2 * 16807) % 2147483647) / 2147483647;
-    const limitU = Math.min(900, Math.round((W * H) / 450));
+    const limitU = Math.min(1400, Math.round((W * H) / 450));
     let n = 0;
     for (let k = 0; k < limitU * 10 && n < limitU; k++) {
       const x = f.originX + rnd2() * (f.cols - 1) * f.cell, z = f.originZ + rnd2() * (f.rows - 1) * f.cell;

@@ -136,6 +136,10 @@ export interface TrafficShip {
   loop: boolean;
   /** Bölüm başından bu kadar saniye sonra harekete geçer. */
   startDelaySec: number;
+  /** Varsa saat yerine konumla başlar (D-107): oyuncu bu enleme (y) inince yola çıkar. */
+  triggerY?: number;
+  /** Son noktada durmaz, harita dışına doğru yoluna devam eder (D-108): geçen gemi kanalın ortasında park etmesin. */
+  through?: boolean;
 }
 
 export interface LevelConfig {

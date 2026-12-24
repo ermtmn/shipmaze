@@ -1,4 +1,4 @@
-import { distToPolygonEdge, pointInPolygon } from '../core/math';
+import { distToPolygonEdge, distToSegment, pointInPolygon } from '../core/math';
 import type { Buoy, MapArea, MapConfig, MapProp, Vec2 } from '../data/types';
 
 /** Şamandıra çarpışma yarıçapı (m). */
@@ -13,6 +13,51 @@ interface Bounds {
 
 interface IndexedArea extends MapArea {
   bounds: Bounds;
+  /** Çok köşeli kıyılar için kenarların y şeritlerine göre dizini (D-107); küçük şekillerde yok. */
+  rows?: Int32Array[];
+}
+
+const ROW = 20;
+/** Uzun kıyı çokgeni: her 20 m'lik y şeridine değen kenarlar. Sorgu bütün kıyıyı değil yalnız yakınını gezer. */
+function indexRows(pts: [number, number][], b: Bounds): Int32Array[] | undefined {
+  if (pts.length < 24) return undefined;
+  const rows: number[][] = Array.from({ length: Math.floor((b.maxY - b.minY) / ROW) + 1 }, () => []);
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const y0 = Math.min(pts[i]![1], pts[j]![1]), y1 = Math.max(pts[i]![1], pts[j]![1]);
+    for (let r = Math.floor((y0 - b.minY) / ROW); r <= Math.floor((y1 - b.minY) / ROW); r++) rows[r]!.push(i);
+  }
+  return rows.map((r) => Int32Array.from(r));
+}
+
+/** `pointInPolygon` ile aynı sonuç, yalnız y şeridindeki kenarlarla. */
+function inArea(x: number, y: number, a: IndexedArea): boolean {
+  if (!a.rows) return pointInPolygon(x, y, a.points);
+  const row = a.rows[Math.floor((y - a.bounds.minY) / ROW)];
+  if (!row) return false;
+  const p = a.points;
+  let inside = false;
+  for (const i of row) {
+    const [xi, yi] = p[i]!;
+    const [xj, yj] = p[i ? i - 1 : p.length - 1]!;
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+/** Kenara uzaklık; `reach`ten uzaksa en az `reach` olan bir değer (derinlik zaten taban derinliğe ulaşır). */
+function edgeDist(x: number, y: number, a: IndexedArea, reach: number): number {
+  if (!a.rows) return distToPolygonEdge(x, y, a.points);
+  const p = a.points;
+  let best = Infinity;
+  const r1 = Math.min(a.rows.length - 1, Math.floor((y + reach - a.bounds.minY) / ROW));
+  for (let r = Math.max(0, Math.floor((y - reach - a.bounds.minY) / ROW)); r <= r1; r++) {
+    for (const i of a.rows[r]!) {
+      const A = p[i ? i - 1 : p.length - 1]!, B = p[i]!;
+      const d = distToSegment(x, y, A[0], A[1], B[0], B[1]);
+      if (d < best) best = d;
+    }
+  }
+  return best;
 }
 
 export type HardHit = { kind: 'pier' | 'rock' | 'land' | 'buoy' | 'edge' | 'wreck' };
@@ -62,7 +107,7 @@ export class WorldMap {
 
   constructor(config: MapConfig) {
     this.config = config;
-    this.areas = [...config.areas, ...propAreas(config.props)].map((a) => ({ ...a, bounds: boundsOf(a.points) }));
+    this.areas = [...config.areas, ...propAreas(config.props)].map((a) => { const bounds = boundsOf(a.points); return { ...a, bounds, rows: indexRows(a.points, bounds) }; });
     this.buoys = config.buoys;
   }
 
@@ -94,9 +139,9 @@ export class WorldMap {
       if (a.kind === 'wreck') continue; // yüzen tekne derinliği değiştirmez, yalnızca sert engel
       const sheer = a.kind !== 'land'; // iskele ve kaya: dik kenar, yanı derin → sert çarpışma
       if (!nearBounds(a.bounds, x, y, sheer ? 0 : reach)) continue;
-      if (pointInPolygon(x, y, a.points)) return 0;
+      if (inArea(x, y, a)) return 0;
       if (sheer) continue;
-      depth = Math.min(depth, distToPolygonEdge(x, y, a.points) * shoreSlope);
+      depth = Math.min(depth, edgeDist(x, y, a, reach + 1) * shoreSlope);
     }
     return depth;
   }
@@ -107,7 +152,7 @@ export class WorldMap {
     for (const a of this.areas) {
       if (a.kind === 'shoal') continue;
       if (!nearBounds(a.bounds, x, y, 0)) continue;
-      if (pointInPolygon(x, y, a.points)) return { kind: a.kind };
+      if (inArea(x, y, a)) return { kind: a.kind };
     }
     for (const b of this.buoys) {
       if (Math.hypot(x - b.x, y - b.y) < BUOY_RADIUS) return { kind: 'buoy' };

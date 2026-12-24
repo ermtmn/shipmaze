@@ -428,6 +428,12 @@
           "startDelaySec": {
             "type": "number",
             "minimum": 0
+          },
+          "triggerY": {
+            "type": "number"
+          },
+          "through": {
+            "type": "boolean"
           }
         }
       }

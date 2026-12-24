@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadContent } from '../src/data/content';
 import { CAREER_COUNT, careerLevel, careerList, catalogOf } from '../src/data/career';
 import { validateLevel, validateMap } from '../src/data/validate';
-import { bigShipRoom, buildCustom, buildGenerated, HANDMADE_COUNT, shipForOrder } from '../src/world/levelgen';
+import { bigShipRoom, buildCustom, buildGenerated, careerFullSec, careerSubSeed, HANDMADE_COUNT, shipForOrder } from '../src/world/levelgen';
 import { autopilotRun } from './helpers/autopilot';
 
 const content = loadContent();
@@ -30,6 +30,7 @@ describe('Kariyer — 99 bölüm (D-07)', () => {
     for (let n = HANDMADE_COUNT + 1; n <= CAREER_COUNT; n++) {
       const b = buildGenerated(n, catalog);
       if (b.errors.length) bad.push(`${n}: ${b.errors.join(', ')}`);
+      if (careerSubSeed(n) !== b.attempts - 1) bad.push(`SUB_SEED ${n}: ${b.attempts - 1} olmalı`);
       const lv = validateLevel(b.level), mp = validateMap(b.map);
       if (!lv.ok) bad.push(`${n} level şeması: ${lv.errors.join(', ')}`);
       if (!mp.ok) bad.push(`${n} map şeması: ${mp.errors.join(', ')}`);
@@ -43,6 +44,22 @@ describe('Kariyer — 99 bölüm (D-07)', () => {
     expect(bigShipRoom(60, 12)).toBe(1);
     expect(bigShipRoom(31, 12.5)).toBeGreaterThanOrEqual(1.3);
     expect(bigShipRoom(97, 28)).toBeGreaterThan(bigShipRoom(97, 16));
+  });
+
+  it('süreler onaylı aralıkta ve kesintisiz artar; gemiler konumla başlar (D-107)', () => {
+    for (const [n, sec] of [[7, 120], [20, 150], [30, 180], [50, 240], [90, 300], [99, 360]] as const) expect(careerFullSec(n)).toBeCloseTo(sec, 5);
+    for (let n = 8; n <= 99; n++) expect(careerFullSec(n)).toBeGreaterThan(careerFullSec(n - 1));
+    for (const n of [7, 25, 60, 99]) {
+      const { level, map } = careerLevel(n, content);
+      const s = catalog[level.shipIds[0]!]!;
+      // düz çizgide tam yol süresi hedefin altına inmez, kıvrımla birlikte %15'ten fazla aşmaz
+      const straight = (level.spawn.y - level.goal.zone.y) / (s.movement.maxSpeed * s.movement.engineOrderRatios.full);
+      expect(straight).toBeGreaterThan(careerFullSec(n) * 0.85);
+      expect(straight).toBeLessThan(careerFullSec(n) * 1.15);
+      expect(level.traffic!.length).toBeGreaterThanOrEqual(2);
+      for (const tr of level.traffic!) { expect(tr.triggerY).toBeGreaterThan(0); expect(tr.triggerY).toBeLessThanOrEqual(map.size.h); }
+      expect(level.timeTarget.failAfterSec!).toBeLessThan(20 * 60);
+    }
   });
 
   it('üretim deterministik', () => {

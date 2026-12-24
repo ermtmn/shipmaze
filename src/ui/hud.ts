@@ -179,7 +179,8 @@ export class Hud {
    */
   private buildMinimap(cfg: MapConfig): void {
     const PX = 2.2; // taban görüntüde metre başına piksel (yakınlaştırınca keskin kalsın)
-    const k = Math.min(PX, 2400 / Math.max(cfg.size.w, cfg.size.h));
+    const long = Math.max(cfg.size.w, cfg.size.h);
+    const k = Math.min(PX, Math.max(2400 / long, Math.min(4096 / long, Math.sqrt(3e6 / (cfg.size.w * cfg.size.h)))));
     this.miniScale = k;
     const off = document.createElement('canvas');
     off.width = Math.ceil(cfg.size.w * k);

@@ -102,7 +102,8 @@ export async function submitRun(log: unknown, claimedTotal: number): Promise<Sub
     const r = await FirebaseFunctions.callByName<unknown, SubmitResult>({ name: 'submitRun', region: 'europe-west1', data: { log, claimedTotal }, timeout: 30000 });
     return r.data;
   } catch (e) {
-    return { ok: false, reason: String((e as { code?: string }).code ?? 'error') };
+    const x = e as { code?: string; message?: string };
+    return { ok: false, reason: `${x.code ?? 'error'}:${x.message ?? ''}` };
   }
 }
 

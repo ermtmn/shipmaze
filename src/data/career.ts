@@ -1,6 +1,6 @@
 import type { LevelConfig, MapConfig, ShipConfig, ShipId } from './types';
 import type { ContentReport } from './content';
-import { buildGenerated, CAREER_COUNT, careerId, generatedMeta, HANDMADE_COUNT, type CareerMeta } from '../world/levelgen';
+import { buildCareer, CAREER_COUNT, careerId, generatedMeta, HANDMADE_COUNT, type CareerMeta } from '../world/levelgen';
 
 /**
  * Kariyer (D-07): 99 bölüm, sırayla açılır. 1–6 elle tasarlanmış JSON dosyaları, 7–99 deterministik üretici.
@@ -38,7 +38,7 @@ export function careerLevel(order: number, content: ContentReport): { level: Lev
     const level = content.levels.find((l) => l.id === careerId(order))!;
     out = { level, map: content.maps.find((m) => m.id === level.mapId)! };
   } else {
-    const b = buildGenerated(order, catalogOf(content));
+    const b = buildCareer(order, catalogOf(content));
     out = { level: b.level, map: b.map };
   }
   cache.set(order, out);

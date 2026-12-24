@@ -8,16 +8,20 @@ import { assessRisk, classify, mustGiveWay, type Encounter, type Kin } from './c
  * Fizik oyuncuyla aynıdır (stepShip) — deterministik.
  */
 
-export type NpcMode = 'waiting' | 'route' | 'avoid' | 'stopped' | 'done';
+export type NpcMode = 'waiting' | 'route' | 'avoid' | 'stopped' | 'done' | 'leaving';
 
 /** Sahne bilgisi: NPC karaya/sığa sürmesin diye. */
 export interface Seabed {
   depthAt(x: number, y: number): number;
   isHard(x: number, y: number): boolean;
+  /** Harita dışı (açık deniz). */
+  isOutside?(x: number, y: number): boolean;
 }
 
 /** Çarpışan geminin beklediği süre (s). */
 const HOLD_AFTER_HIT = 10;
+/** Haritadan çıkan geminin gözden kaybolana kadar gittiği yol (m). */
+const LEAVE_DIST = 900;
 
 export class NpcShip {
   readonly def: TrafficShip;
@@ -45,7 +49,7 @@ export class NpcShip {
     for (const o of ENGINE_ORDERS) if (o !== 'stop' && Math.abs(cfg.movement.maxSpeed * cfg.movement.engineOrderRatios[o] - def.speed) < Math.abs(cfg.movement.maxSpeed * cfg.movement.engineOrderRatios[best] - def.speed)) best = o;
     this.baseOrder = best;
     // başlangıçta seyir hızında olsun (sahneye "park etmiş" gelmesin)
-    if (def.startDelaySec === 0) {
+    if (def.startDelaySec === 0 && def.triggerY === undefined) {
       this.state.u = cfg.movement.maxSpeed * cfg.movement.engineOrderRatios[best];
       this.mode = 'route';
     }
@@ -66,6 +70,15 @@ export class NpcShip {
     this.stoppedAt = null;
   }
   private stoppedAt: number | null = null;
+  private left = 0;
+  private avoidSince = 0;
+
+  /** Oyuncu bu geminin gövde şeridinin dışında mı (yandan bekliyor)? */
+  private besideMe(player: Kin): boolean {
+    const h = (this.state.headingDeg * Math.PI) / 180;
+    const across = Math.abs((player.pos.x - this.state.pos.x) * Math.cos(h) + (player.pos.y - this.state.pos.y) * Math.sin(h));
+    return across > (this.cfg.dimensions.beam + player.length) / 2 + 2;
+  }
 
   /** Bir rota yönünde ileriyi yokla: güvenli mi? */
   private clearAhead(heading: number, sea: Seabed | undefined): boolean {
@@ -76,6 +89,7 @@ export class NpcShip {
     const stop = (this.state.u * this.state.u) / (2 * this.cfg.movement.deceleration);
     for (const d of [L * 0.8, L * 1.6, Math.max(L * 2.5, Math.min(stop, L * 6))]) {
       const x = this.state.pos.x + Math.sin(h) * d, y = this.state.pos.y - Math.cos(h) * d;
+      if (this.def.through && sea.isOutside?.(x, y)) continue;
       if (sea.isHard(x, y) || sea.depthAt(x, y) < need) return false;
     }
     return true;
@@ -84,13 +98,17 @@ export class NpcShip {
   step(dt: number, t: number, env: Environment, player: Kin, sea?: Seabed): void {
     this.prevState = { ...this.state, pos: { ...this.state.pos }, hp: { ...this.state.hp } };
     if (this.mode === 'waiting') {
-      if (t < this.def.startDelaySec) return;
+      if (this.def.triggerY !== undefined) {
+        if (player.pos.y > this.def.triggerY) return;
+        // uzakta, seyir hızında ortaya çıkar: ağır yük gemisinin hızlanması karşılaşmayı kaçırtmasın
+        this.state.u = this.cfg.movement.maxSpeed * this.cfg.movement.engineOrderRatios[this.baseOrder as AheadOrder];
+      } else if (t < this.def.startDelaySec) return;
       this.mode = 'route';
     }
     if (this.mode === 'stopped') {
       this.stoppedAt ??= t;
       const clear = (this.cfg.dimensions.length + player.length) / 2 + 12;
-      if (t - this.stoppedAt > HOLD_AFTER_HIT && dist(this.state.pos, player.pos) > clear) {
+      if (t - this.stoppedAt > HOLD_AFTER_HIT && (dist(this.state.pos, player.pos) > clear || (this.def.through && this.besideMe(player)))) {
         this.mode = 'route';
         this.role = null;
         this.lastRiskT = -Infinity;
@@ -107,8 +125,24 @@ export class NpcShip {
     }
     const s = this.state;
     const L = this.cfg.dimensions.length;
+    if (this.mode === 'leaving') {
+      // haritanın dışında: aynı rotada, aynı hızla uzaklaşır
+      if (this.left > LEAVE_DIST) { s.u = 0; return; }
+      const h = (s.headingDeg * Math.PI) / 180;
+      s.pos = { x: s.pos.x + Math.sin(h) * s.u * dt, y: s.pos.y - Math.cos(h) * s.u * dt };
+      this.left += s.u * dt;
+      s.u += clamp(this.def.speed - s.u, -0.3 * dt, 0.3 * dt);
+      return;
+    }
+    const last = this.wp === this.def.route.length - 1;
+    if (this.def.through && last) {
+      const [q, e] = [this.def.route[this.wp - 1]!, this.def.route[this.wp]!];
+      const past = (s.pos.x - e[0]) * (e[0] - q[0]) + (s.pos.y - e[1]) * (e[1] - q[1]);
+      if (past >= 0 || dist(s.pos, this.target()) < 8) { this.mode = 'leaving'; s.r = 0; return; }
+    }
     // rota noktası
-    if (dist(s.pos, this.target()) < Math.max(30, 2 * L)) {
+    if (this.def.through && last) { /* sonuna kadar gider */ }
+    else if (dist(s.pos, this.target()) < Math.max(30, 2 * L)) {
       if (this.wp < this.def.route.length - 1) this.wp++;
       else if (this.def.loop) this.wp = 0;
       else this.mode = 'done';
@@ -116,7 +150,7 @@ export class NpcShip {
     let desired = bearing(s.pos, this.target());
     this.order = this.baseOrder;
     // son rota noktasına durma mesafesinden önce yavaşla
-    if (!this.def.loop && this.wp === this.def.route.length - 1) {
+    if (!this.def.loop && !this.def.through && this.wp === this.def.route.length - 1) {
       const stopD = (s.u * s.u) / (2 * this.cfg.movement.deceleration);
       if (dist(s.pos, this.target()) < stopD * 1.2 + L) this.order = 'stop';
     }
@@ -140,6 +174,7 @@ export class NpcShip {
         const imminent = r.dcpa < r.safe * 0.45 && r.tcpa < 35;
         if (giveWay || imminent) {
           this.mode = 'avoid';
+          this.avoidSince = t;
           // sancağa dön; o taraf sığ/kara ise rotada kal ve hız kes (Kural 8: hız azaltma da manevradır)
           const offsets = role === 'overtaking' ? [30, 18] : [40, 25, 15];
           this.avoidHeading = NaN;
@@ -156,6 +191,11 @@ export class NpcShip {
       // dönemiyorsa rotada yavaşla; yalnızca çatışma çok yakınsa dur (dar kanalı tıkamamak için)
       if (!turning) this.order = r.risk && r.dcpa < r.safe * 0.25 && r.tcpa < 20 ? 'stop' : 'dead_slow';
       else if (r.risk && r.dcpa < r.safe * 0.5) this.order = ENGINE_ORDERS[Math.max(1, ENGINE_ORDERS.indexOf(this.baseOrder as AheadOrder) - 1)]!;
+      // karşılıklı bekleme kilidi (D-108): oyuncu durmuş yol veriyorsa geçen gemi kanalda oyalanmaz, geçişini bitirir
+      if (this.def.through && t - this.avoidSince > 8 && Math.abs(player.speed) < 1.5 && this.besideMe(player)) {
+        this.order = this.baseOrder;
+        desired = bearing(s.pos, this.target());
+      }
       // risk geçtikten 6 s sonra rotaya dön
       if (t - this.lastRiskT > 6) {
         this.mode = 'route';

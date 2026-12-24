@@ -43,7 +43,8 @@ export function sampleHeight(world: WorldMap, x: number, z: number): number {
 export function buildHeightField(world: WorldMap, maxCells = 320): HeightField {
   const w = world.width * (1 + 2 * TERRAIN_MARGIN);
   const h = world.height * (1 + 2 * TERRAIN_MARGIN);
-  const cell = Math.max(1.5, Math.max(w, h) / maxCells);
+  // uzun ve dar haritada kıyı kabalaşmasın (D-107): hücre sayısı uzun kenara değil alana göre sınırlı
+  const cell = Math.max(1.5, Math.min(Math.max(w, h) / maxCells, Math.sqrt((w * h) / (0.5 * maxCells * maxCells))));
   const cols = Math.ceil(w / cell) + 1;
   const rows = Math.ceil(h / cell) + 1;
   const originX = -world.width * TERRAIN_MARGIN;

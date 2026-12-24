@@ -1171,7 +1171,8 @@ function bindBoard(ok: boolean, total: number, rerender: () => void) {
   setMsg(t('board.sending'));
   void submitRun(rec.log(), total).then((r) => {
     if (r.ok) setMsg(r.best ? (r.rank ? t('board.rank', { n: r.rank }) : t('board.saved')) : t('board.not_best'));
-    else setMsg(r.reason === 'offline' ? t('board.offline') : r.reason.startsWith('not_found') || r.reason === 'unimplemented' ? t('board.soon') : t('board.rejected'));
+    // yalnız sunucu kaydı gerçekten reddettiyse "doğrulanamadı" denir; sunucu hatası ayrı söylenir (D-106)
+    else setMsg(r.reason === 'offline' ? t('board.offline') : /update_required/.test(r.reason) ? t('board.update') : /^(not_success|score_mismatch)|invalid.argument/i.test(r.reason) ? t('board.rejected') : t('board.server'));
   });
 }
 
