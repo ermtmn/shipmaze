@@ -6,11 +6,13 @@ Kararların ayrıntısı `varsayimlar-ve-riskler.md` D-30…D-35.
 | Karar | Seçim |
 |---|---|
 | Sunucu | Firebase (anonim giriş, Firestore, Cloud Functions, App Check) — D-30 |
-| Ödüllü reklam | Kaza/batma sonrası "reklam izle → hasar onarılır, kaldığın yerden devam"; bölüm başına 1 kez — D-31 |
+| Kazadan sonra devam | Hasar onarılır, kaldığın yerden devam; bölüm başına 1 kez, ücretsiz — D-31, D-110 |
 | Cihaz değişimi | Aktarma kodu (hesap yok) — D-32 |
-| Reklam kaldırma | Tek seferlik satın alma, 0,99 $; geri yükleme düğmesi — D-33 |
+| Reklam | **İlk sürümde yok** (D-110); D-33 ve "Remove Ads" ürünü iptal. Tek satın alma: Kaptan Paketi 2,99 $ — D-90 |
 | Cihazlar | iPhone + iPad — D-34 |
-| Para/yükseltme ekonomisi | Ertelendi (1.1+); ödüllü reklam ekonomi gerektirmiyor — D-35 |
+| Para/yükseltme ekonomisi | Ertelendi (1.1+) — D-35 |
+
+> **D-110 (2026-12-27): ilk sürüm reklamsız.** Aşağıdaki reklam/AdMob maddeleri geçmiş kayıttır; uygulanmaz.
 
 ## A. Kod — hesap gerektirmeyen kısım (Claude, hemen)
 Hepsi web'de sahte (fake) servislerle çalışır ve testlenir; gerçek SDK'lar B/C'de takılır.
@@ -52,37 +54,33 @@ Hepsi web'de sahte (fake) servislerle çalışır ve testlenir; gerçek SDK'lar 
 - Ad: *Captain's Challenge: ShipMaze* (29 karakter) · alt başlık · açıklama TR + EN · anahtar kelimeler.
 - Ekran görüntüleri: iPhone 6.9" (1320×2868) ve iPad 13" (2064×2752), TR + EN — simülatör/tarayıcıdan üretilir.
 - Gizlilik politikası ve destek sayfası: `azaleasan.com/shipmaze/privacy`, `azaleasan.com/shipmaze` (destek: support@azaleasan.com).
-- Yaş derecelendirmesi anketi, App Privacy formu (reklam tanımlayıcısı, kullanım verisi, çökme verisi), inceleme notu.
+- Yaş derecelendirmesi anketi, App Privacy formu (reklam ve izleme yok), inceleme notu.
 - TestFlight dahili beta → dış beta (isteğe bağlı) → incelemeye gönder.
 
 ## F. Ürün sahibinin yapacakları (sırayla; gizli değerler yalnız GitHub Secrets'a)
 1. **Şimdi:** App Store Connect'te uygulama kaydı + API anahtarı + 4 GitHub secret'ı (`mobil-derleme.md` §iOS 1–3). Sonra Actions → Mobile → TestFlight. Bu, cihaz testlerini erkenden açar.
-2. **Şimdi (günler sürebilir):** App Store Connect → *İş* (Business) → **Ücretli Uygulamalar Sözleşmesi**, vergi formu ve banka bilgisi. Satın alma ve reklam geliri için şart.
+2. **Şimdi (günler sürebilir):** App Store Connect → *İş* (Business) → **Ücretli Uygulamalar Sözleşmesi**, vergi formu ve banka bilgisi. Satın alma için şart.
 3. Firebase: yeni proje `shipmaze`, Blaze planı (bütçe uyarısı ile), iOS uygulaması ekle (`com.azaleasan.shipmaze`).
-4. AdMob hesabı → iOS uygulaması ekle → *Uygulama kimliği* ve 2 reklam birimi (geçiş, ödüllü). Bu kimlikler gizli değildir, sohbete yazılabilir.
-5. Satın alma ürünü (Apple ID 6847072629): App Store Connect → uygulama → Uygulama İçi Satın Alımlar → Tüketilmeyen, `com.azaleasan.shipmaze.removeads`, 0,99 $.
+4. ~~AdMob hesabı~~ — D-110 ile gerekmiyor.
+5. Satın alma ürünü (Apple ID 6847072629): App Store Connect → uygulama → Uygulama İçi Satın Alımlar → Tüketilmeyen, `com.azaleasan.shipmaze.captainpack`, 2,99 $.
 
 ## G. Canlıya geçiş takvimi ve kontrol listesi (2026-12-19'da kuruldu)
-Claude bu listeyi, ürün sahibi "yayına/incelemeye gönderelim" dediğinde **mutlaka hatırlatır**. App Store Connect'te şu an 90 numaralı derleme (v0.31.0, test reklamları) sürüme ekli; incelemeye gidecek olan 1.0.0 derlemesidir.
+Claude bu listeyi, ürün sahibi "yayına/incelemeye gönderelim" dediğinde **mutlaka hatırlatır**. App Store Connect'te şu an 90 numaralı derleme (v0.31.0) sürüme ekli; incelemeye gidecek olan 1.0.0 derlemesidir.
 
 1. **Pazartesi 21 Aralık akşam — ürün sahibi:** Business → Agreements: Paid Apps Agreement kabul + Tax (W-8BEN) + Banking. Durum "Active" olana kadar birkaç saat–1 gün sürebilir. Aynı akşam: Users and Access → Sandbox → Test Accounts → kişisel Apple ID'den farklı bir e-postayla sandbox test hesabı.
-2. **Sözleşme Active olunca — ürün sahibi:** TestFlight'taki son derlemede Ayarlar → Mağaza: önce "Reklamları kaldır", sonra "Kaptan Paketi"ni satın al (sandbox hesabı; paket tüm bölümleri açmalı); uygulamayı silip kur → Satın alımları geri yükle (ikisi de dönmeli). Sonucu Claude'a bildir.
-3. **Test temizse, aynı gün — Claude:** sürüm 1.0.0, son `npm run check`, release derlemesi (canlı AdMob birimleri): `gh workflow run mobile.yml --ref main -f testflight=true -f release=true`; TestFlight'a düştüğünde derleme numarasını bildirir. Menü altındaki "· test" yazısı kaybolmuş olmalı.
+2. **Sözleşme Active olunca — ürün sahibi:** TestFlight'taki son derlemede Ayarlar → Mağaza: "Kaptan Paketi"ni satın al (sandbox hesabı; paket tüm bölümleri açmalı); uygulamayı silip kur → Satın alımları geri yükle (paket dönmeli). Sonucu Claude'a bildir.
+3. **Test temizse, aynı gün — Claude:** sürüm 1.0.0, son `npm run check`, release derlemesi: `gh workflow run mobile.yml --ref main -f testflight=true -f release=true`; TestFlight'a düştüğünde derleme numarasını bildirir. Menü altındaki "· test" yazısı kaybolmuş olmalı.
 4. **İncelemeye göndermeden — ürün sahibi:** Google Cloud → üst banttan Upgrade (deneme hesabı ~2027-03-15'te biter; geçilmezse Functions durur) + Billing → Budgets & alerts (aylık 10 $, %50/%90/%100).
-5. **Gönderim — ürün sahibi:** sürüm sayfası → Build: 1.0.0 derlemesini seç (90'ın yerine) → In-App Purchases and Subscriptions: "Remove Ads" ve "Captain's Pack" ekle (Captain's Pack önce oluşturulur: magaza-metinleri.md, D-90) → ekran görüntüleri (TR + EN) ve inceleme notu kontrol → Version Release: "Manually release this version" → Add for Review → Submit.
+5. **Gönderim — ürün sahibi:** sürüm sayfası → Build: 1.0.0 derlemesini seç (90'ın yerine) → In-App Purchases and Subscriptions: yalnız "Captain's Pack" ekle (App Privacy reklamsız hâline güncellenmiş olmalı: magaza-metinleri.md; Captain's Pack önce oluşturulur: magaza-metinleri.md, D-90) → ekran görüntüleri (TR + EN) ve inceleme notu kontrol → Version Release: "Manually release this version" → Add for Review → Submit.
 6. **İnceleme (genelde 1–2 gün):** red gelirse metni Claude'a ilet, birlikte yanıtlanır.
-7. **Onaydan sonra:** ürün sahibi "Release this version"; AdMob → uygulama → App store details → Add. Claude: Firebase App Check / skor tablosu / moderasyon kayıtlarını ilk günlerde kontrol eder. Android (Google Play) sonraki adım; öncesinde eski Android yuvarlak simgesinin kırpılması düzeltilecek (D-83).
+7. **Onaydan sonra:** ürün sahibi "Release this version". Claude: Firebase App Check / skor tablosu / moderasyon kayıtlarını ilk günlerde kontrol eder. Android (Google Play) sonraki adım; öncesinde eski Android yuvarlak simgesinin kırpılması düzeltilecek (D-83).
 
 **Ürün sahibi onayları (2026-12-19):** 7–10 ve 20–30. bölüm zorluğu, motor sesi (D-81), tam yakınlaştırma kamerası (D-82) tamam. Mağaza ekran görüntüleri yenilendi (iPhone 1206×2622 "Dynamic Island medium display", iPad 13" 2064×2752, TR + EN).
 
 **Tamamlananlar (güvenlik, D-85):** App Check zorunlu (Functions kodda; Firestore ve Authentication konsolda, 2026-12-19 dışarıdan doğrulandı) · Firebase iOS anahtarı iOS uygulamalarına ve gerekli API'lere kısıtlı (2026-12-19).
 
 ## Kimlikler (gizli değil)
-- App Store Apple ID: `6847072629` · satın alma ürünü `com.azaleasan.shipmaze.removeads`
-- AdMob yayıncı: `pub-7404929487301539` (azaleasan.com/app-ads.txt yayında)
-- AdMob geçiş (interstitial): `ca-app-pub-7404929487301539/5698838095`
-- AdMob ödüllü (rewarded, devam et): `ca-app-pub-7404929487301539/1404369869`
-- AdMob App ID: `ca-app-pub-7404929487301539~7726235635`
+- App Store Apple ID: `6847072629` · satın alma ürünü `com.azaleasan.shipmaze.captainpack`
 - Gizlilik politikası: https://azaleasan.com/shipmaze/privacy/ · tanıtım: https://azaleasan.com/shipmaze/
 
 ## Sıra

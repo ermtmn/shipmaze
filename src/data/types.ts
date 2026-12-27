@@ -261,8 +261,8 @@ export interface SaveGame {
    * Reklam durumu (kayıt v6, D-31/D-33): reklam kaldırma satın alındı mı, son geçiş reklamından beri tamamlanan
    * bölüm, uygulama açılış sayısı ve ilk açılış zamanı (ms).
    */
-  /** removeAds: reklamsız; unlockAll: Kaptan Paketi ile tüm kariyer bölümleri açık (D-90). */
-  ads: { removeAds: boolean; unlockAll: boolean; levelsSinceAd: number; sessions: number; firstSessionAt: number };
+  /** unlockAll: Kaptan Paketi ile tüm kariyer bölümleri açık (D-90). */
+  store: { unlockAll: boolean };
   /** Her yerel değişiklikte +1; çakışma çözümünde kullanılır. */
   localRevision: number;
   completedLevels: string[];

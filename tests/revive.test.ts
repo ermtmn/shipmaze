@@ -5,15 +5,6 @@ import { Mission } from '../src/rules/mission';
 import { scoreMission } from '../src/rules/scoring';
 import { WorldMap } from '../src/world/map';
 import { validateEvent } from '../src/data/validate';
-import {
-  AD_EVERY_LEVELS,
-  afterInterstitial,
-  continueNeedsAd,
-  countCompletedLevel,
-  rewardGranted,
-  shouldShowInterstitial,
-  type AdState,
-} from '../src/services/adPolicy';
 import motorboatJson from '../src/data/ships/motorboat.json';
 import l1fixture from './fixtures/level_cove.json';
 import cove from '../src/data/maps/map_cove.json';
@@ -25,48 +16,13 @@ function drive(m: Mission, seconds: number, order: EngineOrder, rudder = 0) {
   for (let i = 0; i < Math.round(seconds / FIXED_DT) && m.status === 'running'; i++) m.step({ order, rudderTargetDeg: rudder }, FIXED_DT);
 }
 
-describe('T10 — geçiş reklamı aralığı (REQ-034)', () => {
-  const base: AdState = { removeAds: false, levelsSinceAd: 0, sessions: 3 };
-  const after = (n: number, s = base) => { let x = s; for (let i = 0; i < n; i++) x = countCompletedLevel(x); return x; };
-
-  it(`${AD_EVERY_LEVELS} tamamlanan bölümde bir gösterilir, sonra sayaç sıfırlanır`, () => {
-    expect(shouldShowInterstitial(after(AD_EVERY_LEVELS - 1), { careerOrder: 20 })).toBe(false);
-    const due = after(AD_EVERY_LEVELS);
-    expect(shouldShowInterstitial(due, { careerOrder: 20 })).toBe(true);
-    expect(shouldShowInterstitial(afterInterstitial(due), { careerOrder: 20 })).toBe(false);
-  });
-  it('3–5 aralığında', () => {
-    expect(AD_EVERY_LEVELS).toBeGreaterThanOrEqual(3);
-    expect(AD_EVERY_LEVELS).toBeLessThanOrEqual(5);
-  });
-  it('ilk oturumda ve kariyerin ilk 5 bölümünde yok', () => {
-    expect(shouldShowInterstitial(after(10, { ...base, sessions: 1 }), { careerOrder: 30 })).toBe(false);
-    expect(shouldShowInterstitial(after(10), { careerOrder: 5 })).toBe(false);
-    expect(shouldShowInterstitial(after(10), { careerOrder: 6 })).toBe(true);
-    expect(shouldShowInterstitial(after(10), { careerOrder: null })).toBe(true);
-  });
-  it('reklam kaldırma satın alındıysa hiç yok; devam reklamsız', () => {
-    const paid = after(10, { ...base, removeAds: true });
-    expect(paid.levelsSinceAd).toBe(0);
-    expect(shouldShowInterstitial(paid, { careerOrder: 50 })).toBe(false);
-    expect(continueNeedsAd(paid)).toBe(false);
-    expect(continueNeedsAd(base)).toBe(true);
-  });
-});
-
-describe('T09 — ödüllü reklamla devam: tekil ödül (REQ-035, D-31)', () => {
+describe('T09 — kazadan sonra devam: görev başına bir kez (REQ-035, D-31, D-110)', () => {
   const grounded = () => {
     const lv: LevelConfig = { ...structuredClone(lv1), spawn: { x: 100, y: 110, headingDeg: 0, engineOrder: 'stop' } };
     const m = new Mission(lv, boat, new WorldMap(covemap));
     drive(m, 20, 'half');
     return m;
   };
-
-  it('ödül yalnız reklam sonuna kadar izlenince', () => {
-    expect(rewardGranted('rewarded')).toBe(true);
-    expect(rewardGranted('dismissed')).toBe(false);
-    expect(rewardGranted('unavailable')).toBe(false);
-  });
 
   it('karaya oturan tekne onarılır, güvenli yere alınır ve görev sürer; ikinci kez olmaz', () => {
     const m = grounded();

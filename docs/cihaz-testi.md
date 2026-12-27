@@ -35,7 +35,7 @@ Sonuçları her madde için ✅ / ❌ ve kısa not olarak buraya işle.
 | D35 | Mesajlar sırayla | Trafikli bir bölüm (ör. 15) | Üstte aynı anda tek "Kaptan" kutusu; ipucu (altın kenar) ile kaptan uyarısı (mavi kenar) üst üste çıkmaz, sırayla gelir | | |
 | D36 | Menü ve geçişler | Ana menü, Filom, Ayarlar, dil ve müzik düğmeleri | Dil/müzik düğmesinde ekran göz kırpmaz; harita kesik açılmaz; alt çubukta Filo · OYNA/HARİTA · Ayarlar | | |
 | D37 | Müzik | Uygulamayı aç, bölüm oyna, duraklat → ana menü | Müzik açılışta kesik çalmaz, menüye dönünce yeniden başlar; uygulamayı arka plana alıp dönünce de çalar | | |
-| D38 | Devam et | Bir bölümde karaya otur | Sonuç ekranında "Reklam izle · onar ve devam et"; test reklamı 5 sn, sonra tekne onarılıp devam eder | | |
+| D38 | Devam et | Bir bölümde karaya otur | Sonuç ekranında "Onar ve devam et"; dokununca tekne onarılıp devam eder (bölüm başına bir kez, reklamsız) | | |
 | D39 | Doğa modelleri ve kaptan | Ağaçlı bir bölüm (ör. 15), dış ve kokpit görünümü | Ağaçlar, çamlar, kayalar ve kaptan görünür; oyun akıcı kalır (takılma yok) | | |
 | D33 | Yeni tekne modelleri | Filom ekranında 10 tekne; birkaç bölümde dış ve kokpit görünümü | Gövdede düz boya bantları ve su hattı çizgisi, tik taban, paslanmaz korkuluk, cam ve krom gökyüzünü yansıtıyor; kokpitte konsol, saatler, dönen dümen; telefon akıcı (FPS düşmüyor) | | |
 | D32 | Oyun ekranı | Herhangi bir bölüm, dış görünüm | Uyarı / kaptan / ipucu yazıları ekranın üstünde; birkaç saniye sonra iki parmakla yakınlaştırma ipucu (oturumda bir kez); yakınlaşınca dümende kaptan figürü | | |

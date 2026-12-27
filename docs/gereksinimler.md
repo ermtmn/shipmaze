@@ -39,10 +39,10 @@ Durum: ✅ tamamlandı (test geçti) · 🟡 kısmen · ⬜ başlamadı.
 | REQ-031 | Senkron: işlem kimliği, zaman damgası, sürüm, idempotent ödül, çakışma politikası | §14 | P0 | 6 | T09 | 🟡 (SyncEvent şeması) |
 | REQ-032 | Bulut kayıt ve cihaz değişimi | §2 | P0 | 6 | T12 | 🟡 Aktarma kodu ekranı + sunucu (D-66); cihazda test bekliyor |
 | REQ-033 | Liderlik tablosu: görev + gemi sınıfı + sürüm + doğrulanmış skor | §12, §14 | P0 | 6 | Birim | ⬜ |
-| REQ-034 | AdMob geçiş reklamı 3-5 bölümde bir, seyir sırasında asla | §2, §15 | P0 | 6 | T10 | 🟡 (kurallar + sahte servis, ads.test.ts T10; gerçek AdMob Faz 6-C) |
-| REQ-035 | Ödüllü reklam: isteğe bağlı, doğrulanmış callback sonrası tek ödül | §15 | P0 | 6 | T09 | 🟡 (devam et akışı, tekil ödül, ads.test.ts T09; gerçek AdMob Faz 6-C) |
-| REQ-036 | Reklam kaldırma satın alımı + geri yükleme | §15 | P0 | 6 | Manuel | 🟡 Ayarlar → Reklamlar (satın al / geri yükle), sahte mağaza servisi; StoreKit Faz 6-C (D-60) |
-| REQ-037 | Gizlilik: GDPR/KVKK, izinler, hesap/veri silme, gizli anahtar istemcide yok | §15 | P0 | 6-7 | Manuel + inceleme | 🟡 İlk açılış gizlilik ekranı, Ayarlar → Gizlilik (politika, reklam izinleri yer tutucu, Verilerimi sil — yerel); UMP/ATT ve sunucu silme Faz 6-B/C (D-60) |
+| REQ-034 | AdMob geçiş reklamı 3-5 bölümde bir, seyir sırasında asla | §2, §15 | P0 | 6 | — | ⏸ İlk sürümde yok (ürün sahibi kararı, D-110) |
+| REQ-035 | Ödüllü reklam: isteğe bağlı, doğrulanmış callback sonrası tek ödül | §15 | P0 | 6 | T09 (revive.test.ts) | ⏸ Reklam yok (D-110); devam hakkı ücretsiz, bölüm başına bir kez ✅ |
+| REQ-036 | Satın alma + geri yükleme | §15 | P0 | 6 | purchases.test.ts + manuel | 🟡 Yalnız Kaptan Paketi (D-90, D-110); sandbox testi bekliyor |
+| REQ-037 | Gizlilik: GDPR/KVKK, izinler, hesap/veri silme, gizli anahtar istemcide yok | §15 | P0 | 6-7 | Manuel + inceleme | 🟡 İlk açılış gizlilik ekranı, Ayarlar → Gizlilik (politika, Verilerimi sil — yerel); reklam/izleme izni gerekmiyor (D-110) |
 | REQ-038 | Dinamik müzik, gemi/motor/çevre sesleri, yönlü stereo, ayrı ses düzeyleri | §16 | P0 | 2 | Tarayıcı | 🟡 (WebAudio: motor, dalga, yağmur, zil, çarpma, alarm, sakin/tehlike/başarı müziği, 4 ayrı düzey ✅; yönlü stereo Faz 4) |
 | REQ-039 | Ses kapalıyken kritik uyarıların görsel karşılığı | §16 | P0 | 2 | Tarayıcı (T14) | ✅ (su alma, dümen/makine arızası, sığ su, hız uyarıları görsel) |
 | REQ-040 | Görsel: gerçekçi 3D, eğik kamera, turkuaz/koyu mavi deniz, gece ışıkları | §2 (D-01), §16 | P0 | 1-4 | Tarayıcı | ✅ (gündüz, alacakaranlık, gece: ay ışığı, seyir fenerleri ve çakarlı şamandıra fenerleri; yağmur, sis) |
@@ -88,7 +88,7 @@ Durum: ✅ tamamlandı (test geçti) · 🟡 kısmen · ⬜ başlamadı.
 | T07 COLREG kesişme | REQ-020 | COLREG kademeli müfredat, CPA/TCPA risk, açıklanabilir puan | §11, D-03 | P0 | 2→ | colreg.test.ts (T07) | 🟡 (Kural 13/14/15/17, CPA/TCPA, NPC trafik, puan ve sonuç ekranı ✅; Kural 19 kısıtlı görüş ve müfredat Faz 4; uzman incelemesi bekliyor)
 | T08 Offline oynanış | REQ-029 | 2 | E2E |
 | T09 Offline→online eşitleme | REQ-031, 035 | 6 | Entegrasyon |
-| T10 Reklam akışı | REQ-034 | 6 | Birim + manuel |
+| T10 Reklam akışı | REQ-034 | 6 | ⏸ ilk sürümde reklam yok (D-110) |
 | T11 100 harita doğrulama | REQ-023, 024, 026 | 5 | `npm run validate` |
 | T12 Cihaz değişimi | REQ-032 | 6 | Manuel |
 | T13 Düşük bellek / uzun oturum | REQ-047 | 7 | Manuel cihaz |

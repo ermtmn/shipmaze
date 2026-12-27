@@ -109,7 +109,7 @@ export class Mission {
   private edgeClear = Infinity;
   /** Römorkör kurtarma sayısı ve son kurtarma anı (sıkışma güvenlik ağı, D-14). */
   rescues = 0;
-  /** Ödüllü reklamla devam sayısı (D-31; en fazla 1). */
+  /** Kazadan sonra devam sayısı (D-31; en fazla 1). */
   revives = 0;
   lastRescueAt = -Infinity;
   /** Son güvenli konumlar (saniyede bir, en fazla 40). */
@@ -278,7 +278,7 @@ export class Mission {
     this.prevState = cloneShipState(s);
   }
 
-  /** Ödüllü reklamla devam (D-31): yalnız kaza (karaya oturma) ya da batmadan sonra ve görev başına bir kez. */
+  /** Kazadan sonra devam (D-31, D-110; ücretsiz): yalnız kaza (karaya oturma) ya da batmadan sonra ve görev başına bir kez. */
   canRevive(): boolean {
     return this.status === 'failed' && (this.failReason === 'grounding' || this.failReason === 'sinking') && this.revives === 0;
   }

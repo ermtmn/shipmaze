@@ -24,7 +24,7 @@ export interface ReplayLog {
   steps: number;
   /** Değişiklik noktaları: [adım, makine emri sırası (ALL_ORDERS), dümen ×10 (tam sayı)]. */
   seg: [number, number, number][];
-  /** Ödüllü reklamla devam edilen adımlar. */
+  /** Kazadan sonra devam edilen adımlar. */
   revives: number[];
 }
 

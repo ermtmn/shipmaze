@@ -1,6 +1,6 @@
 {
   "name": "shipmaze",
-  "version": "0.37.1",
+  "version": "0.37.2",
   "description": "Captain's Challenge: ShipMaze — 2D deniz seyir, labirent ve manevra oyunu (tarayıcı prototipi)",
   "scripts": {
     "dev": "vite --host",
@@ -38,7 +38,6 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
-    "@capacitor-community/admob": "^9.0.1",
     "@capacitor-community/in-app-review": "^8.0.0",
     "@capacitor-community/keep-awake": "^8.0.1",
     "@capacitor-firebase/app-check": "^9.0.0",

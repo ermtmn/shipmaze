@@ -15,7 +15,7 @@ on:
         type: boolean
         default: false
       release:
-        description: "Mağaza (yayın) derlemesi: gerçek AdMob reklam birimleri (D-71). Yalnız App Store'a gönderilecek sürüm için."
+        description: "Mağaza (yayın) derlemesi: menü altındaki 'test' yazısı kalkar. Yalnız App Store'a gönderilecek sürüm için."
         type: boolean
         default: false
       runner:
@@ -95,9 +95,9 @@ jobs:
       - run: npm ci
       - name: Web derlemesi
         env:
-          VITE_ADS_LIVE: ${{ inputs.release && '1' || '' }}
+          VITE_RELEASE: ${{ inputs.release && '1' || '' }}
         run: |
-          echo "Yayın derlemesi (canlı reklam): ${VITE_ADS_LIVE:-hayır}"
+          echo "Yayın derlemesi: ${VITE_RELEASE:-hayır}"
           npm run build
       - run: npx cap sync ios && node scripts/fix-spm.mjs
       - name: Sürüm
@@ -134,7 +134,7 @@ jobs:
             archive | tail -n 30
           # Arşiv imzasız; App Store dağıtım imzası dışa aktarmada bulutta atılır (geliştirme profili/cihaz gerekmez).
           test "${PIPESTATUS[0]}" -eq 0
-          # Gömülü ikili çerçeveler (GoogleMobileAds, UMP) üreticinin imzasıyla gelir; dışa aktarmanın kendi dağıtım
+          # Gömülü ikili çerçeveler (Firebase) üreticinin imzasıyla gelir; dışa aktarmanın kendi dağıtım
           # imzasını tutarlı atabilmesi için önce yerel (ad-hoc) imzayla değiştirilir (D-63).
           FW="$RUNNER_TEMP/ShipMaze.xcarchive/Products/Applications/App.app/Frameworks"
           if [ -d "$FW" ]; then

@@ -1,15 +1,13 @@
 /**
- * Uygulama içi satın alma (REQ-036, D-33, D-90): iki tüketilmeyen ürün.
- * - "Reklamları kaldır" (0,99 $)
- * - "Kaptan Paketi" (2,99 $): tüm kariyer bölümlerini açar ve reklamları da kaldırır.
+ * Uygulama içi satın alma (REQ-036, D-90): tek tüketilmeyen ürün.
+ * - "Kaptan Paketi" (2,99 $): tüm kariyer bölümlerini açar.
  * Web/test için sahte servis; gerçek StoreKit aynı arayüzle (NativePurchaseService).
  */
-export const REMOVE_ADS_ID = 'com.azaleasan.shipmaze.removeads';
 export const CAPTAIN_PACK_ID = 'com.azaleasan.shipmaze.captainpack';
-export type ProductId = typeof REMOVE_ADS_ID | typeof CAPTAIN_PACK_ID;
-export const PRODUCT_IDS: readonly ProductId[] = [REMOVE_ADS_ID, CAPTAIN_PACK_ID];
+export type ProductId = typeof CAPTAIN_PACK_ID;
+export const PRODUCT_IDS: readonly ProductId[] = [CAPTAIN_PACK_ID];
 /** Mağaza fiyatı alınamazsa gösterilen fiyat. */
-export const FALLBACK_PRICE: Record<ProductId, string> = { [REMOVE_ADS_ID]: '$0.99', [CAPTAIN_PACK_ID]: '$2.99' };
+export const FALLBACK_PRICE: Record<ProductId, string> = { [CAPTAIN_PACK_ID]: '$2.99' };
 
 export type BuyResult = 'purchased' | 'cancelled' | 'failed';
 
@@ -21,10 +19,9 @@ export interface PurchaseService {
   restore(): Promise<Set<ProductId>>;
 }
 
-/** Sahip olunan ürünlerin oyundaki karşılığı (saf): paket reklamları da kaldırır. Haklar geri alınmaz. */
-export function applyOwned<T extends { removeAds: boolean; unlockAll: boolean }>(ads: T, owned: ReadonlySet<string>): T {
-  const pack = owned.has(CAPTAIN_PACK_ID);
-  return { ...ads, removeAds: ads.removeAds || pack || owned.has(REMOVE_ADS_ID), unlockAll: ads.unlockAll || pack };
+/** Sahip olunan ürünlerin oyundaki karşılığı (saf). Haklar geri alınmaz. */
+export function applyOwned<T extends { unlockAll: boolean }>(store: T, owned: ReadonlySet<string>): T {
+  return { ...store, unlockAll: store.unlockAll || owned.has(CAPTAIN_PACK_ID) };
 }
 
 export interface FakeBuyText {
@@ -55,8 +52,8 @@ export class FakePurchaseService implements PurchaseService {
     return new Promise((resolve) => {
       const tx = this.text();
       const el = document.createElement('div');
-      el.className = 'fake-ad';
-      el.innerHTML = `<div class="fake-ad-card"><b>${tx.title}</b><span>${tx.body(FALLBACK_PRICE[id])}</span>
+      el.className = 'fake-shop';
+      el.innerHTML = `<div class="fake-shop-card"><b>${tx.title}</b><span>${tx.body(FALLBACK_PRICE[id])}</span>
         <button class="btn primary" data-x="buy">${tx.buy}</button><button class="btn ghost" data-x="cancel">${tx.cancel}</button></div>`;
       this.host.appendChild(el);
       const done = (r: BuyResult) => {
@@ -98,7 +95,7 @@ export class InstantPurchaseService implements PurchaseService {
 
 /**
  * Gerçek App Store satın alma (D-71): @capgo/native-purchases (StoreKit 2). Ürün App Store Connect'te
- * "Remove Ads" (tüketilmeyen). Ücretli Uygulamalar Sözleşmesi onaylanana kadar mağaza ürünü döndürmez:
+ * "Captain's Pack" (tüketilmeyen). Ücretli Uygulamalar Sözleşmesi onaylanana kadar mağaza ürünü döndürmez:
  * fiyat null, satın alma 'failed' olur.
  */
 export class NativePurchaseService implements PurchaseService {

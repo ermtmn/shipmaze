@@ -22,7 +22,7 @@
     "endless",
     "daily",
     "prompts",
-    "ads",
+    "store",
     "cosmetics"
   ],
   "definitions": {
@@ -55,7 +55,7 @@
   },
   "properties": {
     "schemaVersion": {
-      "const": 10
+      "const": 11
     },
     "playerId": {
       "type": "string",
@@ -343,34 +343,15 @@
         }
       }
     },
-    "ads": {
+    "store": {
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "removeAds",
-        "unlockAll",
-        "levelsSinceAd",
-        "sessions",
-        "firstSessionAt"
+        "unlockAll"
       ],
       "properties": {
-        "removeAds": {
-          "type": "boolean"
-        },
         "unlockAll": {
           "type": "boolean"
-        },
-        "levelsSinceAd": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "sessions": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "firstSessionAt": {
-          "type": "number",
-          "minimum": 0
         }
       }
     },

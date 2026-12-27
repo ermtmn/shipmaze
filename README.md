@@ -24,7 +24,7 @@ Hedef platform iOS ve Android'dir. Aynı kod tarayıcıda (GitHub Pages) ve Capa
 | 3 | Mobil uygulama: Capacitor (D-05), Android APK + iOS derlemesi GitHub Actions'ta ([docs/mobil-derleme.md](docs/mobil-derleme.md)) | 🟡 derleme hazır · ⏳ TestFlight secret'ları ve cihaz testi |
 | 4 | Denizcilik sistemleri: 6 gemi, gece/fenerler, Kural 19, asistan Kapalı/Temel/Tam, 99 bölümlük kariyer (D-07), yeni menü + İngilizce (D-08), kamera döndürme (D-06) | ✅ kod + testler · ⏳ uzman COLREG incelemesi, cihaz testi |
 | 5 | Sonsuz Deniz, Günlük Görev, geri yol, oyun görünümlü kariyer haritası, COLREG inceleme paketi, yeni engeller, sıkışma güvenlik ağı, 10 hızlı tekne + Filo (D-16/18), tanker/yük/yelkenli trafiği + Kural 18 (D-17), kokpit kamerası (D-19), yeni menü (D-20) | 🟡 kod + testler · ⏳ rütbe/rozet, ekonomi |
-| 6-7 | Çevrimiçi sıralama + reklam + bulut kayıt → mağaza yayını | ⬜ |
+| 6-7 | Çevrimiçi sıralama + bulut kayıt → mağaza yayını | ⬜ |
 
 ## Kurulum
 
@@ -75,7 +75,7 @@ src/
   ui/         3D sahne (scene3d, ships3d), hibrit 3D kamera, HUD, yat dümeni ve gaz kolu, C&C tarzı tekneler (pbr, yachts3d), metinler, stil
   audio/      WebAudio ile üretilen motor, ortam, zil ve müzik
   audio/      müzik ve efektler
-  services/   bulut, sıralama, reklam, satın alma (simülasyondan ayrı)
+  services/   bulut, sıralama, satın alma (simülasyondan ayrı)
   data/
     types.ts      veri sözleşmeleri (TypeScript)
     schemas/      JSON Schema dosyaları

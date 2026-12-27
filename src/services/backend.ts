@@ -1,7 +1,7 @@
 /**
  * Sunucu bağlantısı (D-62): yalnız telefonda, yerel Firebase SDK'ları (@capacitor-firebase, GoogleService-Info.plist).
  * Tarayıcı test sürümünde sunucu yoktur; her işlev sessizce boş döner.
- * Hesap yok: anonim giriş; oyuncu belgesi players/{uid} = { name, version, removeAds, updatedAt } (firestore.rules).
+ * Hesap yok: anonim giriş; oyuncu belgesi players/{uid} = { name, version, updatedAt } (firestore.rules).
  */
 import { isNative } from './native';
 
@@ -45,14 +45,14 @@ export function signIn(): Promise<string | null> {
 }
 
 /** Oyuncu profilini sunucuya yaz (ad değişince, açılışta). Hata yutulur. */
-export async function syncProfile(p: { name: string; version: string; removeAds: boolean }): Promise<boolean> {
+export async function syncProfile(p: { name: string; version: string }): Promise<boolean> {
   const uid = await signIn();
   if (!uid || p.name.trim().length < 2) return false;
   try {
     const { FirebaseFirestore } = await import('@capacitor-firebase/firestore');
     await FirebaseFirestore.setDocument({
       reference: `players/${uid}`,
-      data: { name: p.name.slice(0, 16), version: p.version, removeAds: p.removeAds, updatedAt: Date.now() },
+      data: { name: p.name.slice(0, 16), version: p.version, updatedAt: Date.now() },
       merge: true,
     });
     return true;

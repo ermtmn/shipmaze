@@ -11,11 +11,8 @@ import type { Mission } from './rules/mission';
 import { scoreMission } from './rules/scoring';
 import { GameSession } from './game';
 import { deviceSummary, initNative, isNative, openExternal, openMail, PRIVACY_URL, TERMS_URL, requestStoreReview, SUPPORT_EMAIL, WRITE_REVIEW_URL } from './services/native';
-import { applyOwned, CAPTAIN_PACK_ID, FakePurchaseService, FALLBACK_PRICE, InstantPurchaseService, NativePurchaseService, PRODUCT_IDS, REMOVE_ADS_ID, type ProductId, type PurchaseService } from './services/purchases';
+import { applyOwned, CAPTAIN_PACK_ID, FakePurchaseService, FALLBACK_PRICE, InstantPurchaseService, NativePurchaseService, PRODUCT_IDS, type ProductId, type PurchaseService } from './services/purchases';
 import { HangarPreview } from './ui/hangar3d';
-import { afterInterstitial, continueNeedsAd, countCompletedLevel, rewardGranted, shouldShowInterstitial } from './services/adPolicy';
-import { FakeAdService, InstantAdService, type AdService } from './services/ads';
-import { ADS_LIVE, AdMobService } from './services/admob';
 import { createTransfer, diagnose, redeemTransfer, deleteRemoteData, getBoard, reportName, submitRun, syncProfile, type BoardEntry } from './services/backend';
 import { dailyMission as buildDaily, hash32 } from './data/daily';
 import { ReplayRecorder, type LevelRef } from './replay/replay';
@@ -87,16 +84,10 @@ function persist() {
 }
 
 const audio = new GameAudio(save.settings.volumes);
-// Reklam (Faz 6-A): şimdilik sahte servis; testte anında biter. Uygulama açılışı sayılır (ilk oturum reklamsız).
-const admob = isNative() && params.get('test') !== '1' ? new AdMobService() : null;
-const ads: AdService = admob ?? (params.get('test') === '1'
-  ? new InstantAdService()
-  : new FakeAdService(app, () => ({ ad: t('ad.test'), skip: t('ad.skip'), closeIn: (n) => t('ad.close_in', { n }), rewardIn: (n) => t('ad.reward_in', { n }) })));
 const nativeShop = isNative() && params.get('test') !== '1' ? new NativePurchaseService() : null;
 const shop: PurchaseService = nativeShop ?? (params.get('test') === '1'
   ? new InstantPurchaseService()
   : new FakePurchaseService(app, () => ({ title: t('shop.fake_title'), body: (price) => t('shop.fake_body', { price }), buy: t('shop.fake_buy'), cancel: t('shop.cancel') }), (() => { try { return window.localStorage; } catch { return null; } })()));
-save.ads = { ...save.ads, sessions: save.ads.sessions + 1, firstSessionAt: save.ads.firstSessionAt || Date.now() };
 persist();
 const dev = DEV ? new DevKeyboard() : null;
 dev?.attach();
@@ -441,7 +432,7 @@ function careerMapSVG(cur: number): string {
       const done = isDone(m);
       const st = save.stars[m.id] ?? 0;
       const isCur = m.order === cur;
-      const cls = done ? 'done' : isCur ? 'cur' : save.ads.unlockAll ? 'open' : 'locked';
+      const cls = done ? 'done' : isCur ? 'cur' : save.store.unlockAll ? 'open' : 'locked';
       const night = m.timeOfDay === 'night' ? '<circle r="5" cx="14" cy="-14" fill="#c9d6ff"/><circle r="4" cx="16" cy="-16" fill="#0d2f4a"/>' : '';
       const starsTxt = done ? `<text y="-25" class="node-stars">${'★'.repeat(st)}<tspan class="empty">${'★'.repeat(3 - st)}</tspan></text>` : '';
       return `<g class="node ${cls}" data-level="${esc(m.id)}" data-order="${m.order}" transform="translate(${p.x.toFixed(1)} ${p.y})">
@@ -500,14 +491,14 @@ function menuHeader(): string {
   const musicOn = save.settings.volumes.music > 0.01;
   return `<header class="menu-top">
       <div class="brand"><svg class="brand-ic" viewBox="-104 -104 208 208" aria-hidden="true">${badgeSVG()}</svg><span class="brand-name">Captain's Challenge:<b>ShipMaze</b></span></div>
-      <div class="menu-top-r">${langToggle()}${save.ads.unlockAll ? '' : `<button class="icon-btn store-btn" data-act="store" aria-label="${t('shop.section')}">🛒</button>`}<button class="icon-btn" data-act="feedback" aria-label="${t('fb.title')}">✉️</button><button class="icon-btn" data-act="music" aria-label="${t('menu.music')}" aria-pressed="${musicOn}">${musicIcon()}</button></div>
+      <div class="menu-top-r">${langToggle()}${save.store.unlockAll ? '' : `<button class="icon-btn store-btn" data-act="store" aria-label="${t('shop.section')}">🛒</button>`}<button class="icon-btn" data-act="feedback" aria-label="${t('fb.title')}">✉️</button><button class="icon-btn" data-act="music" aria-label="${t('menu.music')}" aria-pressed="${musicOn}">${musicIcon()}</button></div>
     </header>`;
 }
 
 function pageShell(active: Page, body: string, rerender: () => void): void {
   hangarPreview?.dispose();
   hangarPreview = null;
-  const inner = `<div class="page-slot page-${active}">${body}</div>${tabbar(active)}<p class="menu-foot">@azaleasan · v${GAME_VERSION}${isNative() && !ADS_LIVE ? ' · test' : ''}</p>`;
+  const inner = `<div class="page-slot page-${active}">${body}</div>${tabbar(active)}<p class="menu-foot">@azaleasan · v${GAME_VERSION}${isNative() && import.meta.env.VITE_RELEASE !== '1' ? ' · test' : ''}</p>`;
   const wrap = overlay.classList.contains('menu') && !overlay.hidden ? overlay.querySelector<HTMLElement>('.menu-screen > .page-wrap') : null;
   if (wrap && overlay.dataset.lang === getLanguage()) {
     wrap.innerHTML = inner;
@@ -632,7 +623,7 @@ function homeScreen() {
   overlay.querySelectorAll<SVGGElement>('.node').forEach((g) =>
     g.addEventListener('click', () => {
       const n = Number(g.dataset.order);
-      if (DEV || n === cur || save.ads.unlockAll || g.classList.contains('done')) playLevel(n);
+      if (DEV || n === cur || save.store.unlockAll || g.classList.contains('done')) playLevel(n);
       else lockedOffer(homeScreen);
     }),
   );
@@ -857,36 +848,35 @@ function settingsScreen(back: () => void) {
   }
 }
 
-/** Satın alma: başarıda hak kaydedilir, reklamlar durur (D-90). */
+/** Satın alma: başarıda hak kaydedilir (D-90). */
 async function buyProduct(id: ProductId, after: () => void) {
   audio.unlock();
   const r = await shop.buy(id);
   if (r === 'purchased') {
-    save.ads = applyOwned(save.ads, new Set([id]));
+    save.store = applyOwned(save.store, new Set([id]));
     persist();
     pushProfile();
-    showToast(t(id === CAPTAIN_PACK_ID ? 'shop.pack_thanks' : 'shop.thanks'));
-    if (save.ads.unlockAll) overlay.querySelector('.menu-top [data-act="store"]')?.remove();
+    showToast(t('shop.pack_thanks'));
+    if (save.store.unlockAll) overlay.querySelector('.menu-top [data-act="store"]')?.remove();
     after();
   } else if (r === 'failed') showToast(t('shop.failed'));
 }
 
-/** Üst çubuktaki 🛒 düğmesi: iki ürün + geri yükleme, ayarlara girmeden (D-91). */
+/** Üst çubuktaki 🛒 düğmesi: Kaptan Paketi + geri yükleme, ayarlara girmeden (D-91). */
 function storeModal(after: () => void) {
   const modal = document.createElement('div');
   modal.className = 'rate-modal';
-  const pack = save.ads.unlockAll
+  const pack = save.store.unlockAll
     ? `<p class="set-ok">${t('shop.pack_owned')}</p>`
     : `<button class="btn primary shop-pack" data-sb="${CAPTAIN_PACK_ID}">${t('shop.pack', { price: FALLBACK_PRICE[CAPTAIN_PACK_ID] })}</button><small class="muted">${t('shop.pack_desc')}</small>`;
-  const noAds = save.ads.removeAds ? '' : `<button class="btn" data-sb="${REMOVE_ADS_ID}">${t('shop.remove', { price: FALLBACK_PRICE[REMOVE_ADS_ID] })}</button><small class="muted">${t('shop.remove_desc')}</small>`;
-  modal.innerHTML = `<div class="rate-card store-card"><h3>🛒 ${t('shop.section')}</h3>${pack}${noAds}
+  modal.innerHTML = `<div class="rate-card store-card"><h3>🛒 ${t('shop.section')}</h3>${pack}
     <button class="link-btn" data-sx="restore">${t('shop.restore')}</button>
     <button class="btn ghost" data-sx="close">${t('app.ok')}</button></div>`;
   overlay.appendChild(modal);
   for (const id of PRODUCT_IDS) {
     void shop.price(id).then((p) => {
       const b = modal.querySelector<HTMLElement>(`[data-sb="${id}"]`);
-      if (p && b) b.textContent = t(id === CAPTAIN_PACK_ID ? 'shop.pack' : 'shop.remove', { price: p });
+      if (p && b) b.textContent = t('shop.pack', { price: p });
     });
   }
   const close = () => modal.remove();
@@ -896,9 +886,9 @@ function storeModal(after: () => void) {
     close();
     const owned = await shop.restore();
     if (owned.size) {
-      save.ads = applyOwned(save.ads, owned);
+      save.store = applyOwned(save.store, owned);
       persist();
-      if (save.ads.unlockAll) overlay.querySelector('.menu-top [data-act="store"]')?.remove();
+      if (save.store.unlockAll) overlay.querySelector('.menu-top [data-act="store"]')?.remove();
       after();
     }
     showToast(owned.size ? t('shop.restored') : t('shop.nothing'));
@@ -922,17 +912,12 @@ function lockedOffer(after: () => void) {
   modal.querySelector('[data-o="pack"]')!.addEventListener('click', () => { modal.remove(); void buyProduct(CAPTAIN_PACK_ID, after); });
 }
 
-/** Ayarlar sayfasının alt bölümleri: reklam kaldırma (REQ-036), gizlilik (REQ-037), değerlendirme. */
+/** Ayarlar sayfasının alt bölümleri: Kaptan Paketi (REQ-036), gizlilik (REQ-037), değerlendirme. */
 function extraSettings(): string {
-  // D-90: Kaptan Paketi (tüm bölümler + reklamsız) üstte; ayrıca yalnız reklam kaldırma
-  const pack = save.ads.unlockAll
+  const pack = save.store.unlockAll
     ? `<p class="set-ok">${t('shop.pack_owned')}</p>`
     : `<button class="btn primary shop-pack" data-buy="${CAPTAIN_PACK_ID}">${t('shop.pack', { price: FALLBACK_PRICE[CAPTAIN_PACK_ID] })}</button><small class="muted">${t('shop.pack_desc')}</small>`;
-  const ads = save.ads.removeAds
-    ? (save.ads.unlockAll ? '' : `<p class="set-ok">${t('shop.owned')}</p>`)
-    : `<button class="btn" data-buy="${REMOVE_ADS_ID}">${t('shop.remove', { price: FALLBACK_PRICE[REMOVE_ADS_ID] })}</button><small class="muted">${t('shop.remove_desc')}</small>`;
-  const shopHtml = pack + ads;
-  return `<section class="set-sec"><h3>${t('shop.section')}</h3>${shopHtml}<button class="btn ghost" data-act="restore">${t('shop.restore')}</button></section>
+  return `<section class="set-sec"><h3>${t('shop.section')}</h3>${pack}<button class="btn ghost" data-act="restore">${t('shop.restore')}</button></section>
     <section class="set-sec"><h3>${t('transfer.section')}</h3>
       <button class="btn" data-act="diag">📡 ${t('diag.title')}</button>
       <button class="btn" data-act="tx-make">📤 ${t('transfer.make')}</button>
@@ -941,7 +926,6 @@ function extraSettings(): string {
     <section class="set-sec"><h3>${t('privacy.section')}</h3>
       <button class="btn" data-act="policy">${t('privacy.policy')}</button>
       <button class="btn" data-act="terms">${t('privacy.terms')}</button>
-      <button class="btn" data-act="consent">${t('privacy.ads_consent')}</button>
       <button class="btn danger" data-act="delete">${t('privacy.delete')}</button></section>
     <section class="set-sec"><h3>${t('settings.more')}</h3>
       <button class="btn" data-act="rate">${t('settings.rate')}</button></section>`;
@@ -951,14 +935,14 @@ function bindExtraSettings(rerender: () => void) {
   for (const id of PRODUCT_IDS) {
     void shop.price(id).then((p) => {
       const b = overlay.querySelector<HTMLElement>(`[data-buy="${id}"]`);
-      if (p && b) b.textContent = t(id === CAPTAIN_PACK_ID ? 'shop.pack' : 'shop.remove', { price: p });
+      if (p && b) b.textContent = t('shop.pack', { price: p });
     });
   }
   overlay.querySelectorAll<HTMLElement>('[data-buy]').forEach((b) => b.addEventListener('click', () => void buyProduct(b.dataset.buy as ProductId, rerender)));
   on('restore', async () => {
     const owned = await shop.restore();
     if (owned.size) {
-      save.ads = applyOwned(save.ads, owned);
+      save.store = applyOwned(save.store, owned);
       persist();
       rerender();
     }
@@ -966,10 +950,6 @@ function bindExtraSettings(rerender: () => void) {
   });
   on('policy', () => void openExternal(PRIVACY_URL));
   on('terms', () => void openExternal(TERMS_URL));
-  on('consent', () => {
-    if (!admob) return showToast(t('privacy.ads_consent_soon'));
-    void admob.showPrivacyOptions().then((shown) => { if (!shown) showToast(t('privacy.ads_consent_none')); });
-  });
   on('rate', () => {
     if (isNative()) void openExternal(WRITE_REVIEW_URL);
     else showToast(t('rate.thanks_web'));
@@ -1042,7 +1022,7 @@ function useTransferCode(rerender: () => void) {
       try {
         const got = migrateSave(r.save);
         got.prompts = { ...got.prompts, privacySeen: true };
-        got.ads = { ...got.ads, removeAds: save.ads.removeAds, unlockAll: save.ads.unlockAll };
+        got.store = { ...save.store };
         save = got;
         persist();
         pushProfile();
@@ -1099,8 +1079,6 @@ function privacyScreen(after: () => void) {
   on('ok', () => {
     save.prompts = { ...save.prompts, privacySeen: true };
     persist();
-    // izin pencereleri (UMP, ATT) gizlilik bilgisinden hemen sonra
-    void admob?.start();
     after();
   });
 }
@@ -1420,45 +1398,14 @@ function colregList(m: Mission): string {
   return `<details class="events colreg" open><summary>COLREG (${recs.length})</summary><ul>${li.join('')}</ul></details>`;
 }
 
-/** Sonuç ekranından çıkış: gerekiyorsa önce geçiş reklamı (doğal ara, REQ-034). */
-function leaveResult(careerOrder: number | null, go: () => void) {
-  if (!shouldShowInterstitial(save.ads, { careerOrder })) return go();
-  void ads.showInterstitial().then((shown) => {
-    if (shown) {
-      save.ads = afterInterstitial(save.ads);
-      persist();
-    }
-    go();
-  });
-}
-
 /** Kaza/batma sonrası "devam et" düğmesi (D-31). Görev izin vermiyorsa boş. */
 function reviveButton(m: Mission): string {
   if (!m.canRevive() || !session) return '';
-  const label = continueNeedsAd(save.ads) ? t('result.revive_ad') : t('result.revive_free');
-  // D-91: reklamsız devam için küçük, göze batmayan bir bağlantı (reklam kaldırılmadıysa)
-  const noAds = continueNeedsAd(save.ads) ? `<button class="link-btn revive-noads" data-act="noads">${t('result.revive_noads', { price: FALLBACK_PRICE[REMOVE_ADS_ID] })}</button>` : '';
-  return `<button class="btn primary revive" data-act="revive">${label}</button><p class="muted small">${t('result.revive_note')}</p>${noAds}`;
+  return `<button class="btn primary revive" data-act="revive">${t('result.revive')}</button><p class="muted small">${t('result.revive_note')}</p>`;
 }
 
 function bindRevive() {
-  const link = overlay.querySelector<HTMLElement>('[data-act="noads"]');
-  if (link) void shop.price(REMOVE_ADS_ID).then((p) => { if (p) link.textContent = t('result.revive_noads', { price: p }); });
-  on('noads', () => void buyProduct(REMOVE_ADS_ID, () => {
-    const b = overlay.querySelector<HTMLElement>('[data-act="revive"]');
-    if (b) b.textContent = t('result.revive_free');
-    overlay.querySelector('[data-act="noads"]')?.remove();
-  }));
-  on('revive', () => {
-    const go = () => { if (session?.revive()) hide(); };
-    if (!continueNeedsAd(save.ads)) return go();
-    void ads.showRewarded().then((r) => {
-      if (rewardGranted(r)) go();
-      // reklam bulunamadıysa (dolum yok / çevrimdışı) oyuncu cezalandırılmaz
-      else if (r === 'unavailable') { showToast(t('ad.unavailable')); go(); }
-      else showToast(t('ad.no_reward'));
-    });
-  });
+  on('revive', () => { if (session?.revive()) hide(); });
 }
 
 function resultScreen(m: Mission) {
@@ -1472,7 +1419,6 @@ function resultScreen(m: Mission) {
     save.stars = { ...save.stars, [lv.id]: Math.max(save.stars[lv.id] ?? 0, score.stars) as 0 | 1 | 2 | 3 };
     save.bestScores = { ...save.bestScores, [lv.id]: Math.max(save.bestScores[lv.id] ?? 0, score.total) };
     opened = unlockShipsFor(lv.id);
-    save.ads = countCompletedLevel(save.ads);
     persist();
   }
   const next = lv.order < CAREER_COUNT ? lv.order + 1 : null;
@@ -1498,9 +1444,9 @@ function resultScreen(m: Mission) {
     'dim',
   );
   bindBoard(ok, score.total, () => resultScreen(m));
-  on('next', () => leaveResult(lv.order, () => playLevel(next!)));
-  on('retry', () => leaveResult(lv.order, () => startLevel(lv.order)));
-  on('levels', () => leaveResult(lv.order, homeScreen));
+  on('next', () => playLevel(next!));
+  on('retry', () => startLevel(lv.order));
+  on('levels', homeScreen);
   bindRevive();
   if (ok && lv.order >= RATE_AFTER_LEVEL) setTimeout(maybeAskRating, 900);
 }
@@ -1518,10 +1464,6 @@ function modeResultScreen(m: Mission) {
   const ok = m.status === 'success';
   const score = scoreMission(m);
   const md = mode;
-  if (ok) {
-    save.ads = countCompletedLevel(save.ads);
-    persist();
-  }
   let head = '', buttons = '';
   let nextLeg: (() => void) | null = null;
   if (md.kind === 'endless') {
@@ -1569,10 +1511,10 @@ function modeResultScreen(m: Mission) {
   );
   if (md.kind === 'daily') bindBoard(ok, score.total, () => modeResultScreen(m));
   if (md.kind === 'daily' && ok) setTimeout(maybeAskReminder, 1600);
-  if (nextLeg) { const go = nextLeg; on('cont', () => leaveResult(null, go)); }
-  on('again', () => leaveResult(null, () => startEndless(1, 0)));
-  on('retry', () => leaveResult(null, () => current && startMission(current, recorderRef ?? undefined)));
-  on('home', () => leaveResult(null, homeScreen));
+  if (nextLeg) on('cont', nextLeg);
+  on('again', () => startEndless(1, 0));
+  on('retry', () => current && startMission(current, recorderRef ?? undefined));
+  on('home', homeScreen);
   bindRevive();
 }
 
@@ -1602,7 +1544,6 @@ void initNative(() => {
 });
 
 // harita resimleri ve doğa modelleri açılışta yüklenmeye başlar (menü haritası beklemesin, D-48)
-if (save.prompts.privacySeen && !save.ads.removeAds) void admob?.start();
 awardBadges(save, saveBadges(save, progressCtx()));
 function applyA11y() {
   largeText = save.settings.largeText;
@@ -1611,15 +1552,15 @@ function applyA11y() {
 }
 applyA11y();
 refreshReminders();
-// açılışta App Store'dan reklamsız hakkı (yeniden kurulum / başka cihaz) sessizce kontrol edilir (D-71)
+// açılışta App Store'dan Kaptan Paketi hakkı (yeniden kurulum / başka cihaz) sessizce kontrol edilir (D-71)
 void nativeShop?.check().then((owned) => {
-  const next = applyOwned(save.ads, owned);
-  if (next.removeAds !== save.ads.removeAds || next.unlockAll !== save.ads.unlockAll) {
-    save.ads = next;
+  const next = applyOwned(save.store, owned);
+  if (next.unlockAll !== save.store.unlockAll) {
+    save.store = next;
     persist();
   }
 });
-const pushProfile = () => void syncProfile({ name: save.playerName, version: GAME_VERSION, removeAds: save.ads.removeAds });
+const pushProfile = () => void syncProfile({ name: save.playerName, version: GAME_VERSION });
 if (save.prompts.privacySeen && save.playerName) pushProfile();
 void chartSprites();
 void chartManifest();

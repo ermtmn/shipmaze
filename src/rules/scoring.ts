@@ -47,7 +47,7 @@ export function scoreMission(m: Mission): ScoreResult {
   const zones = Object.keys(m.ship.hpByZone) as HullZone[];
   const hull = zones.reduce((a, z) => a + m.state.hp[z] / m.ship.hpByZone[z], 0) / zones.length;
   const sysFail = (m.state.rudderJammed ? 0.3 : 0) + (m.state.engineHP <= 0 ? 0.3 : 0);
-  // D-31: reklamla devam edildiyse hasar ölçütü sıfır (onarım bedava puan getirmez)
+  // D-31: kazadan sonra devam edildiyse hasar ölçütü sıfır (onarım bedava puan getirmez)
   const damage = m.revives > 0 ? 0 : clamp(hull * (1 - m.state.flood) - sysFail, 0, 1);
 
   // Manevra: dümen hareketi / kat edilen mesafe (gereksiz zikzak) + varış kalitesi

@@ -14,6 +14,7 @@ import saveV6 from './fixtures/save_v6.json';
 import saveV7 from './fixtures/save_v7.json';
 import saveV8 from './fixtures/save_v8.json';
 import saveV9 from './fixtures/save_v9.json';
+import saveV10 from './fixtures/save_v10.json';
 
 class MemoryStore implements KeyValueStore {
   data = new Map<string, string>();
@@ -90,12 +91,12 @@ describe('Kayıt göçü (migration)', () => {
     expect(s.completedLevels).toEqual(['proto_001']);
   });
 
-  it('v5 kaydı v6\'ya yükselir: reklam durumu eklenir, satın alma yok, ilerleme korunur', () => {
+  it('v5 kaydı v6\'ya yükselir: satın alma yok, ilerleme korunur', () => {
     const v5: Record<string, unknown> = { ...createNewSave('v5'), schemaVersion: 5, completedLevels: ['proto_001', 'proto_002'] };
-    delete v5.ads;
+    delete v5.store;
     const s = migrateSave(v5);
     expect(s.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
-    expect(s.ads).toEqual({ removeAds: false, unlockAll: false, levelsSinceAd: 0, sessions: 1, firstSessionAt: 0 });
+    expect(s.store).toEqual({ unlockAll: false });
     expect(s.completedLevels).toEqual(['proto_001', 'proto_002']);
   });
 
@@ -107,18 +108,18 @@ describe('Kayıt göçü (migration)', () => {
     expect(save.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
     expect(save.playerName).toBe('Erman');
     expect(save.stars.proto_001).toBe(3);
-    expect(save.ads.removeAds).toBe(false);
+    expect(save.store.unlockAll).toBe(false);
     writeSave(kv, save);
     expect(JSON.parse(mem.get(SAVE_KEY)!).schemaVersion).toBe(SAVE_SCHEMA_VERSION);
   });
 
-  it('gerçek v6 kayıt dosyası v7\'ye yükselir: satın alma korunur, gizlilik bilgisi bir kez gösterilir', () => {
+  it('gerçek v6 kayıt dosyası v7\'ye yükselir: gizlilik bilgisi bir kez gösterilir', () => {
     const mem = new Map<string, string>([[SAVE_KEY, JSON.stringify(saveV6)]]);
     const kv: KeyValueStore = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => void mem.set(k, v) };
     const { save, recovered } = loadSave(kv, () => 'yeni');
     expect(recovered).toBe(false);
     expect(save.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
-    expect(save.ads.removeAds).toBe(true);
+    expect(save).not.toHaveProperty('ads');
     expect(save.prompts).toEqual({ rateShown: true, privacySeen: false, reminderAsked: false });
     writeSave(kv, save);
     expect(JSON.parse(mem.get(SAVE_KEY)!).schemaVersion).toBe(SAVE_SCHEMA_VERSION);
@@ -128,7 +129,6 @@ describe('Kayıt göçü (migration)', () => {
     const s = migrateSave(saveV7);
     expect(s.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
     expect(s.settings.volumes).toEqual({ music: 0.4, sfx: 0.6, ambient: 0.45, assistant: 0.3 });
-    expect(s.ads.removeAds).toBe(true);
   });
 
   it('v7 → v8: oyuncunun değiştirdiği ses düzeyleri korunur', () => {
@@ -136,11 +136,10 @@ describe('Kayıt göçü (migration)', () => {
     expect(migrateSave(custom).settings.volumes).toEqual({ music: 0, sfx: 1, ambient: 0.6, assistant: 0.9 });
   });
 
-  it('gerçek v8 kayıt v9\'a yükselir: Kaptan Paketi hakkı kapalı başlar, reklamsız hak korunur (D-90)', () => {
+  it('gerçek v8 kayıt v9\'a yükselir: Kaptan Paketi hakkı kapalı başlar (D-90)', () => {
     const s = migrateSave(saveV8);
     expect(s.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
-    expect(s.ads.unlockAll).toBe(false);
-    expect(s.ads.removeAds).toBe(saveV8.ads.removeAds);
+    expect(s.store.unlockAll).toBe(false);
   });
 
   it('gerçek v9 kayıt v10\'a yükselir: seri 1\'den başlar, boya klasik, hatırlatma kapalı (D-94..D-96)', () => {
@@ -151,6 +150,15 @@ describe('Kayıt göçü (migration)', () => {
     expect(s.settings.graphics).toBe('auto');
     expect(s.settings.reminders).toBe(false);
     expect(s.completedLevels).toEqual(saveV9.completedLevels);
+  });
+
+  it('gerçek v10 kayıt v11\'e yükselir: reklam alanları silinir, Kaptan Paketi ve ilerleme korunur (D-110)', () => {
+    const s = migrateSave(structuredClone(saveV10));
+    expect(s.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
+    expect(s).not.toHaveProperty('ads');
+    expect(s.store).toEqual({ unlockAll: true });
+    expect(s.completedLevels).toEqual(saveV10.completedLevels);
+    expect(s.daily).toEqual(saveV10.daily);
   });
 
   it('gelecek sürüm kaydını reddeder (veri kaybı yerine hata)', () => {

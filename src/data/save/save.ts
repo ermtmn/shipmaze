@@ -9,7 +9,7 @@ import { validateSave } from '../validate';
  *   2) MIGRATIONS'a (eski → yeni) bir adım eklenir,
  *   3) tests/save.test.ts'ye eski sürüm örneği (fixture) eklenir.
  */
-export const SAVE_SCHEMA_VERSION = 10;
+export const SAVE_SCHEMA_VERSION = 11;
 
 export const DEFAULT_SETTINGS: PlayerSettings = {
   language: 'tr',
@@ -31,7 +31,7 @@ export function createNewSave(playerId: string): SaveGame {
     daily: { date: '', best: 0, stars: 0, streak: 0, bestStreak: 0, lastDone: '' },
     cosmetics: { paint: 'classic' },
     prompts: { rateShown: false, privacySeen: false, reminderAsked: false },
-    ads: { removeAds: false, unlockAll: false, levelsSinceAd: 0, sessions: 0, firstSessionAt: 0 },
+    store: { unlockAll: false },
     localRevision: 0,
     completedLevels: [],
     stars: {},
@@ -100,6 +100,11 @@ const MIGRATIONS: Record<number, (s: AnySave) => AnySave> = {
       prompts: { ...(s.prompts as Record<string, unknown>), reminderAsked: false },
       settings: { ...(s.settings as Record<string, unknown>), graphics: 'auto', reminders: false },
     };
+  },
+  /** v10 → v11 (D-110): reklam alanları kalktı; yalnız Kaptan Paketi hakkı `store.unlockAll` olarak taşınır. */
+  10: (s) => {
+    const { ads, ...rest } = s;
+    return { ...rest, schemaVersion: 11, store: { unlockAll: (ads as { unlockAll?: boolean } | undefined)?.unlockAll === true } };
   },
 };
 
