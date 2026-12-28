@@ -75,7 +75,7 @@ src/
   ui/         3D sahne (scene3d, ships3d), hibrit 3D kamera, HUD, yat dümeni ve gaz kolu, C&C tarzı tekneler (pbr, yachts3d), metinler, stil
   audio/      WebAudio ile üretilen motor, ortam, zil ve müzik
   audio/      müzik ve efektler
-  services/   bulut, sıralama, satın alma (simülasyondan ayrı)
+  services/   bulut, sıralama (simülasyondan ayrı)
   data/
     types.ts      veri sözleşmeleri (TypeScript)
     schemas/      JSON Schema dosyaları

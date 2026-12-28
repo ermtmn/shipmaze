@@ -257,12 +257,6 @@ export interface SaveGame {
   cosmetics: { paint: string };
   /** Tek seferlik istemler: puanlama isteği gösterildi mi (v5), ilk açılış gizlilik bilgisi okundu mu (v7). */
   prompts: { rateShown: boolean; privacySeen: boolean; reminderAsked: boolean };
-  /**
-   * Reklam durumu (kayıt v6, D-31/D-33): reklam kaldırma satın alındı mı, son geçiş reklamından beri tamamlanan
-   * bölüm, uygulama açılış sayısı ve ilk açılış zamanı (ms).
-   */
-  /** unlockAll: Kaptan Paketi ile tüm kariyer bölümleri açık (D-90). */
-  store: { unlockAll: boolean };
   /** Her yerel değişiklikte +1; çakışma çözümünde kullanılır. */
   localRevision: number;
   completedLevels: string[];

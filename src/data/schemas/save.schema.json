@@ -22,7 +22,6 @@
     "endless",
     "daily",
     "prompts",
-    "store",
     "cosmetics"
   ],
   "definitions": {
@@ -55,7 +54,7 @@
   },
   "properties": {
     "schemaVersion": {
-      "const": 11
+      "const": 12
     },
     "playerId": {
       "type": "string",
@@ -339,18 +338,6 @@
           "type": "boolean"
         },
         "reminderAsked": {
-          "type": "boolean"
-        }
-      }
-    },
-    "store": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "unlockAll"
-      ],
-      "properties": {
-        "unlockAll": {
           "type": "boolean"
         }
       }

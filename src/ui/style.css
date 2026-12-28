@@ -429,10 +429,6 @@ div.mbox { cursor: default; }
 @media (max-width: 350px) { .fleet { grid-template-columns: 104px minmax(0, 1fr); } .brand-name b { font-size: 15px; } }
 
 /* Sahte reklam (Faz 6-A) ve devam düğmesi */
-.fake-shop { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: #000; }
-.fake-shop-card { display: flex; flex-direction: column; align-items: center; gap: 14px; color: #fff; text-align: center; padding: 24px; }
-.fake-shop-card b { font-size: 26px; letter-spacing: .05em; }
-.fake-shop-t { font-size: 15px; opacity: .8; min-height: 1.2em; }
 .btn.revive { background: linear-gradient(#fff0b0, #ffc93c 45%, #e8920f); color: #3a2306; border: 0; font-weight: 800; }
 .slider input[type=range] { accent-color: var(--gold); }
 
@@ -591,15 +587,8 @@ button.mbox { font: inherit; color: inherit; text-align: left; cursor: pointer; 
 .board-page .board-list { overflow-y: auto; min-height: 0; flex: 1; }
 .board-sub { margin: 0; text-align: center; }
 
-/* D-90: Kaptan Paketi ile açılan (henüz geçilmemiş) duraklar */
-.career-map .node.open .node-c { fill: #f4e6c2; stroke: #5e1a10; stroke-width: 1.6; }
-.career-map .node.open .node-n { fill: #5e1a10; }
-.career-map .node.open { cursor: pointer; }
-.shop-pack { font-size: 16px; }
 
 /* D-91: üst çubukta mağaza; kaza ekranında küçük reklamsız bağlantısı */
-.store-card { gap: 8px; }
-.store-card .set-ok { margin: 0; }
 
 /* D-95: tekne boyaları ve günlük seri */
 .sw { display: inline-block; width: 22px; height: 22px; border-radius: 50%; flex: none; background: linear-gradient(var(--c1) 0 58%, var(--c2) 58% 74%, var(--c1) 74%); border: 1.5px solid rgb(255 255 255 / .55); box-sizing: border-box; }

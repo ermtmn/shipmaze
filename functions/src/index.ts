@@ -172,8 +172,6 @@ export const redeemTransferCode = onCall({ enforceAppCheck: true }, async (req) 
     tx.delete(ref); // tek kullanımlık
     return snap.get('save') as string;
   });
-  // satın alma Apple'dan geri yüklenir; kodla taşınmaz
   const save = migrateSave(JSON.parse(text));
-  save.store = { unlockAll: false }; // satın alımlar App Store'dan geri yüklenir (D-90)
   return { save };
 });

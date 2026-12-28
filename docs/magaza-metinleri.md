@@ -44,8 +44,7 @@ CHALLENGE YOURSELF
 • Leaderboards for every level and every day — every score is verified on our servers by replaying your run, so the top spots are earned
 
 FAIR AND FREE
-• Free to play, no ads and no tracking
-• Captain's Pack (optional one-time purchase): unlock all 99 levels at once (stars and ranks are still earned by playing)
+• Completely free: no ads, no in-app purchases, no tracking
 • No account needed; move to a new phone with a transfer code
 • Turkish and English
 
@@ -76,8 +75,7 @@ KENDİNİ ZORLA
 • Her bölüm ve her gün için sıralama — her skor sunucumuzda seyrin yeniden oynatılarak doğrulanır, zirveyi hak eden alır
 
 ADİL VE ÜCRETSİZ
-• Ücretsiz; reklam yok, izleme yok
-• Kaptan Paketi (isteğe bağlı, tek seferlik): 99 bölümün hepsini birden açar (yıldızlar ve rütbeler yine oynayarak kazanılır)
+• Tamamen ücretsiz: reklam yok, satın alma yok, izleme yok
 • Hesap gerekmez; yeni telefona aktarma koduyla geçersin
 • Türkçe ve İngilizce
 
@@ -93,7 +91,7 @@ Gizlilik: https://azaleasan.com/shipmaze/privacy/
 ```
 No account is needed. On first launch the app shows a short privacy notice with links to our Terms and Privacy Policy.
 The app contains no ads and does not track users.
-There is one in-app purchase (non-consumable), "Captain's Pack", which unlocks all 99 career levels. It is in Settings (bottom-right tab) → Store, with Restore purchases, in the cart (🛒) button at the top of the main menu, and is offered when the player taps a locked level on the map.
+There are no in-app purchases. Career levels unlock one after another by playing.
 After a crash the player can repair and continue once per level, free of charge.
 Leaderboards: player names are filtered; every leaderboard row has a menu (⋯) to report a name or block a player. Reports are reviewed within 24 hours.
 Account/data deletion: Settings → Privacy → Delete my data.
@@ -115,21 +113,7 @@ Tüm şiddet/korku/cinsellik/kumar/alkol-uyuşturucu/tıbbi soruları: **None**.
 | Identifiers → **User ID** (anonim Firebase kimliği) | App Functionality | No | No |
 | User Content → **Gameplay Content** (skor, seyir kaydı) | App Functionality | No | No |
 | User Content → **Other User Content** (kaptan adı) | App Functionality | No | No |
-| Purchases → **Purchase History** | App Functionality | No | No |
 
 
 ## Ekran görüntüleri
 iPhone 6.9" (1320×2868) ve iPad 13" (2064×2752), TR + EN, en az 3, en çok 10. iPad düzeni bittikten sonra üretilecek.
-
-## Uygulama içi satın alma: Kaptan Paketi (D-90)
-App Store Connect → uygulama → **Monetization → In-App Purchases → (+)**
-- Type: **Non-Consumable**
-- Reference Name: `Captain's Pack`
-- Product ID: `com.azaleasan.shipmaze.captainpack` (tam olarak böyle; kodda bu kimlik var)
-- Availability: tüm ülkeler · Price: **USD 2.99**
-- Localization
-  - English (U.S.): Display Name `Captain's Pack` · Description `Unlock all 99 levels at once.`
-  - Turkish: Display Name `Kaptan Paketi` · Description `99 bölümün hepsini birden aç.`
-- Review Information → Screenshot: `kaptan-paketi-inceleme-gorseli.png` (1320×2868) · Review Notes: `Unlocks all career levels on the map. Offered in Settings → Store and when tapping a locked level.`
-- Sürüm sayfasında "In-App Purchases and Subscriptions" bölümüne yalnız **Captain's Pack** eklenir (Remove Ads ürünü kullanılmıyor, D-110).
-

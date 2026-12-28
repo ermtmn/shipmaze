@@ -41,7 +41,7 @@ Durum: ✅ tamamlandı (test geçti) · 🟡 kısmen · ⬜ başlamadı.
 | REQ-033 | Liderlik tablosu: görev + gemi sınıfı + sürüm + doğrulanmış skor | §12, §14 | P0 | 6 | Birim | ⬜ |
 | REQ-034 | AdMob geçiş reklamı 3-5 bölümde bir, seyir sırasında asla | §2, §15 | P0 | 6 | — | ⏸ İlk sürümde yok (ürün sahibi kararı, D-110) |
 | REQ-035 | Ödüllü reklam: isteğe bağlı, doğrulanmış callback sonrası tek ödül | §15 | P0 | 6 | T09 (revive.test.ts) | ⏸ Reklam yok (D-110); devam hakkı ücretsiz, bölüm başına bir kez ✅ |
-| REQ-036 | Satın alma + geri yükleme | §15 | P0 | 6 | purchases.test.ts + manuel | 🟡 Yalnız Kaptan Paketi (D-90, D-110); sandbox testi bekliyor |
+| REQ-036 | Satın alma + geri yükleme | §15 | P0 | 6 | — | ⏸ İlk sürümde satın alma yok (ürün sahibi kararı, D-111) |
 | REQ-037 | Gizlilik: GDPR/KVKK, izinler, hesap/veri silme, gizli anahtar istemcide yok | §15 | P0 | 6-7 | Manuel + inceleme | 🟡 İlk açılış gizlilik ekranı, Ayarlar → Gizlilik (politika, Verilerimi sil — yerel); reklam/izleme izni gerekmiyor (D-110) |
 | REQ-038 | Dinamik müzik, gemi/motor/çevre sesleri, yönlü stereo, ayrı ses düzeyleri | §16 | P0 | 2 | Tarayıcı | 🟡 (WebAudio: motor, dalga, yağmur, zil, çarpma, alarm, sakin/tehlike/başarı müziği, 4 ayrı düzey ✅; yönlü stereo Faz 4) |
 | REQ-039 | Ses kapalıyken kritik uyarıların görsel karşılığı | §16 | P0 | 2 | Tarayıcı (T14) | ✅ (su alma, dümen/makine arızası, sığ su, hız uyarıları görsel) |

@@ -11,7 +11,6 @@ import type { Mission } from './rules/mission';
 import { scoreMission } from './rules/scoring';
 import { GameSession } from './game';
 import { deviceSummary, initNative, isNative, openExternal, openMail, PRIVACY_URL, TERMS_URL, requestStoreReview, SUPPORT_EMAIL, WRITE_REVIEW_URL } from './services/native';
-import { applyOwned, CAPTAIN_PACK_ID, FakePurchaseService, FALLBACK_PRICE, InstantPurchaseService, NativePurchaseService, PRODUCT_IDS, type ProductId, type PurchaseService } from './services/purchases';
 import { HangarPreview } from './ui/hangar3d';
 import { createTransfer, diagnose, redeemTransfer, deleteRemoteData, getBoard, reportName, submitRun, syncProfile, type BoardEntry } from './services/backend';
 import { dailyMission as buildDaily, hash32 } from './data/daily';
@@ -84,10 +83,6 @@ function persist() {
 }
 
 const audio = new GameAudio(save.settings.volumes);
-const nativeShop = isNative() && params.get('test') !== '1' ? new NativePurchaseService() : null;
-const shop: PurchaseService = nativeShop ?? (params.get('test') === '1'
-  ? new InstantPurchaseService()
-  : new FakePurchaseService(app, () => ({ title: t('shop.fake_title'), body: (price) => t('shop.fake_body', { price }), buy: t('shop.fake_buy'), cancel: t('shop.cancel') }), (() => { try { return window.localStorage; } catch { return null; } })()));
 persist();
 const dev = DEV ? new DevKeyboard() : null;
 dev?.attach();
@@ -432,7 +427,7 @@ function careerMapSVG(cur: number): string {
       const done = isDone(m);
       const st = save.stars[m.id] ?? 0;
       const isCur = m.order === cur;
-      const cls = done ? 'done' : isCur ? 'cur' : save.store.unlockAll ? 'open' : 'locked';
+      const cls = done ? 'done' : isCur ? 'cur' : 'locked';
       const night = m.timeOfDay === 'night' ? '<circle r="5" cx="14" cy="-14" fill="#c9d6ff"/><circle r="4" cx="16" cy="-16" fill="#0d2f4a"/>' : '';
       const starsTxt = done ? `<text y="-25" class="node-stars">${'★'.repeat(st)}<tspan class="empty">${'★'.repeat(3 - st)}</tspan></text>` : '';
       return `<g class="node ${cls}" data-level="${esc(m.id)}" data-order="${m.order}" transform="translate(${p.x.toFixed(1)} ${p.y})">
@@ -491,7 +486,7 @@ function menuHeader(): string {
   const musicOn = save.settings.volumes.music > 0.01;
   return `<header class="menu-top">
       <div class="brand"><svg class="brand-ic" viewBox="-104 -104 208 208" aria-hidden="true">${badgeSVG()}</svg><span class="brand-name">Captain's Challenge:<b>ShipMaze</b></span></div>
-      <div class="menu-top-r">${langToggle()}${save.store.unlockAll ? '' : `<button class="icon-btn store-btn" data-act="store" aria-label="${t('shop.section')}">🛒</button>`}<button class="icon-btn" data-act="feedback" aria-label="${t('fb.title')}">✉️</button><button class="icon-btn" data-act="music" aria-label="${t('menu.music')}" aria-pressed="${musicOn}">${musicIcon()}</button></div>
+      <div class="menu-top-r">${langToggle()}<button class="icon-btn" data-act="feedback" aria-label="${t('fb.title')}">✉️</button><button class="icon-btn" data-act="music" aria-label="${t('menu.music')}" aria-pressed="${musicOn}">${musicIcon()}</button></div>
     </header>`;
 }
 
@@ -508,7 +503,6 @@ function pageShell(active: Page, body: string, rerender: () => void): void {
     // başlık düğmeleri: bir kez bağlanır, sayfa değişse de yerinde kalır
     bindLang(() => { overlay.dataset.lang = ''; currentRerender(); });
     overlay.querySelector<HTMLElement>('.menu-top [data-act="feedback"]')?.addEventListener('click', () => { audio.unlock(); feedbackScreen(() => currentRerender()); });
-    overlay.querySelector<HTMLElement>('.menu-top [data-act="store"]')?.addEventListener('click', () => { audio.unlock(); storeModal(() => currentRerender()); });
     overlay.querySelector<HTMLElement>('.menu-top [data-act="music"]')?.addEventListener('click', (e) => {
       audio.unlock();
       const v = save.settings.volumes;
@@ -623,8 +617,8 @@ function homeScreen() {
   overlay.querySelectorAll<SVGGElement>('.node').forEach((g) =>
     g.addEventListener('click', () => {
       const n = Number(g.dataset.order);
-      if (DEV || n === cur || save.store.unlockAll || g.classList.contains('done')) playLevel(n);
-      else lockedOffer(homeScreen);
+      if (DEV || n === cur || g.classList.contains('done')) playLevel(n);
+      else showToast(t('menu.level_locked'));
     }),
   );
   overlay.querySelectorAll<HTMLElement>('[data-act="play"]').forEach((b) => b.addEventListener('click', () => { audio.unlock(); playLevel(cur); }));
@@ -848,77 +842,9 @@ function settingsScreen(back: () => void) {
   }
 }
 
-/** Satın alma: başarıda hak kaydedilir (D-90). */
-async function buyProduct(id: ProductId, after: () => void) {
-  audio.unlock();
-  const r = await shop.buy(id);
-  if (r === 'purchased') {
-    save.store = applyOwned(save.store, new Set([id]));
-    persist();
-    pushProfile();
-    showToast(t('shop.pack_thanks'));
-    if (save.store.unlockAll) overlay.querySelector('.menu-top [data-act="store"]')?.remove();
-    after();
-  } else if (r === 'failed') showToast(t('shop.failed'));
-}
-
-/** Üst çubuktaki 🛒 düğmesi: Kaptan Paketi + geri yükleme, ayarlara girmeden (D-91). */
-function storeModal(after: () => void) {
-  const modal = document.createElement('div');
-  modal.className = 'rate-modal';
-  const pack = save.store.unlockAll
-    ? `<p class="set-ok">${t('shop.pack_owned')}</p>`
-    : `<button class="btn primary shop-pack" data-sb="${CAPTAIN_PACK_ID}">${t('shop.pack', { price: FALLBACK_PRICE[CAPTAIN_PACK_ID] })}</button><small class="muted">${t('shop.pack_desc')}</small>`;
-  modal.innerHTML = `<div class="rate-card store-card"><h3>🛒 ${t('shop.section')}</h3>${pack}
-    <button class="link-btn" data-sx="restore">${t('shop.restore')}</button>
-    <button class="btn ghost" data-sx="close">${t('app.ok')}</button></div>`;
-  overlay.appendChild(modal);
-  for (const id of PRODUCT_IDS) {
-    void shop.price(id).then((p) => {
-      const b = modal.querySelector<HTMLElement>(`[data-sb="${id}"]`);
-      if (p && b) b.textContent = t('shop.pack', { price: p });
-    });
-  }
-  const close = () => modal.remove();
-  modal.querySelector('[data-sx="close"]')!.addEventListener('click', close);
-  modal.querySelectorAll<HTMLElement>('[data-sb]').forEach((b) => b.addEventListener('click', () => { close(); void buyProduct(b.dataset.sb as ProductId, after); }));
-  modal.querySelector('[data-sx="restore"]')!.addEventListener('click', async () => {
-    close();
-    const owned = await shop.restore();
-    if (owned.size) {
-      save.store = applyOwned(save.store, owned);
-      persist();
-      if (save.store.unlockAll) overlay.querySelector('.menu-top [data-act="store"]')?.remove();
-      after();
-    }
-    showToast(owned.size ? t('shop.restored') : t('shop.nothing'));
-  });
-}
-
-/** Kilitli durağa dokununca: sıradaki bölümü geç ya da Kaptan Paketi ile hepsini aç (D-90). */
-function lockedOffer(after: () => void) {
-  const modal = document.createElement('div');
-  modal.className = 'rate-modal';
-  modal.innerHTML = `<div class="rate-card"><h3>🔒 ${t('menu.level_locked_title')}</h3><p>${t('menu.level_locked')}</p>
-    <button class="btn primary" data-o="pack">${t('shop.pack', { price: FALLBACK_PRICE[CAPTAIN_PACK_ID] })}</button>
-    <small class="muted">${t('shop.pack_desc')}</small>
-    <button class="btn ghost" data-o="no">${t('app.ok')}</button></div>`;
-  overlay.appendChild(modal);
-  void shop.price(CAPTAIN_PACK_ID).then((p) => {
-    const b = modal.querySelector<HTMLElement>('[data-o="pack"]');
-    if (p && b) b.textContent = t('shop.pack', { price: p });
-  });
-  modal.querySelector('[data-o="no"]')!.addEventListener('click', () => modal.remove());
-  modal.querySelector('[data-o="pack"]')!.addEventListener('click', () => { modal.remove(); void buyProduct(CAPTAIN_PACK_ID, after); });
-}
-
-/** Ayarlar sayfasının alt bölümleri: Kaptan Paketi (REQ-036), gizlilik (REQ-037), değerlendirme. */
+/** Ayarlar sayfasının alt bölümleri: aktarma, gizlilik (REQ-037), değerlendirme. */
 function extraSettings(): string {
-  const pack = save.store.unlockAll
-    ? `<p class="set-ok">${t('shop.pack_owned')}</p>`
-    : `<button class="btn primary shop-pack" data-buy="${CAPTAIN_PACK_ID}">${t('shop.pack', { price: FALLBACK_PRICE[CAPTAIN_PACK_ID] })}</button><small class="muted">${t('shop.pack_desc')}</small>`;
-  return `<section class="set-sec"><h3>${t('shop.section')}</h3>${pack}<button class="btn ghost" data-act="restore">${t('shop.restore')}</button></section>
-    <section class="set-sec"><h3>${t('transfer.section')}</h3>
+  return `<section class="set-sec"><h3>${t('transfer.section')}</h3>
       <button class="btn" data-act="diag">📡 ${t('diag.title')}</button>
       <button class="btn" data-act="tx-make">📤 ${t('transfer.make')}</button>
       <button class="btn" data-act="tx-use">📥 ${t('transfer.use')}</button>
@@ -932,22 +858,6 @@ function extraSettings(): string {
 }
 
 function bindExtraSettings(rerender: () => void) {
-  for (const id of PRODUCT_IDS) {
-    void shop.price(id).then((p) => {
-      const b = overlay.querySelector<HTMLElement>(`[data-buy="${id}"]`);
-      if (p && b) b.textContent = t('shop.pack', { price: p });
-    });
-  }
-  overlay.querySelectorAll<HTMLElement>('[data-buy]').forEach((b) => b.addEventListener('click', () => void buyProduct(b.dataset.buy as ProductId, rerender)));
-  on('restore', async () => {
-    const owned = await shop.restore();
-    if (owned.size) {
-      save.store = applyOwned(save.store, owned);
-      persist();
-      rerender();
-    }
-    showToast(owned.size ? t('shop.restored') : t('shop.nothing'));
-  });
   on('policy', () => void openExternal(PRIVACY_URL));
   on('terms', () => void openExternal(TERMS_URL));
   on('rate', () => {
@@ -1006,7 +916,7 @@ function useTransferCode(rerender: () => void) {
   if (!isNative()) return showToast(t('board.phone_only'));
   const modal = modalCard(`<h3>📥 ${t('transfer.use')}</h3><p class="muted small">${t('transfer.warn')}</p>
     <input id="tx-in" maxlength="9" autocapitalize="characters" autocomplete="off" placeholder="XXXX-XXXX">
-    <button class="btn primary" data-x="go" disabled>${t('transfer.go')}</button><button class="btn ghost" data-x="no">${t('shop.cancel')}</button>`);
+    <button class="btn primary" data-x="go" disabled>${t('transfer.go')}</button><button class="btn ghost" data-x="no">${t('app.cancel')}</button>`);
   const inp = modal.querySelector<HTMLInputElement>('#tx-in')!;
   const go = modal.querySelector<HTMLButtonElement>('[data-x="go"]')!;
   const clean = () => inp.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -1022,7 +932,6 @@ function useTransferCode(rerender: () => void) {
       try {
         const got = migrateSave(r.save);
         got.prompts = { ...got.prompts, privacySeen: true };
-        got.store = { ...save.store };
         save = got;
         persist();
         pushProfile();
@@ -1042,7 +951,7 @@ function confirmDelete(cancel: () => void) {
   modal.className = 'rate-modal';
   modal.innerHTML = `<div class="rate-card"><h3>${t('privacy.delete')}</h3><p>${t('privacy.delete_confirm')}</p>
     <button class="btn danger" data-del="yes">${t('privacy.delete_yes')}</button>
-    <button class="btn ghost" data-del="no">${t('shop.cancel')}</button></div>`;
+    <button class="btn ghost" data-del="no">${t('app.cancel')}</button></div>`;
   overlay.appendChild(modal);
   modal.querySelector('[data-del="no"]')!.addEventListener('click', () => { modal.remove(); cancel(); });
   modal.querySelector('[data-del="yes"]')!.addEventListener('click', () => {
@@ -1230,7 +1139,7 @@ function boardActions(uid: string, board: string, rerender: () => void) {
   modal.innerHTML = `<div class="rate-card"><h3>${t('board.more')}</h3>
     <button class="btn" data-b="report">🚩 ${t('board.report')}</button>
     <button class="btn" data-b="block">🚫 ${t('board.block')}</button>
-    <button class="btn ghost" data-b="no">${t('shop.cancel')}</button></div>`;
+    <button class="btn ghost" data-b="no">${t('app.cancel')}</button></div>`;
   overlay.appendChild(modal);
   const close = () => modal.remove();
   modal.querySelector('[data-b="no"]')!.addEventListener('click', close);
@@ -1552,14 +1461,6 @@ function applyA11y() {
 }
 applyA11y();
 refreshReminders();
-// açılışta App Store'dan Kaptan Paketi hakkı (yeniden kurulum / başka cihaz) sessizce kontrol edilir (D-71)
-void nativeShop?.check().then((owned) => {
-  const next = applyOwned(save.store, owned);
-  if (next.unlockAll !== save.store.unlockAll) {
-    save.store = next;
-    persist();
-  }
-});
 const pushProfile = () => void syncProfile({ name: save.playerName, version: GAME_VERSION });
 if (save.prompts.privacySeen && save.playerName) pushProfile();
 void chartSprites();
